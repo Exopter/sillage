@@ -9,58 +9,68 @@ module Api
 
         setup { Rails.cache.clear }
 
-        test "a pilot signs up with the user role and reads the account" do
-          post api_app_v1_registration_path, params: {
-            email: " Pilot@Example.com ", first_name: " Ada ", last_name: "Lindqvist", password: PASSWORD, device_name: "iPhone"
-          }, as: :json
+        test "registration requires the mailbox owner to choose a password" do
+          user = request_registration
+          assert_response :accepted
+          assert_equal true, response.parsed_body.fetch("verification_required")
+          assert_not response.parsed_body.key?("token")
+          assert_nil user.password_digest
+          assert_not user.active_for_authentication?
+          assert_not User.available_as_pilot.exists?(user.id)
+          assert_not User.available_for_sharing.exists?(user.id)
+          assert_empty AppToken.all
 
-          assert_response :created
-          user = User.find_by!(email_address: "pilot@example.com")
-          assert_equal "user", user.role
-          assert_equal "Ada", user.first_name
-          assert user.active_for_authentication?
-          assert_not user.member?
-          assert_not user.totp_required?
-          token = response.parsed_body.fetch("token")
-          assert_equal({ "first_name" => "Ada", "last_name" => "Lindqvist", "email" => "pilot@example.com" },
-            response.parsed_body["account"].slice("first_name", "last_name", "email"))
-
-          get api_app_v1_account_path, headers: bearer(token), as: :json
+          email = UserMailer.email_verification(user).deliver_now
+          assert_equal [ user.email_address ], email.to
+          link = URI.parse(email.body.decoded.lines.find { |line| line.strip.start_with?("http") }.strip)
+          get link.request_uri
           assert_response :success
-
-          # The same credentials sign in afterwards.
-          post api_app_v1_session_path, params: { email: "pilot@example.com", password: PASSWORD }, as: :json
-          assert_response :created
+          assert_not user.reload.active_for_authentication?
+          patch invitation_path(link.path.split("/")[-2]), params: { password: PASSWORD, password_confirmation: PASSWORD }
+          assert_redirected_to new_session_path
+          assert user.reload.active_for_authentication?
+          assert_equal "user", user.role
+          assert_nil User.for_activation_token(link.path.split("/")[-2])
+          assert_empty AppToken.all
         end
 
-        test "sign-up refuses a known email address, including a pending invitation" do
+        test "existing accounts and admin invitations keep their credentials" do
           [ users(:operator), users(:invited) ].each do |existing|
-            post api_app_v1_registration_path, params: {
-              email: existing.email_address.upcase, first_name: "A", last_name: "B", password: PASSWORD
-            }, as: :json
-
-            assert_response :conflict
-            assert_equal "email_taken", response.parsed_body["error"]
+            assert_no_enqueued_jobs only: ActionMailer::MailDeliveryJob do
+              post api_app_v1_registration_path, params: { email: existing.email_address, first_name: "A", last_name: "B" }, as: :json
+            end
+            assert_response :accepted
           end
           assert_nil users(:invited).reload.invitation_accepted_at
           assert_empty AppToken.all
         end
 
-        test "sign-up reports every invalid field" do
-          post api_app_v1_registration_path, params: { email: "not-an-email", first_name: " ", last_name: "", password: "short" }, as: :json
+        test "a verification link expires and cannot accept a later admin invitation" do
+          user = request_registration
+          token = user.generate_token_for(:email_verification)
+          travel 31.minutes do
+            assert_nil User.for_activation_token(token)
+          end
+          User.invite!(email_address: user.email_address, role: "operator")
+          assert_nil User.for_activation_token(token)
+          assert_not user.reload.active_for_authentication?
+        end
 
+        test "a pending user can request another message and an older app cannot set the password" do
+          user = request_registration
+          assert_enqueued_emails 1 do
+            post api_app_v1_registration_path, params: { email: user.email_address, password: PASSWORD }, as: :json
+          end
           assert_response :unprocessable_entity
-          assert_equal "invalid_account", response.parsed_body["error"]
-          assert_equal %w[email_address first_name last_name password].sort, response.parsed_body["fields"].sort
+          assert_includes response.parsed_body.fetch("message"), "Check your email"
+          assert_nil user.reload.password_digest
           assert_empty AppToken.all
         end
 
-        test "an empty password is refused" do
-          post api_app_v1_registration_path, params: { email: "pilot@example.com", first_name: "A", last_name: "B", password: "" }, as: :json
-
+        test "sign-up reports every invalid field" do
+          post api_app_v1_registration_path, params: { email: "not-an-email", first_name: " ", last_name: "" }, as: :json
           assert_response :unprocessable_entity
-          assert_includes response.parsed_body["fields"], "password"
-          assert_not User.exists?(email_address: "pilot@example.com")
+          assert_equal %w[email_address first_name last_name].sort, response.parsed_body["fields"].sort
         end
 
         test "deletion needs the password" do
@@ -122,13 +132,20 @@ module Api
 
         private
 
+        def request_registration
+          assert_enqueued_emails 1 do
+            post api_app_v1_registration_path, params: { email: " Pilot@Example.com ", first_name: "Ada", last_name: "Lindqvist" }, as: :json
+          end
+          User.find_by!(email_address: "pilot@example.com")
+        end
+
         def sign_up
-          post api_app_v1_registration_path, params: {
-            email: "pilot@example.com", first_name: "Ada", last_name: "Lindqvist", password: PASSWORD
-          }, as: :json
+          user = request_registration
+          patch invitation_path(user.generate_token_for(:email_verification)), params: { password: PASSWORD, password_confirmation: PASSWORD }
+          post api_app_v1_session_path, params: { email: user.email_address, password: PASSWORD }, as: :json
           assert_response :created
           @token = response.parsed_body.fetch("token")
-          User.find_by!(email_address: "pilot@example.com")
+          user.reload
         end
 
         def bearer(token)

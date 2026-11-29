@@ -2,7 +2,7 @@
 Description=Reconcile the Sillage object storage backup every week
 
 [Timer]
-OnCalendar=Sun 03:40
+OnCalendar=Sun 04:10
 AccuracySec=1min
 Persistent=true
 

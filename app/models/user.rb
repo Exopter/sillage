@@ -44,6 +44,10 @@ class User < ApplicationRecord
 
   normalizes :email_address, with: ->(email) { email.to_s.strip.downcase }
 
+  generates_token_for :email_verification, expires_in: 30.minutes do
+    [ email_address, role, invitation_sent_at, invitation_accepted_at, disabled_at ]
+  end
+
   generates_token_for :invitation, expires_in: INVITATION_VALIDITY do
     [ email_address, invitation_sent_at&.to_i, invitation_accepted_at&.to_i ]
   end
@@ -78,7 +82,7 @@ class User < ApplicationRecord
 
   scope :active, -> { where(disabled_at: nil) }
   # An invited user can be given flights before accepting the invitation.
-  scope :available_as_pilot, -> { active }
+  scope :available_as_pilot, -> { active.where.not(invitation_accepted_at: nil).or(active.where.not(invitation_sent_at: nil)) }
   scope :available_for_sharing, -> {
     active.where("invitation_accepted_at IS NOT NULL OR invitation_sent_at >= ?", INVITATION_VALIDITY.ago)
   }
@@ -165,6 +169,14 @@ class User < ApplicationRecord
 
   def invitation_expires_at
     invitation_sent_at + INVITATION_VALIDITY if invitation_sent_at
+  end
+
+  def awaiting_email_verification?
+    role == "user" && !disabled? && invitation_pending? && invitation_sent_at.nil? && password_digest.nil?
+  end
+
+  def self.for_activation_token(token)
+    find_by_token_for(:email_verification, token) || find_by_token_for(:invitation, token)
   end
 
   def invitation_pending?

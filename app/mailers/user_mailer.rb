@@ -8,6 +8,13 @@ class UserMailer < ApplicationMailer
     flight_club_mail subject: "#{@user.first_name}, your place in the Flight Club is ready", template_name: "flight_club_invitation"
   end
 
+  def email_verification(user)
+    return unless user.awaiting_email_verification?
+
+    @verification_url = edit_invitation_url(user.generate_token_for(:email_verification))
+    mail(to: user.email_address, subject: "Verify your Sillage email address")
+  end
+
   def membership_confirmation(user)
     @user = user
     @preheader = "Your #{@user.membership_rank} membership is active. Your card and your flights are in Sillage."

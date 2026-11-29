@@ -1,10 +1,11 @@
 <% if @user.member? %>
   <%= render "flight_club", user: @user %>
 <% else %>
-<% content_for :title, "Accept invitation" %>
+<% heading = @user.awaiting_email_verification? ? "Verify your email" : "Accept invitation" %>
+<% content_for :title, heading %>
 
 <div class="authentication-header">
-  <h1>Accept invitation</h1>
+  <h1><%= heading %></h1>
   <p><%= @user.email_address %></p>
 </div>
 
@@ -19,6 +20,7 @@
     <%= form.password_field :password_confirmation, autocomplete: "new-password", required: true, minlength: 8 %>
   </label>
 
+  <% if @user.errors.any? %><p role="alert"><%= @user.errors.full_messages.to_sentence %></p><% end %>
   <%= form.submit "Create account", class: "button-primary exds-btn exds-btn--primary" %>
 <% end %>
 <% end %>

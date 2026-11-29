@@ -237,7 +237,7 @@ class FlightsController < ApplicationController
   end
 
   def flight_params
-    params.require(:flight).permit(
+    attributes = params.require(:flight).permit(
       :name,
       :description,
       :flown_on,
@@ -258,12 +258,15 @@ class FlightsController < ApplicationController
       :video_exit_offset_seconds,
       initial_comment_images: []
     )
+    can_manage_operations? ? attributes : attributes.except(:pilot_id)
   end
 
   def load_form_options
-    @pilots = User.available_as_pilot
-    @pilots = @pilots.or(User.where(id: @flight.pilot_id_in_database)) if @flight&.pilot_id_in_database
-    @pilots = @pilots.order(:first_name, :last_name, :email_address)
+    if can_manage_operations?
+      @pilots = User.available_as_pilot
+      @pilots = @pilots.or(User.where(id: @flight.pilot_id_in_database)) if @flight&.pilot_id_in_database
+      @pilots = @pilots.order(:first_name, :last_name, :email_address)
+    end
     @location_suggestions = Flight.visible_to(Current.user).where.not(location: [ nil, "" ])
       .distinct.order(:location).pluck(:location).map(&:strip).reject(&:blank?).uniq
     @form_folders = FlightFolder.contributable_to(Current.user).ordered
