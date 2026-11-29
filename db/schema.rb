@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_29_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_29_190000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -255,6 +255,23 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_29_120000) do
     t.bigint "user_id", null: false
     t.index ["created_at"], name: "index_feedbacks_on_created_at"
     t.index ["user_id"], name: "index_feedbacks_on_user_id"
+  end
+
+  create_table "firmware_releases", force: :cascade do |t|
+    t.string "model", null: false
+    t.integer "major", null: false
+    t.integer "minor", null: false
+    t.integer "patch", null: false
+    t.bigint "byte_size", null: false
+    t.string "sha256", null: false
+    t.string "signature", null: false
+    t.text "notes", default: "", null: false
+    t.bigint "published_by_id"
+    t.datetime "released_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["model", "major", "minor", "patch"], name: "one_firmware_release_per_version", unique: true
+    t.index ["published_by_id"], name: "index_firmware_releases_on_published_by_id"
   end
 
   create_table "flight_comments", force: :cascade do |t|
@@ -924,6 +941,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_29_120000) do
   add_foreign_key "fdr_wifi_uploads", "embedded_controllers"
   add_foreign_key "fdr_wifi_uploads", "flight_imports"
   add_foreign_key "feedbacks", "users"
+  add_foreign_key "firmware_releases", "users", column: "published_by_id", on_delete: :nullify
   add_foreign_key "flight_comments", "flights"
   add_foreign_key "flight_comments", "users"
   add_foreign_key "flight_debriefs", "flight_comments"

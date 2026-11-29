@@ -66,6 +66,7 @@
           <% if Current.user&.admin? %>
             <%= link_to "Users", core_users_path, class: "sillage-account-action" %>
             <%= link_to "Feedback inbox", core_feedbacks_path, class: "sillage-account-action" %>
+            <%= link_to "Recorder firmware", core_firmware_releases_path, class: "sillage-account-action" %>
           <% end %>
           <%= button_to logout_path, method: :delete, class: "sillage-account-action", form: { role: "none" } do %>
             <%= sillage_icon "log-out", size: 15 %>

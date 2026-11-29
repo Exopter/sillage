@@ -17,6 +17,19 @@ tunnel_videos:
   access_key_id: <%= ENV["OBJECT_STORAGE_ACCESS_KEY_ID"] %>
   secret_access_key: <%= ENV["OBJECT_STORAGE_SECRET_ACCESS_KEY"] %>
 
+# Signed recorder firmware images for app OTA updates, under their own prefix;
+# selected when OBJECT_STORAGE_BUCKET is set. The app downloads them through
+# short-lived pre-signed URLs.
+firmware_releases:
+  service: PrefixedS3
+  prefix: firmware-releases
+  endpoint: <%= ENV["OBJECT_STORAGE_ENDPOINT"] %>
+  region: <%= ENV["OBJECT_STORAGE_REGION"] %>
+  bucket: <%= ENV["OBJECT_STORAGE_BUCKET"] %>
+  access_key_id: <%= ENV["OBJECT_STORAGE_ACCESS_KEY_ID"] %>
+  secret_access_key: <%= ENV["OBJECT_STORAGE_SECRET_ACCESS_KEY"] %>
+  force_path_style: <%= ENV["OBJECT_STORAGE_PATH_STYLE"] == "true" %>
+
 # Source videos sent by browsers as multipart uploads. Presigned parts carry no SDK checksum.
 flight_videos:
   service: PrefixedS3

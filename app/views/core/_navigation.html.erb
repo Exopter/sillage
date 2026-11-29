@@ -8,4 +8,5 @@
 <nav class="exds-tabs" aria-label="Core">
   <%= link_to "Users", core_users_path, class: "exds-tab", aria: { current: ("page" if controller_name == "users") } %>
   <%= link_to "Feedback", core_feedbacks_path, class: "exds-tab", aria: { current: ("page" if controller_name == "feedbacks") } %>
+  <%= link_to "Firmware", core_firmware_releases_path, class: "exds-tab", aria: { current: ("page" if controller_name == "firmware_releases") } %>
 </nav>
