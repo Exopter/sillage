@@ -9,9 +9,8 @@ class UserMailer < ApplicationMailer
   end
 
   def email_verification(user)
-    return unless user.awaiting_email_verification?
-
-    @verification_url = edit_invitation_url(user.generate_token_for(:email_verification))
+    @code = user.registration_code_for_delivery
+    return unless @code
     mail(to: user.email_address, subject: "Verify your Sillage email address")
   end
 

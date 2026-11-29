@@ -3,8 +3,10 @@ module Api
     module V1
       class RegistrationsController < BaseController
         skip_before_action :authenticate_app_token
-        rate_limit to: 5, within: 10.minutes, name: "ip", by: -> { request.remote_ip }, with: -> { render_rate_limited }
-        rate_limit to: 3, within: 10.minutes, name: "email", by: -> { Digest::SHA256.hexdigest(registration_email) }, with: -> { render_rate_limited }
+        rate_limit only: :create, to: 5, within: 10.minutes, name: "ip", by: -> { request.remote_ip }, with: -> { render_rate_limited }
+        rate_limit only: :create, to: 3, within: 10.minutes, name: "email", by: -> { Digest::SHA256.hexdigest(registration_email) }, with: -> { render_rate_limited }
+
+        rate_limit only: :verify, to: 20, within: 10.minutes, name: "verify", with: -> { render_rate_limited }
 
         def create
           user = User.find_or_initialize_by(email_address: registration_email)
@@ -31,6 +33,22 @@ module Api
           verification_response
         end
 
+        def verify
+          user = User.find_by(email_address: registration_email)
+          token = nil
+          result = user&.verify_registration_code(code: params[:otp_code].to_s, password: params[:password].to_s) do
+            token = AppToken.issue!(user:, device_name: params[:device_name])
+          end
+          case result
+          when :verified
+            render json: { token: token.token, account: account_payload(user) }, status: :created
+          when :invalid_password
+            render_error :unprocessable_entity, "invalid_account", "Choose a password with at least 8 characters and at most 72 bytes.", fields: [ "password" ]
+          else
+            render_error :unprocessable_entity, "invalid_email_code", RegistrationEmailCode::INVALID_CODE_MESSAGE
+          end
+        end
+
         private
 
         def registration_email
@@ -38,11 +56,11 @@ module Api
         end
 
         def verification_response
-          message = "Check your email to set your password. If you already have an account, sign in."
+          message = "Check your email for a verification code and instructions. If you already have an account, sign in."
           # Earlier app releases only display registration instructions through their field-error response.
           return render_error :unprocessable_entity, "invalid_account", message, fields: [] if params.key?(:password)
 
-          render json: { verification_required: true, message: }, status: :accepted
+          render json: { verification_required: true, verification_method: "code", message: }, status: :accepted
         end
 
         def render_rate_limited

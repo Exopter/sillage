@@ -25,6 +25,7 @@ Rails.application.routes.draw do
   resource :profile, only: %i[show update]
   delete "logout" => "sessions#destroy", as: :logout
   resources :passwords, param: :token, only: %i[new create edit update]
+  resource :email_verification, only: %i[new create], path: "verify-email"
   resources :invitations, param: :token, only: %i[edit update]
 
   namespace :two_factor do
@@ -111,7 +112,9 @@ Rails.application.routes.draw do
     namespace :app do
       namespace :v1 do
         resource :session, only: :create
-        resource :registration, only: :create
+        resource :registration, only: :create do
+          post :verify
+        end
         resource :two_factor_session, only: :create, path: "two-factor-session"
         delete "tokens/current", to: "tokens#destroy", as: :current_token
         resource :account, only: %i[show destroy]
