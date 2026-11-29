@@ -1,0 +1,21 @@
+<% content_for :title, "Verify your email" %>
+<div class="authentication-header">
+  <h1>Verify your email</h1>
+  <p>Enter the code we emailed you and choose your Sillage password.</p>
+</div>
+
+<%= form_with url: email_verification_path, class: "authentication-form" do |form| %>
+  <label>
+    <span>Email</span>
+    <%= form.email_field :email, value: params[:email], autocomplete: "email", required: true %>
+  </label>
+  <label>
+    <span>6-digit code</span>
+    <%= form.text_field :otp_code, autocomplete: "one-time-code", inputmode: "numeric", pattern: "[0-9]{6}", maxlength: 6, required: true %>
+  </label>
+  <label>
+    <span>New password</span>
+    <%= form.password_field :password, autocomplete: "new-password", minlength: 8, required: true %>
+  </label>
+  <%= form.submit "Verify and create account", class: "button-primary exds-btn exds-btn--primary" %>
+<% end %>

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_27_210000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_29_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -881,6 +881,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_27_210000) do
     t.datetime "updated_at", null: false
     t.decimal "weight_kg", precision: 4, scale: 1
     t.datetime "wing_settings_updated_at"
+    t.datetime "email_code_issued_at"
+    t.integer "email_code_failures", default: 0, null: false
     t.index ["disabled_at"], name: "index_users_on_disabled_at"
     t.index ["email_address"], name: "index_users_on_email_address", unique: true
     t.index ["member_number"], name: "index_users_on_member_number", unique: true, where: "(member_number <> 0)"

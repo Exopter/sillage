@@ -20,6 +20,8 @@ class User < ApplicationRecord
   }.freeze
   WING_SETTINGS = WING_SETTING_RANGES.keys.freeze
 
+  include RegistrationEmailCode
+
   has_secure_password validations: false, reset_token: { expires_in: 30.minutes }
   has_one_attached :avatar
 

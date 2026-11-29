@@ -20,17 +20,57 @@ module Api
           assert_not User.available_for_sharing.exists?(user.id)
           assert_empty AppToken.all
 
-          email = UserMailer.email_verification(user).deliver_now
-          assert_equal [ user.email_address ], email.to
-          link = URI.parse(email.body.decoded.lines.find { |line| line.strip.start_with?("http") }.strip)
-          get link.request_uri
-          assert_response :success
+          code = delivered_code(user)
+          verify(user, code, password: "short")
+          assert_response :unprocessable_entity
           assert_not user.reload.active_for_authentication?
-          patch invitation_path(link.path.split("/")[-2]), params: { password: PASSWORD, password_confirmation: PASSWORD }
-          assert_redirected_to new_session_path
-          assert user.reload.active_for_authentication?
-          assert_equal "user", user.role
-          assert_nil User.for_activation_token(link.path.split("/")[-2])
+          verify(user, code)
+          assert_response :created
+          assert AppToken.authenticate(response.parsed_body.fetch("token"))
+          assert_equal user.email_address, response.parsed_body.dig("account", "email")
+          assert user.reload.authenticate(PASSWORD)
+          assert_nil user.email_code_issued_at
+          assert_no_difference "AppToken.count" do
+            verify(user, code)
+            assert_response :unprocessable_entity
+          end
+        end
+
+        test "code attempts are shared by web and app and resending cannot reset them" do
+          freeze_time do
+            user = request_registration
+            code = delivered_code(user)
+            wrong = code == "000000" ? "000001" : "000000"
+            4.times { verify(user, wrong) }
+            assert_equal code, delivered_code(user)
+            post email_verification_path, params: { email: user.email_address, otp_code: wrong, password: PASSWORD }
+            assert_response :unprocessable_entity
+            verify(user, code)
+            assert_response :unprocessable_entity
+            assert_equal 5, user.reload.email_code_failures
+            assert_nil user.registration_code_for_delivery
+            travel 11.minutes
+            verify(user, code)
+            assert_response :unprocessable_entity
+            fresh = delivered_code(user)
+            get new_email_verification_path
+            assert_select "input[autocomplete='one-time-code'][inputmode='numeric']"
+            post email_verification_path, params: { email: user.email_address, otp_code: fresh, password: PASSWORD }
+            assert_redirected_to new_session_path
+            assert user.reload.active_for_authentication?
+            assert_empty AppToken.all
+          end
+        end
+
+        test "a code cannot activate another email or supersede an invitation" do
+          user = request_registration
+          code = delivered_code(user)
+          verify(users(:invited), code)
+          assert_response :unprocessable_entity
+          User.invite!(email_address: user.email_address, role: "operator")
+          verify(user, code)
+          assert_response :unprocessable_entity
+          assert_not user.reload.active_for_authentication?
           assert_empty AppToken.all
         end
 
@@ -139,10 +179,20 @@ module Api
           User.find_by!(email_address: "pilot@example.com")
         end
 
+        def delivered_code(user)
+          mail = UserMailer.email_verification(user).deliver_now
+          assert_equal [ user.email_address ], mail.to
+          assert_includes mail.body.decoded, new_email_verification_path
+          mail.body.decoded.match(/code is ([0-9]{6})\./)[1]
+        end
+
+        def verify(user, code, password: PASSWORD)
+          post verify_api_app_v1_registration_path, params: { email: user.email_address, otp_code: code, password: password, device_name: "Test" }, as: :json
+        end
+
         def sign_up
           user = request_registration
-          patch invitation_path(user.generate_token_for(:email_verification)), params: { password: PASSWORD, password_confirmation: PASSWORD }
-          post api_app_v1_session_path, params: { email: user.email_address, password: PASSWORD }, as: :json
+          verify(user, delivered_code(user))
           assert_response :created
           @token = response.parsed_body.fetch("token")
           user.reload
