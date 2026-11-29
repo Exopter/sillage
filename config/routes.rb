@@ -97,6 +97,7 @@ Rails.application.routes.draw do
 
   namespace :core do
     resources :feedbacks, only: %i[index update]
+    resources :firmware_releases, only: %i[index new create destroy], path: "firmware"
     resources :users, only: %i[index new create edit update] do
       member do
         post :resend_invitation
@@ -127,6 +128,7 @@ Rails.application.routes.draw do
           put "recordings/:file_id", to: "recorders/recordings#update", as: :recording
         end
         get "firmware/latest", to: "firmware_releases#latest", as: :latest_firmware
+        get "firmware/images/:token", to: "firmware_releases#image", as: :firmware_image
       end
     end
 

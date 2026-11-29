@@ -1,0 +1,39 @@
+<% content_for :title, "Recorder firmware" %>
+
+<section class="core-users">
+  <%= render "core/navigation", title: "Recorder firmware", lede: "Signed images the mobile app offers to recorders. The newest version of each model is offered to recorders running an older one.", action: link_to("Publish release", new_core_firmware_release_path, class: "button-primary exds-btn exds-btn--primary") %>
+
+  <section class="workspace-panel is-flush" aria-label="Firmware releases">
+    <% if @releases.empty? %>
+      <p class="workspace-empty">No firmware is published. The app reports every recorder as up to date.</p>
+    <% else %>
+      <div class="workspace-table-wrap">
+        <table class="workspace-table is-stacked">
+          <thead><tr><th>Version</th><th>Model</th><th>Size</th><th>SHA-256</th><th>Published</th><th>Notes</th><th class="workspace-table-actions">Actions</th></tr></thead>
+          <tbody>
+            <% offered = @releases.group_by(&:model).transform_values(&:first) %>
+            <% @releases.each do |release| %>
+              <tr id="<%= dom_id(release) %>">
+                <td>
+                  <strong><%= release.version %></strong>
+                  <% if offered[release.model] == release %><span class="status-pill">Offered</span><% end %>
+                </td>
+                <td data-label="Model"><%= release.model.titleize %></td>
+                <td data-label="Size"><%= number_to_human_size(release.byte_size) %></td>
+                <td data-label="SHA-256"><code title="<%= release.sha256 %>"><%= release.sha256.first(12) %>…</code></td>
+                <td data-label="Published"><%= local_time release.released_at %><% if release.published_by %><br><small><%= release.published_by.full_name || release.published_by.email_address %></small><% end %></td>
+                <td data-label="Notes"><%= release.notes.present? ? safe_join(release.notes.lines.map(&:chomp), tag.br) : "None" %></td>
+                <td class="workspace-table-actions">
+                  <div class="workspace-actions">
+                    <%= button_to "Withdraw", core_firmware_release_path(release), method: :delete, class: "button-secondary exds-btn exds-btn--secondary is-compact",
+                      form: { data: { turbo_confirm: "Withdraw firmware #{release.version}? The app stops offering it, and recorders already updated keep it." } } %>
+                  </div>
+                </td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+    <% end %>
+  </section>
+</section>

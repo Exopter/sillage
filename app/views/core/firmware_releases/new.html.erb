@@ -1,0 +1,36 @@
+<% content_for :title, "Publish firmware" %>
+
+<section class="core-users is-form">
+  <%= link_to "Recorder firmware", core_firmware_releases_path, class: "exds-back-link" %>
+  <header class="exds-page-header">
+    <div>
+      <h1>Publish firmware</h1>
+      <p>Upload the image and the release.json written for it by tools/sign_firmware.py. Sillage checks the size and SHA-256; recorders check the signature. The app offers the release as soon as it is published.</p>
+    </div>
+  </header>
+
+  <section class="core-panel">
+    <%= form_with model: @release, url: core_firmware_releases_path, class: "core-form workspace-form", multipart: true do |form| %>
+      <label>
+        <span>Recorder model</span>
+        <%= form.select :model, FirmwareRelease::MODELS.map { |model| [ model.titleize, model ] } %>
+      </label>
+      <label>
+        <span>Firmware image (.bin)</span>
+        <%= form.file_field :image, accept: ".bin,application/octet-stream", required: true, class: "exds-file-input" %>
+      </label>
+      <label>
+        <span>Signing record (release.json)</span>
+        <%= form.file_field :manifest, accept: ".json,application/json", required: true, class: "exds-file-input" %>
+      </label>
+      <label>
+        <span>Release notes</span>
+        <%= form.text_area :notes, rows: 4, placeholder: "Shown in the app before the update" %>
+      </label>
+      <div class="exds-form-actions">
+        <%= link_to "Cancel", core_firmware_releases_path, class: "button-secondary exds-btn exds-btn--secondary" %>
+        <%= form.submit "Publish release", class: "button-primary exds-btn exds-btn--primary" %>
+      </div>
+    <% end %>
+  </section>
+</section>

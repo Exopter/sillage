@@ -202,6 +202,23 @@ retains the controller row, authentication key and history, records the old ID,
 and invalidates earlier IMU checks. It does not merge colliding histories or
 rewrite source recordings. Run a new reference after the firmware update.
 
+## Lite firmware releases
+
+Core > Firmware publishes a Lite OTA image: upload the `.bin` and the
+`release.json` that `tools/sign_firmware.py sign` (flight-data-recorder) wrote
+for it. Sillage refuses an image whose size or SHA-256 differs from
+`release.json`, a malformed version or signature, an image above the 3 MiB OTA
+slot and an already published version. Sillage does not hold the release key;
+recorders verify the Ed25519 signature before booting the image.
+
+`GET /api/app/v1/firmware/latest` offers the newest version of the model to an
+app reporting an older one (contract in the mobile-app repository,
+`docs/sillage-api.md`). Images use the `firmware_releases` service under the
+`firmware-releases/` prefix when `OBJECT_STORAGE_BUCKET` is set, served by
+15-minute pre-signed URLs; otherwise the default service, served by a signed
+15-minute Sillage URL. Withdrawing a release stops the offer and deletes the
+image; recorders already updated keep it.
+
 ## Validation
 
 Run the checks locally before committing or deploying. GitHub Actions is disabled.
