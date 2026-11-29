@@ -38,7 +38,7 @@
     <% editable = editable_flight && !entry.live? %>
     <dl class="exds-browser-metadata">
       <% if flight %><div><dt>Pilot</dt><dd>
-        <% if editable %>
+        <% if editable && can_manage_operations? %>
           <%= render layout: "flights/inline_edit", locals: { flight: entry, label: "pilot", fields: ->(form) { form.collection_select :pilot_id, flight_pilot_options(entry), :id, ->(pilot) { pilot.full_name || pilot.email_address }, {}, required: true, aria: { label: "Pilot" }, data: { action: "change->inline-edit#submit" } } } do %><%= render "flights/pilot", flight: entry %><% end %>
         <% else %><%= render "flights/pilot", flight: entry %><% end %>
       </dd></div><% end %>

@@ -16,6 +16,19 @@ class ReadOnlyAccessTest < ActionDispatch::IntegrationTest
     sign_in_as @viewer
   end
 
+  test "ordinary users log flights only for themselves and cannot reassign a pilot" do
+    get new_flight_path
+    assert_response :success
+    assert_select "select[name='flight[pilot_id]']", count: 0
+    post flights_path, params: { flight: { pilot_id: users(:julien).id, flown_on: Date.current, location: "Test field" } }
+    assert_response :redirect
+    created = Flight.order(:id).last
+    assert_equal @own_flight.user_id, created.user_id
+    assert_equal created.user_id, created.pilot_id
+    patch flight_path(created), params: { flight: { pilot_id: users(:julien).id } }
+    assert_equal created.user_id, created.reload.pilot_id
+  end
+
   test "non-admin navigation exposes only Flights and Signal without hardware controllers" do
     get flights_path(folder: @folder.id)
     assert_response :success
@@ -25,7 +38,7 @@ class ReadOnlyAccessTest < ActionDispatch::IntegrationTest
     assert_select "a[href*='/hangar'], a[href*='/forge'], a[href*='/core']", count: 0
     # Signing out remains available, next to everything the viewer does on the selected flight.
     assert_select "form[method='post']:not([action^='#{flight_path(@own_flight)}'])", count: 1
-    assert_select ".exds-inline-edit form[action='#{flight_path(@own_flight)}']", count: 4
+    assert_select ".exds-inline-edit form[action='#{flight_path(@own_flight)}']", count: 3
     assert_select "input[name='entries[]'], [draggable='true'], .exds-selection-toolbar, .exds-browser-folder-actions", count: 0
     assert_select "#sillage-fdr-connectivity, [data-controller='recorder-presence'], [data-controller='feedback']", count: 0
   end
@@ -155,7 +168,7 @@ class ReadOnlyAccessTest < ActionDispatch::IntegrationTest
     get new_flight_path(intent: "prepare")
     assert_response :success
     assert_select "form[action='#{flights_path}'] select[name='flight[environment]']"
-    assert_select "select[name='flight[pilot_id]'][required]", count: 1
+    assert_select "select[name='flight[pilot_id]']", count: 0
 
     assert_difference -> { @viewer.flights.count }, 1 do
       post flights_path, params: { intent: "prepare", flight: { environment: "sky", description: "Prepared by a regular user", pilot_id: users(:julien).id } }
@@ -163,7 +176,7 @@ class ReadOnlyAccessTest < ActionDispatch::IntegrationTest
     prepared = @viewer.flights.order(:id).last
     assert_redirected_to flight_path(prepared)
     assert prepared.preparation?
-    assert_equal users(:julien), prepared.pilot
+    assert_equal @viewer, prepared.pilot
 
     follow_redirect!
     assert_response :success
@@ -196,7 +209,7 @@ class ReadOnlyAccessTest < ActionDispatch::IntegrationTest
     get flight_path(@flight)
     assert_response :success
     assert_select "form.video-upload-form[action='#{flight_path(@flight)}']", count: 1
-    assert_select "form.details-form[action='#{flight_path(@flight)}'] select[name='flight[pilot_id]']", count: 1
+    assert_select "form.details-form[action='#{flight_path(@flight)}'] select[name='flight[pilot_id]']", count: 0
     assert_select "form[action='#{flight_comments_path(@flight)}'] textarea[name='flight_comment[body]']", count: 1
     assert_select "form.flight-replay-delete[action='#{flight_path(@flight)}']", count: 1
     # Signal and the preflight check stay with administrators.
@@ -205,7 +218,8 @@ class ReadOnlyAccessTest < ActionDispatch::IntegrationTest
     get preview_flights_path(id: @flight.id)
     assert_response :success
     assert_select "a[aria-label='Edit flight'][href^='#{edit_flight_path(@flight)}']", count: 1
-    assert_select "summary[aria-label='Edit pilot'], a[aria-label='Record debrief']", count: 2
+    assert_select "summary[aria-label='Edit pilot']", count: 0
+    assert_select "a[aria-label='Record debrief']", count: 1
     assert_select "form[action^='#{flight_path(@flight)}?'] input[name='_method'][value='delete']", count: 1
     assert_select "section[aria-label='Flight videos'] form.video-upload-form[action='#{flight_path(@flight)}']", count: 1
     assert_select "a[href='#{new_flight_import_path(flight_id: @flight.id)}']", text: /Import data/, count: (@flight.recording_enabled? ? 1 : 0)
@@ -216,7 +230,7 @@ class ReadOnlyAccessTest < ActionDispatch::IntegrationTest
     patch flight_path(@flight), params: { flight: { description: "Edited by a viewer", pilot_id: @viewer.id } }
     assert_response :redirect
     assert_equal "Edited by a viewer", @flight.reload.description
-    assert_equal @viewer, @flight.pilot
+    assert_equal users(:julien), @flight.pilot
 
     assert_enqueued_with(job: FlightVideoProcessingJob) do
       patch flight_path(@flight), params: { flight: { video_upload: fixture_file_upload("sample.mp4", "video/mp4") } }, headers: { "Accept" => "application/json" }

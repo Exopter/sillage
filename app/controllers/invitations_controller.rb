@@ -10,7 +10,20 @@ class InvitationsController < ApplicationController
   end
 
   def update
-    if @user.accept_invitation!(password: params[:password], password_confirmation: params[:password_confirmation])
+    verified_registration = false
+    accepted = @user.with_lock do
+      unless @user.invitation_pending? && !@user.disabled? && User.for_activation_token(params[:token]) == @user
+        return redirect_to new_session_path, alert: "This link has expired or has already been used."
+      end
+
+      verified_registration = @user.awaiting_email_verification?
+      @user.accept_invitation!(password: params[:password], password_confirmation: params[:password_confirmation])
+    end
+    if accepted
+      if verified_registration
+        return redirect_to new_session_path, notice: "Email verified. Return to the Exopter app or sign in here."
+      end
+
       start_new_session_for(@user)
       if @user.totp_required?
         redirect_to new_two_factor_setup_path, notice: "Invitation accepted."
@@ -40,7 +53,7 @@ class InvitationsController < ApplicationController
   end
 
   def set_user_by_token
-    @user = User.find_by_token_for!(:invitation, params[:token])
+    @user = User.for_activation_token(params[:token]) || raise(ActiveRecord::RecordNotFound)
     redirect_to new_session_path, alert: "This account is disabled." if @user.disabled?
   rescue ActiveSupport::MessageVerifier::InvalidSignature, ActiveRecord::RecordNotFound
     redirect_to new_session_path, alert: "Invitation link is invalid or has expired."

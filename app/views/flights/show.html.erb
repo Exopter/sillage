@@ -414,8 +414,10 @@
         </div>
         <% if can_manage_flight?(@flight) %>
           <%= form_with model: @flight, class: "details-form" do |form| %>
-            <%= form.label :pilot_id, "Pilot *" %>
-            <%= form.collection_select :pilot_id, @pilots, :id, ->(pilot) { pilot.full_name || pilot.email_address }, { prompt: "Select a pilot" }, required: true %>
+            <% if can_manage_operations? %>
+              <%= form.label :pilot_id, "Pilot *" %>
+              <%= form.collection_select :pilot_id, @pilots, :id, ->(pilot) { pilot.full_name || pilot.email_address }, { prompt: "Select a pilot" }, required: true %>
+            <% end %>
             <%= form.label :environment, "Mode *" %>
             <%= form.select :environment, [["Sky", "sky"], ["Tunnel", "tunnel"]], {}, required: true %>
             <%= form.label :description, "Description (optional)" %>
