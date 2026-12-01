@@ -148,6 +148,7 @@ export default class extends TypedController {
     this.sharedConnection = !!getRecorderSession() || !!document.querySelector("#sillage-fdr-connectivity")
     this.sharedConnectionChanged = () => { void this.adoptSharedConnection().catch((error) => this.showError(error.message)) }
     window.addEventListener("recorder:connection-changed", this.sharedConnectionChanged)
+    window.addEventListener("forge:firmware-progress", this.sharedConnectionChanged)
     this.unregisterUsbPageRelease = this.sharedConnection ? null : registerUsbPageRelease(() => this.disconnectUsb())
     this.handleDisconnect = this.handleDisconnect.bind(this)
     this.handleSerialDisconnect = this.handleSerialDisconnect.bind(this)
@@ -159,7 +160,10 @@ export default class extends TypedController {
 
   disconnect() {
     this.connectionGeneration += 1
-    if (this.sharedConnectionChanged) window.removeEventListener("recorder:connection-changed", this.sharedConnectionChanged)
+    if (this.sharedConnectionChanged) {
+      window.removeEventListener("recorder:connection-changed", this.sharedConnectionChanged)
+      window.removeEventListener("forge:firmware-progress", this.sharedConnectionChanged)
+    }
     if (this.sharedConnection) {
       navigator.serial?.removeEventListener("disconnect", this.handleSerialDisconnect)
       return
@@ -234,6 +238,15 @@ export default class extends TypedController {
       this.showError("The connected recorder belongs to another FDR. Open its page in Forge or disconnect it first.")
       return
     }
+    if (shared.usbClient?.maintenanceOta) {
+      this.deviceInfo = identity
+      this.bleStatusTarget.textContent = "USB-C maintenance"
+      this.bleDeviceTarget.textContent = identity.deviceId
+      this.firmwareTarget.textContent = identity.firmware || "Not reported"
+      this.applyStatusTarget.textContent = shared.usbSynchronization || "Checking firmware with Sillage"
+      this.applyButtonTarget.disabled = this.scanButtonTarget.disabled = true
+      return
+    }
     if (this.deviceInfo === identity && this.wifiClient && (shared.usbAuthenticated || shared.bleAuthenticated)) return
     const generation = this.connectionGeneration
     this.adoptingConnection = true
@@ -297,6 +310,13 @@ export default class extends TypedController {
       await client.open()
       const deviceInfo = await client.hello()
       await this.resolveRecorderIdentity(deviceInfo.deviceId)
+      if (deviceInfo.maintenanceOta) {
+        const workspace = this.element.getAttribute("data-maintenance-workspace")
+        if (!workspace) throw new Error("Open the connected module in Forge to update its firmware.")
+        await client.close()
+        window.location.assign(workspace)
+        return
+      }
       const status = await client.status()
       const challenge = await client.usbAuthenticationChallenge()
       if (challenge.configured) {

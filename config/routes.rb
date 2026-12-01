@@ -80,6 +80,7 @@ Rails.application.routes.draw do
   end
 
   scope module: :forge, path: "forge", as: "forge" do
+    resources :firmware, only: %i[index create destroy]
     resources :fdrs, only: %i[index show update] do
       member do
         get :calibration

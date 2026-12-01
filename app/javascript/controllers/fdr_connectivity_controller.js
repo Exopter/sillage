@@ -1,3 +1,4 @@
+import { serviceFirmware } from "forge_firmware"
 import { FdrImportQueue } from "fdr_import_queue"
 import { objectPayload, provisionRecorderName, readResponse, registrationPayload, importReceipt, authenticationHex, authenticationKey, commandSequence, heartbeatPayloads } from "fdr_api"
 import { normalizeSillageHeartbeatStatus, describeWifiUpload, normalizeSillageHeartbeatDiagnostics, sillageHeartbeatIdentity, formatSeenAt } from "fdr_heartbeat"
@@ -519,6 +520,26 @@ export default class extends TypedController {
       this.setConnectionStatus(this.usbStatusTarget, ConnectionStatus.CONNECTED)
       this.usbDeviceTarget.textContent = recorderLabel(this.resolvedIdentity(device))
       this.usbButtonTarget.textContent = "Disconnect USB-C"
+      if (device.maintenanceOta) {
+        if (!this.usbAuthenticated) {
+          if (authenticationNotice) this.showUsbConnectionNotice(authenticationNotice.message, authenticationNotice)
+          return
+        }
+        const reboot = await serviceFirmware(client, device.deviceId, this.element.getAttribute("data-ota-heartbeat") || "",
+          this.registeredRecorder?.wifi_provisioning_url, message => {
+            if (this.usbSynchronization === message) return
+            this.usbSynchronization = message
+            this.showSynchronizationNotice(message)
+            window.dispatchEvent(new Event("forge:firmware-progress"))
+          },
+          () => this.usbSessionActive(session, client))
+        if (reboot && this.usbSessionActive(session, client)) {
+          await client.close()
+          this.usbClient = null
+          window.setTimeout(() => { if (this.initialized && !this.usbClient) void this.autoReconnectUsb() }, 2000)
+        }
+        return
+      }
       await this.refreshUsbControlData()
       if (!this.usbSessionActive(session, client)) return
       this.updateToolsAvailability()
@@ -1730,6 +1751,12 @@ export default class extends TypedController {
       this.assertRecorderUsbSession(client, session, identity.deviceId)
       recorder.initialization_confirmed = true
       this.renderRegisteredRecorder(recorder, aircraft)
+      if (client?.maintenanceOta && this.usbPort) {
+        const port = this.usbPort
+        await this.disconnectUsb()
+        await this.synchronizeUsb(port)
+        return
+      }
       if (restoreAccess) {
         this.updateToolsAvailability()
         this.startUsbPolling()
@@ -1746,7 +1773,7 @@ export default class extends TypedController {
       this.registrationSubmitting = false
       if (recorder) this.renderRecorderInitializationRequired(recorder, aircraft, error.message)
       else this.renderUnregisteredRecorder(identity, error.message)
-      if (this.usbClient) this.startUsbPolling()
+      if (this.usbClient && !this.usbClient.maintenanceOta) this.startUsbPolling()
     }
   }
 

@@ -48,6 +48,12 @@ export const UsbMessage = Object.freeze({
   IMPORT_CONTROL_DATA: 41,
   LIVE_TELEMETRY: 42,
   LIVE_TELEMETRY_DATA: 43,
+  OTA_REPORT: 44,
+  OTA_STATUS: 45,
+  OTA_CONTROL: 46,
+  OTA_CHUNK: 47,
+  OTA_NETWORK: 48,
+  OTA_REPLY: 49,
   ERROR: 255
 })
 export const UsbCapability = Object.freeze({

@@ -1,6 +1,6 @@
 import { Controller } from "@hotwired/stimulus"
 
-/** @typedef {{device_id:string, firmware:string|null, transports:string[], last_seen_at:string|null}} Recorder */
+/** @typedef {{device_id:string, firmware:string|null, firmware_status?:string|null, transports:string[], last_seen_at:string|null}} Recorder */
 const LABELS = { "usb-c": "USB-C", ble: "Bluetooth", wifi: "Wi-Fi", "ground-radio": "Radio" }
 const Base = /** @type {new (context:import("@hotwired/stimulus").Context) => Controller & {rowTargets:HTMLElement[]}} */ (/** @type {unknown} */ (Controller))
 export default class extends Base {
@@ -35,6 +35,8 @@ export default class extends Base {
       const firmware = row.querySelector("[data-recorder-firmware]")
       const status = row.querySelector("[data-recorder-connection]")
       const seen = row.querySelector("[data-recorder-seen]")
+      const update = row.querySelector("[data-recorder-update]")
+      if (update && recorder.firmware_status) update.textContent = recorder.firmware_status
       if (firmware) firmware.textContent = recorder.firmware || "Not reported"
       if (status) {
         status.textContent = recorder.transports.map(transport => LABELS[/** @type {keyof typeof LABELS} */ (transport)]).filter(Boolean).join(" · ") || "Offline"

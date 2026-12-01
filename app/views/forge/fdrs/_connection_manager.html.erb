@@ -1,6 +1,6 @@
 <section id="sillage-fdr-connectivity" data-turbo-permanent
          class="signal-fdr-connectivity <%= "exds-recorder-manager" if local_assigns[:workspace] %>"
-         data-controller="fdr-connectivity"
+         data-controller="fdr-connectivity" data-ota-heartbeat="<%= api_v1_fdr_sillage_heartbeat_path %>"
          <% if local_assigns[:expected_device_id].present? %>data-fdr-connectivity-expected-device-id-value="<%= expected_device_id %>"<% end %>
          data-fdr-connectivity-upload-url-value="<%= api_v1_fdr_syncs_path %>"
          data-fdr-connectivity-registration-url-value="<%= api_v1_fdr_registration_path %>"

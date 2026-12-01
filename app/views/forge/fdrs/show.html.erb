@@ -27,14 +27,18 @@
       <% end %>
     </ol>
   </section>
-  <details class="workspace-panel exds-disclosure">
+  <details class="workspace-panel exds-disclosure" <% if @firmware_model %>data-controller="recorder-fleet"<% end %>>
     <summary>Identity and observed state</summary>
-    <dl class="workspace-details">
+    <dl class="workspace-details" data-recorder-fleet-target="row" data-device-id="<%= @fdr&.device_id %>">
       <div><dt>Serial number</dt><dd><%= @assembly&.serial_number || "Setup required" %></dd></div>
       <div><dt>Wi-Fi hostname</dt><dd class="workspace-mono"><%= @assembly&.serial_number&.downcase || "Available after setup" %></dd></div>
       <div><dt>Bluetooth name</dt><dd><%= @assembly&.serial_number || "Available after setup" %></dd></div>
       <div><dt>Hardware platform</dt><dd><%= @fdr&.device_model.presence || "Not reported" %></dd></div>
-      <div><dt>Firmware</dt><dd><%= @fdr&.last_seen_firmware.presence || "Not reported" %></dd></div>
+      <% if @firmware_model %>
+        <div><dt>Published firmware</dt><dd><%= link_to @published_firmware&.version || "No active release", forge_firmware_index_path %></dd></div>
+        <div><dt>Last update status</dt><dd data-recorder-update><%= FirmwareCheckIn.status_label(@update_report) %></dd></div>
+      <% end %>
+      <div><dt>Firmware</dt><dd data-recorder-firmware><%= @fdr&.last_seen_firmware.presence || "Not reported" %></dd></div>
       <div><dt>Serviceability</dt><dd><%= @assembly&.serviceability_label || "Setup required" %></dd></div>
       <% if @assembly %><div><dt>IMU mounting</dt><dd><%= Imu::Mount::LABELS.fetch(@assembly.imu_mount_profile) %></dd></div><% end %>
       <div><dt>Last seen</dt><dd><%= @fdr&.last_identified_at ? "#{time_ago_in_words(@fdr.last_identified_at)} ago" : "Never" %></dd></div>

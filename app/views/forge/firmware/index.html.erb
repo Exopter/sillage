@@ -1,0 +1,41 @@
+<% content_for :title, "Firmware" %>
+<header class="workspace-header"><div><%= link_to "Forge", forge_path %><h1>Firmware</h1></div></header>
+<% if Current.user.admin? %>
+  <section class="workspace-panel">
+    <h2>Publish a signed release</h2>
+    <%= form_with url: forge_firmware_index_path, multipart: true, class: "workspace-form" do |form| %>
+      <div class="workspace-form-grid">
+        <label class="is-wide">Module and hardware revision <%= form.select :model, FirmwarePublication::REVISIONS.map { |model, rev| ["#{model} · #{rev}", model] } %></label>
+        <label>Release manifest <%= form.file_field :manifest, class: "exds-file-input", accept: ".json", required: true %></label>
+        <label>Signed application image <%= form.file_field :image, class: "exds-file-input", accept: ".bin", required: true %></label>
+      </div>
+      <div class="workspace-actions"><%= form.submit "Publish firmware", class: "button-primary exds-btn exds-btn--primary" %></div>
+    <% end %>
+  </section>
+<% end %>
+<section class="workspace-panel">
+  <h2>Releases</h2>
+  <% if @publications.empty? %>
+    <p class="workspace-empty">No firmware has been published for distributed FDRs.</p>
+  <% else %>
+    <div class="workspace-table-wrap"><table class="workspace-table">
+      <thead><tr><th>Release</th><th>Distribution</th></tr></thead>
+      <tbody>
+        <% @publications.each do |release| %>
+          <tr>
+            <td><strong><%= release.model %> · <%= release.version %></strong><br>
+              <small class="workspace-muted">PCB <%= release.revision %></small>
+              <% if release.manifest["notes"].present? %><p><%= release.manifest["notes"] %></p><% end %>
+            </td>
+            <td>
+              <span class="workspace-status <%= release.active? ? "is-installed" : "is-draft" %>"><%= release.active? ? "Published" : "Suspended" %></span>
+              <% if Current.user.admin? && release.active? %>
+                <%= button_to "Suspend", forge_firmware_path(release), method: :delete, class: "button-secondary exds-btn exds-btn--secondary" %>
+              <% end %>
+            </td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table></div>
+  <% end %>
+</section>

@@ -204,6 +204,7 @@ export class UsbFdrClient {
     this.port = port
     this.sequence = 0
     this.capabilities = 0
+    this.maintenanceOta = false
     /** @type {ReadableStreamDefaultReader<Uint8Array> | null} */
     this.reader = null
     /** @type {WritableStreamDefaultWriter<Uint8Array> | null} */
@@ -277,6 +278,7 @@ export class UsbFdrClient {
     const frame = await this.request(UsbMessage.HELLO, new Uint8Array(), [UsbMessage.DEVICE_INFO], { resendMs: USB_HELLO_RESEND_MS })
     const device = parseDeviceInfo(frame.payload)
     this.capabilities = device.capabilities
+    this.maintenanceOta = !!device.maintenanceOta
     this.flightCatalog = /^v1_distributed\/(\d+)$/.test(device.firmware) && Number(device.firmware.split("/")[1]) >= 4
     return device
   }
@@ -1162,6 +1164,7 @@ function fdrAuthenticationError(result) {
 function parseDeviceInfo(payload) {
   const view = dataView(payload, Exs1Layout.DEVICE_INFO, "device information")
   return {
+    ...(decodeFixedString(payload.slice(56, 60)) === "OTA1" ? { maintenanceOta: true } : {}),
     protocolVersion: view.getUint16(0, true),
     capabilities: view.getUint16(2, true),
     bootId: view.getUint32(4, true),

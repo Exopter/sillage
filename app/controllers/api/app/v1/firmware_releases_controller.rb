@@ -21,9 +21,23 @@ module Api
 
         def download
           claim = verifier.verified(params[:token].to_s, purpose: :image)
-          bytes = FirmwareCatalog.new.download(*claim) if claim.is_a?(Array) && claim.size == 2
+          return head :not_found unless claim.is_a?(Array) && claim.size == 2
+          model, digest = claim
+          if FirmwarePublication.exists?(model:) &&
+              FirmwarePublication.find_by(model:, active: true)&.manifest&.fetch("sha256") != digest
+            return head :gone
+          end
+          bytes = FirmwareCatalog.new.download(model, digest)
           return head :not_found unless bytes
 
+          response.headers["Cache-Control"] = "private, no-store"
+          response.headers["Accept-Ranges"] = "bytes"
+          if (range = request.headers["Range"])
+            match = /\Abytes=(\d+)-\z/.match(range)
+            return head :range_not_satisfiable unless match && (offset = match[1].to_i) < bytes.bytesize
+            response.headers["Content-Range"] = "bytes #{offset}-#{bytes.bytesize - 1}/#{bytes.bytesize}"
+            return send_data bytes.byteslice(offset..), type: "application/octet-stream", status: :partial_content
+          end
           send_data bytes, type: "application/octet-stream", filename: "firmware.bin", disposition: "attachment"
         end
 

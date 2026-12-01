@@ -5,7 +5,8 @@
     <h1>FDRs</h1>
     <p>Every ExoFDR module, grouped by the system it belongs to, with what is left to set up.</p>
   </div>
-  <%= link_to "Connect a module", forge_path(connect: 1), class: "button-primary exds-btn exds-btn--primary" %>
+  <div class="workspace-actions"><%= link_to "Firmware", forge_firmware_index_path, class: "button-secondary exds-btn exds-btn--secondary" %>
+  <%= link_to "Connect a module", forge_path(connect: 1), class: "button-primary exds-btn exds-btn--primary" %></div>
 </header>
 
 <% labels = { "usb-c" => "USB-C", "ble" => "Bluetooth", "wifi" => "Wi-Fi", "ground-radio" => "Radio" } %>

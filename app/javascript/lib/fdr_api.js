@@ -64,6 +64,7 @@ export function registrationPayload(value) {
       device_id: requiredString(recorder.device_id, "recorder identifier"),
       ...(recorder.identity_provisioning == null ? {} : { identity_provisioning: identityProvisioning(recorder.identity_provisioning) }),
       assembly: recorderAssembly(recorder.assembly),
+      ...(recorder.wifi_provisioning_url == null ? {} : { wifi_provisioning_url: localPath(recorder.wifi_provisioning_url, "Wi-Fi provisioning URL") }),
       connectivity_url: localPath(recorder.connectivity_url, "connectivity URL"),
       initialization_url: localPath(recorder.initialization_url, "initialization URL"),
       ...(recorder.access_restoration_url == null ? {} : {

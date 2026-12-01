@@ -18,6 +18,14 @@ module Forge
     end
 
     def show
+      if @fdr
+        @update_report = @fdr.firmware_update
+        model = @update_report["model"] || @fdr.last_seen_firmware.to_s.split("/").first&.tr("_", "-")
+        if (revision = FirmwarePublication::REVISIONS[model])
+          @firmware_model = model
+          @published_firmware = FirmwarePublication.find_by(model:, revision:, active: true)
+        end
+      end
       load_setup_options
     end
 

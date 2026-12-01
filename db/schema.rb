@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_29_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_01_090000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -122,6 +122,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_29_120000) do
     t.integer "mavlink_system_id"
     t.bigint "part_id"
     t.datetime "updated_at", null: false
+    t.jsonb "firmware_update", default: {}, null: false
     t.index ["device_id"], name: "index_embedded_controllers_on_device_id", unique: true, where: "((device_id IS NOT NULL) AND ((device_id)::text <> ''::text))"
     t.index ["part_id"], name: "index_embedded_controllers_on_part_id", unique: true
   end
@@ -255,6 +256,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_29_120000) do
     t.bigint "user_id", null: false
     t.index ["created_at"], name: "index_feedbacks_on_created_at"
     t.index ["user_id"], name: "index_feedbacks_on_user_id"
+  end
+
+  create_table "firmware_publications", force: :cascade do |t|
+    t.string "model", null: false
+    t.string "revision", null: false
+    t.string "version", null: false
+    t.jsonb "manifest", null: false
+    t.boolean "active", default: false, null: false
+    t.bigint "publisher_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["model", "revision"], name: "index_firmware_publications_on_model_and_revision", unique: true, where: "active"
+    t.index ["model", "version"], name: "index_firmware_publications_on_model_and_version", unique: true
+    t.index ["publisher_id"], name: "index_firmware_publications_on_publisher_id"
   end
 
   create_table "flight_comments", force: :cascade do |t|
@@ -924,6 +939,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_29_120000) do
   add_foreign_key "fdr_wifi_uploads", "embedded_controllers"
   add_foreign_key "fdr_wifi_uploads", "flight_imports"
   add_foreign_key "feedbacks", "users"
+  add_foreign_key "firmware_publications", "users", column: "publisher_id"
   add_foreign_key "flight_comments", "flights"
   add_foreign_key "flight_comments", "users"
   add_foreign_key "flight_debriefs", "flight_comments"

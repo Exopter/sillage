@@ -52,6 +52,8 @@ class DeviceActivity < ApplicationRecord
       "Restoration of the existing authentication key was requested over USB-C."
     when "access_restored"
       "The existing authentication key was restored and the USB-C session authenticated."
+    when "firmware_confirmed", "firmware_rollback"
+      "#{details['model']} · running #{details['version']} · target #{details['target']}"
     when "registered"
       "The recorder was added to Forge."
     when "assembly_linked"

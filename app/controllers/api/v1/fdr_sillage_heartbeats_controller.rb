@@ -37,6 +37,17 @@ module Api
         return head :unauthorized unless valid_signature?(recorder, raw_body)
         return head :unprocessable_entity unless valid_timestamp?(payload["sent_at"])
         return head :unprocessable_entity unless payload["version"] == 1
+        if payload.key?("ota")
+          publication = FirmwareCheckIn.call(recorder, payload)
+          if publication
+            ticket = Rails.application.message_verifier(:firmware_download).generate(
+              [ publication.model, publication.manifest.fetch("sha256") ], purpose: :image, expires_in: 15.minutes)
+            response.headers["X-FDR-OTA-Begin"] = publication.begin_frame.unpack1("H*")
+            response.headers["X-FDR-OTA-Image"] = api_app_v1_firmware_image_path(token: ticket)
+          end
+          response.headers["Cache-Control"] = "no-store"
+          return head :accepted
+        end
         response.headers["X-FDR-Live"] = FdrLiveTelemetry.wanted?(recorder) ? "1" : "0"
         if payload.key?("live_telemetry")
           return head :unprocessable_entity unless FdrLiveTelemetry.publish(recorder, payload["live_telemetry"])
@@ -72,7 +83,7 @@ module Api
         head :accepted
       rescue JSON::ParserError, KeyError, EmbeddedController::AuthenticationKeyError
         head :unauthorized
-      rescue ActiveRecord::RecordInvalid
+      rescue ArgumentError, ActiveRecord::RecordInvalid
         head :unprocessable_entity
       end
 

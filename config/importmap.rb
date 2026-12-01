@@ -13,6 +13,7 @@ pin "avatar_crop", to: "lib/avatar_crop.js", preload: false
 pin "exs1_contract", to: "lib/exs1_contract.js"
 pin "fdr_partial_file", to: "lib/fdr_partial_file.js"
 pin "fdr_sync_protocol", to: "lib/fdr_sync_protocol.js"
+pin "forge_firmware", to: "lib/forge_firmware.js"
 pin "fdr_wifi_provisioning", to: "lib/fdr_wifi_provisioning.js"
 pin "viewer_resources", to: "lib/viewer_resources.js"
 pin "leaflet", to: "/vendor/leaflet/1.9.4/leaflet-src.esm.js", preload: false

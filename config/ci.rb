@@ -35,6 +35,7 @@ CI.run do
   step "Tests: Recorded audio duration", "node test/javascript/audio_duration_test.mjs"
   step "Tests: Signal workspace controls", "node test/javascript/signal_controls_test.mjs"
   step "Tests: Signal layout", "node test/javascript/signal_layout_test.mjs"
+  step "Tests: Forge USB firmware update", "node test/javascript/forge_firmware_test.mjs"
   step "Tests: FDR synchronization protocol", "node test/javascript/fdr_sync_protocol_test.mjs"
   step "Tests: FDR import queue interruption and resume", "node test/javascript/fdr_import_queue_test.mjs"
   step "Tests: FDR API response contracts", "node test/javascript/fdr_api_test.mjs"

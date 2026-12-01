@@ -42,8 +42,12 @@ class EmbeddedController < ApplicationRecord
   def connection_snapshot(at: Time.current)
     transports = recorder_connections.select { |connection| connection.fresh?(at:) }.map(&:transport)
     transports << "wifi" if signal_presence&.fresh?(at:)
+    if firmware_update["observed_at"].to_i > (at - SignalPresence::FRESHNESS).to_i
+      transports << (firmware_update["transport"] == "usb" ? "usb-c" : "wifi")
+    end
     {
       device_id:, firmware: last_seen_firmware,
+      firmware_status: firmware_update.present? ? FirmwareCheckIn.status_label(firmware_update) : nil,
       transports: transports.uniq.sort,
       last_seen_at: [ last_identified_at, signal_presence&.last_seen_at ].compact.max
     }

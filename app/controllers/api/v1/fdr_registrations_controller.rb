@@ -97,6 +97,7 @@ module Api
             model: recorder.device_model,
             firmware: recorder.last_seen_firmware,
             connectivity_url: recorder.assembly ? connectivity_forge_fdr_path(recorder.forge_identifier) : forge_fdr_path(recorder),
+            wifi_provisioning_url: api_v1_fdr_wifi_provisioning_path(recorder),
             initialization_url: api_v1_fdr_initialization_path(recorder),
             access_restoration_url: api_v1_fdr_access_restoration_path(recorder),
             initialization_confirmed: recorder.initialized?

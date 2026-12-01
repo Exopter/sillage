@@ -7,6 +7,12 @@ Solid Queue.
 
 The authenticated app endpoint `GET /api/app/v1/firmware/latest` looks up `model` and `current` in the private `storage/firmware/<model>/` directory. Supported models are `lite`, `v2-seat`, `v2-central`, `v2-airspeed` and `v2-display`. Each directory holds `<major>.<minor>.<patch>.json` and immutable `<sha256>.bin` files staged with the FDR release signer's `--catalog-dir` option. Install the binary before the manifest and grant the Rails process read access. Sillage returns 204 for an empty or current catalog. For a newer release it issues a model- and digest-bound download URL valid for 15 minutes. The app checks size and digest and the recorder verifies the signature.
 
+## Forge firmware distribution
+
+Forge > Firmware accepts the signed manifest and application binary produced by the FDR release signer. Administrators publish or suspend a version for a V2 module and its PCB revision. Configure the matching Ed25519 **public** key as `storage/firmware/release-public.pem` (OpenSSL SubjectPublicKeyInfo PEM) or `FDR_OTA_PUBLIC_KEY` (base64url of the raw 32-byte key). The Rails process needs write access to the firmware volume. The signing private key stays with the release tooling. After the first Forge publication for a model, its active publication also selects the mobile release.
+
+In a powered maintenance boot, a provisioned board posts its authenticated firmware status to the Sillage heartbeat endpoint. The response offers a signed image over HTTPS. Forge relays the same check-in over an authenticated Web Serial connection when USB is used. The board owns the resume offset and first-boot self-test. Its Device page and History record confirmation or rollback against the ECU identity. Suspending a publication stops new offers and downloads, including outstanding tickets. A device already holding the complete image can finish its installation.
+
 ## Setup
 
 ### Windows with Docker Compose Watch
