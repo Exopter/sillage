@@ -21,6 +21,7 @@ module Sillage
   class Application < Rails::Application
     # Initialize configuration defaults for originally generated Rails version.
     config.load_defaults 8.1
+    config.x.firmware_directory = Rails.root.join("storage", "firmware")
 
     # Tunnel videos go to the object storage bucket when one is configured, else the default service.
     config.x.tunnel_video_storage_service = ENV["OBJECT_STORAGE_BUCKET"].present? ? :tunnel_videos : nil

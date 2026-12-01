@@ -12,6 +12,15 @@ module Api
           @token = AppToken.issue!(user: @user).token
         end
 
+        test "claim confirmation retains the distributed model when the recorder is listed" do
+          post api_app_v1_recorder_claims_path, params: { device_id: DEVICE_ID }, headers: bearer, as: :json
+          claim = response.parsed_body.fetch("claim_id")
+          post confirm_api_app_v1_recorder_claim_path(claim), params: { name: "Seat", model: "v2-seat" }, headers: bearer, as: :json
+          assert_response :success
+          get api_app_v1_recorders_path, headers: bearer, as: :json
+          assert_equal "v2-seat", response.parsed_body.fetch("recorders").sole.fetch("model")
+        end
+
         test "a member claims, confirms, lists, renames and unlinks a Lite" do
           post api_app_v1_recorder_claims_path, params: { device_id: DEVICE_ID.downcase }, headers: bearer, as: :json
 

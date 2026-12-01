@@ -43,7 +43,7 @@ module Api
             id: ownership.id,
             device_id: ownership.embedded_controller.device_id,
             name: ownership.name,
-            model: "lite",
+            model: ownership.embedded_controller.device_model.presence_in(FirmwareCatalog::MODELS) || "lite",
             last_seen_at: ownership.last_seen_at&.iso8601,
             last_flight_at: ownership.last_flight_at&.iso8601
           }

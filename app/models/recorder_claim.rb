@@ -42,7 +42,7 @@ class RecorderClaim < ApplicationRecord
 
   # Links the recorder to the claiming account and makes the key the recorder's
   # authentication key. Confirming the same claim twice returns the ownership.
-  def confirm!(name:, at: Time.current)
+  def confirm!(name:, model: nil, at: Time.current)
     embedded_controller.with_lock do
       lock!
       return recorder_ownership if confirmed_at && recorder_ownership&.unlinked_at.nil?
@@ -53,6 +53,7 @@ class RecorderClaim < ApplicationRecord
         user:, linked_at: at,
         name: name.to_s.strip.presence || RecorderOwnership.default_name(embedded_controller.device_id)
       )
+      embedded_controller.device_model = model if model
       embedded_controller.install_fdr_auth_key!(key, at:)
       update!(confirmed_at: at, recorder_ownership: ownership, key_ciphertext: nil)
       embedded_controller.record_activity!("app_linked", source: "mobile_app", actor: user, occurred_at: at)

@@ -3,6 +3,10 @@
 Rails 8 application using ERB, Turbo, Stimulus, PostgreSQL, Active Storage, and
 Solid Queue.
 
+## Mobile firmware catalog
+
+The authenticated app endpoint `GET /api/app/v1/firmware/latest` looks up `model` and `current` in the private `storage/firmware/<model>/` directory. Supported models are `lite`, `v2-seat`, `v2-central`, `v2-airspeed` and `v2-display`. Each directory holds `<major>.<minor>.<patch>.json` and immutable `<sha256>.bin` files staged with the FDR release signer's `--catalog-dir` option. Install the binary before the manifest and grant the Rails process read access. Sillage returns 204 for an empty or current catalog. For a newer release it issues a model- and digest-bound download URL valid for 15 minutes. The app checks size and digest and the recorder verifies the signature.
+
 ## Setup
 
 ### Windows with Docker Compose Watch

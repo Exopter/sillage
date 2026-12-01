@@ -32,7 +32,11 @@ module Api
             claim = current_user.recorder_claims.find_by(token: params[:claim_id])
             return render_error :not_found, "not_found", "This claim does not exist." unless claim
 
-            ownership = claim.confirm!(name: params[:name])
+            model = params[:model]
+            if model && !FirmwareCatalog::MODELS.include?(model)
+              return render_error :unprocessable_entity, "invalid_model", "Unknown recorder model."
+            end
+            ownership = claim.confirm!(name: params[:name], model:)
             render json: recorder_payload(ownership)
           rescue RecorderClaim::Expired
             render_error :gone, "claim_expired", "This claim has expired. Link the recorder again."

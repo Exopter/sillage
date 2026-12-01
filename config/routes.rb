@@ -126,6 +126,7 @@ Rails.application.routes.draw do
           end
           put "recordings/:file_id", to: "recorders/recordings#update", as: :recording
         end
+        get "firmware/image", to: "firmware_releases#download", as: :firmware_image
         get "firmware/latest", to: "firmware_releases#latest", as: :latest_firmware
       end
     end
