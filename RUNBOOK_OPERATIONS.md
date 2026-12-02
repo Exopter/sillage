@@ -10,8 +10,8 @@ and restart. Do not restart the production database as part of a code review.
 
 Sillage uses project-local PostgreSQL on its production VPS. Cloudflare R2
 stores encrypted off-host backups in the private `sillage-backups` bucket.
-Healthchecks.io receives readiness, WAL archive, database backup, and Active
-Storage backup signals through the account's existing alert channels.
+Healthchecks.io receives readiness, WAL archive, database backup, and shared
+file backup signals through the account's existing alert channels.
 
 ## Backup policy
 
@@ -186,9 +186,19 @@ Objects removed from the live bucket less than 30 days ago are under
 total on both sides with `rclone size` after a restore.
 
 Before enabling the object storage timers, add an R2 lifecycle rule that
-deletes `object-storage/deleted/` objects after 30 days, and create the
-Healthchecks.io check behind `HEALTHCHECKS_OBJECT_STORAGE_BACKUP_PING_URL` with
-a one-hour period.
+deletes `object-storage/deleted/` objects after 30 days. Use the shared
+Healthchecks.io check behind `HEALTHCHECKS_STORAGE_BACKUP_PING_URL` with cron
+`0,15,30,40,45 * * * *` in UTC and a 15-minute grace. Use
+`0,15,30,45 * * * *` on installations without object storage.
+Each scheduled job records the slot in which it started after a successful run.
+The heartbeat requires a success for each job's most recent scheduled slot.
+Failures and missing slots are reported with `/log`.
+
+During a migration from two checks, leave
+`HEALTHCHECKS_OBJECT_STORAGE_BACKUP_PING_URL` in the host operations environment
+until both jobs have populated their slot files. Remove it to enable the shared
+heartbeat. Verify a scheduled heartbeat naming both successful jobs before
+retiring the old object storage check.
 
 ## Disaster recovery
 

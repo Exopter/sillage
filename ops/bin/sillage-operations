@@ -43,6 +43,66 @@ run_monitored() {
   fi
 }
 
+# A success is tied to the schedule slot in which the job started. A long
+# running job cannot claim a slot whose scheduled invocation it displaced.
+file_backup_slot() {
+  local epoch="$1" interval="$2" offset="$3"
+  echo "$(( (epoch - offset) / interval * interval + offset ))"
+}
+
+report_file_backups() {
+  local now backup expected actual missing=() evidence=()
+  now=$(date +%s) || return
+  for backup in active-storage object-storage; do
+    case "$backup" in
+      active-storage) expected=$(file_backup_slot "$now" 900 0) ;;
+      object-storage)
+        [[ -n "${OBJECT_STORAGE_BUCKET:-}" ]] || continue
+        expected=$(file_backup_slot "$now" 3600 2400) ;;
+    esac
+    if read -r actual 2>/dev/null < "${STATE_DIRECTORY}/${backup}.success" &&
+      [[ "$actual" == "$expected" ]]; then
+      evidence+=("${backup}: completed scheduled slot ${expected}")
+    else
+      missing+=("${backup}: no success for scheduled slot ${expected}")
+    fi
+  done
+  if (( ${#missing[@]} > 0 )); then
+    printf '%s\n' "${missing[@]}" >&2
+    ping_healthcheck "$HEALTHCHECKS_STORAGE_BACKUP_PING_URL" /log "$(printf '%s\n' "${missing[@]}")"
+  else
+    printf '%s\n' "${evidence[@]}"
+    ping_healthcheck "$HEALTHCHECKS_STORAGE_BACKUP_PING_URL" "" "$(printf '%s\n' "${evidence[@]}")"
+  fi
+}
+
+run_file_backup() {
+  local name="$1" interval="$2" offset="$3" legacy_url="$4"
+  shift 4
+  local started slot stamp output status
+  started=$(date +%s) || return
+  slot=$(file_backup_slot "$started" "$interval" "$offset") || return
+  if output=$("$@" 2>&1); then
+    printf '%s\n' "$output"
+    stamp=$(mktemp "${STATE_DIRECTORY}/${name}.success.XXXXXX") || return
+    if ! printf '%s\n' "$slot" > "$stamp" || ! mv -f "$stamp" "${STATE_DIRECTORY}/${name}.success"; then
+      rm -f "$stamp"
+      return 1
+    fi
+    if [[ -n "${HEALTHCHECKS_OBJECT_STORAGE_BACKUP_PING_URL:-}" ]]; then
+      # Temporary overlap while the two scheduled jobs populate their state.
+      ping_healthcheck "$legacy_url" "" "$output"
+    else
+      report_file_backups
+    fi
+  else
+    status=$?
+    printf '%s\n' "$output" >&2
+    ping_healthcheck "$legacy_url" /log "${name}: ${output:-backup failed}"
+    return "$status"
+  fi
+}
+
 acquire_lock() {
   local name="$1"
   exec 9>"/run/lock/sillage-${name}.lock"
@@ -253,7 +313,7 @@ case "${1:-}" in
   storage-backup)
     require_variable HEALTHCHECKS_STORAGE_BACKUP_PING_URL
     acquire_lock active-storage
-    run_monitored "$HEALTHCHECKS_STORAGE_BACKUP_PING_URL" yes backup_storage
+    run_file_backup active-storage 900 0 "$HEALTHCHECKS_STORAGE_BACKUP_PING_URL" backup_storage
     ;;
   storage-prune)
     require_variable HEALTHCHECKS_STORAGE_BACKUP_PING_URL
@@ -266,15 +326,16 @@ case "${1:-}" in
     printf '%s\n' "$output"
     ;;
   object-storage-backup)
-    require_variable HEALTHCHECKS_OBJECT_STORAGE_BACKUP_PING_URL
+    require_variable HEALTHCHECKS_STORAGE_BACKUP_PING_URL
     acquire_lock object-storage
-    run_monitored "$HEALTHCHECKS_OBJECT_STORAGE_BACKUP_PING_URL" yes backup_object_storage
+    run_file_backup object-storage 3600 2400 \
+      "${HEALTHCHECKS_OBJECT_STORAGE_BACKUP_PING_URL:-$HEALTHCHECKS_STORAGE_BACKUP_PING_URL}" backup_object_storage
     ;;
   object-storage-reconcile)
-    require_variable HEALTHCHECKS_OBJECT_STORAGE_BACKUP_PING_URL
+    require_variable HEALTHCHECKS_STORAGE_BACKUP_PING_URL
     acquire_lock object-storage
     if ! output=$(reconcile_object_storage 2>&1); then
-      ping_healthcheck "$HEALTHCHECKS_OBJECT_STORAGE_BACKUP_PING_URL" "/log" "$output"
+      ping_healthcheck "${HEALTHCHECKS_OBJECT_STORAGE_BACKUP_PING_URL:-$HEALTHCHECKS_STORAGE_BACKUP_PING_URL}" "/log" "$output"
       printf '%s\n' "$output" >&2
       exit 1
     fi
