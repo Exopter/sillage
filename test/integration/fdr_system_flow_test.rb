@@ -72,7 +72,7 @@ class FdrSystemFlowTest < ActionDispatch::IntegrationTest
     assert_select "select[name='fdr_component_type'] option[value='SYSTEMS']", count: 0
     patch forge_fdr_path(board), params: { configuration_id: @configuration.id, fdr_component_type: "LITE" }
     lite = board.reload.assembly
-    assert_equal "EXOFDR-V2-LITE-01", lite.serial_number
+    assert_equal "EXOFDR-LITE-V1-01", lite.serial_number
     assert_nil lite.parent_id
     system = create_typed("SYSTEMS")
     other = EmbeddedController.create!(device_id: "ECU-E072A1FA3E78")

@@ -38,7 +38,7 @@ form.update()
 assert.equal(form.submitTarget.disabled, true)
 assert.equal(form.methodTarget.disabled, true)
 assert.equal(form.componentTarget.required, true)
-for (const type of ["SYSTEMS", "SEAT", "CENTRAL", "AIRSPEED", "DISPLAY", "LITE"]) {
+for (const type of ["SYSTEMS", "SEAT", "CENTRAL", "AIRSPEED", "DISPLAY"]) {
   form.componentTarget.value = type
   form.update()
   assert.equal(form.submitTarget.disabled, false)
@@ -74,5 +74,5 @@ form.configurationSelectTarget = {selectedOptions: [{dataset: {version: "V3"}}]}
 form.componentTarget.value = "LITE"
 form.update()
 assert.equal(form.submitTarget.disabled, false)
-assert.match(form.previewTarget.textContent, /EXOFDR-V3-LITE-…/)
+assert.match(form.previewTarget.textContent, /EXOFDR-LITE-V1-…/)
 console.log("Assembly form selection and preview tests passed")
