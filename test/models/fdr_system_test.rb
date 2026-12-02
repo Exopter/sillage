@@ -15,7 +15,8 @@ class FdrSystemTest < ActiveSupport::TestCase
     assert_equal "PCB", main.assembly_method
     assert_equal "EXOFDR-V2-SEAT-02", typed("SEAT").serial_number
     assert_equal "EXOFDR-V3-SEAT-01", typed("SEAT", version: 3).serial_number
-    assert_equal "EXOFDR-V2-LITE-01", typed("LITE").serial_number
+    assert_equal "EXOFDR-LITE-V1-01", typed("LITE").serial_number
+    assert_equal "EXOFDR-LITE-V1-02", typed("LITE", version: 3).serial_number
     assert_not main.update(fdr_component_type: "CENTRAL")
     assert_not main.reload.update(serial_number: "EXOFDR-V2-SEAT-99")
   end
@@ -98,6 +99,11 @@ class FdrSystemTest < ActiveSupport::TestCase
   end
 
   test "existing identities remain valid and are not renamed" do
+    lite = typed("LITE")
+    lite.update_columns(name: "EXOFDR-V2-LITE-01", serial_number: "EXOFDR-V2-LITE-01")
+    lite.reload.update!(notes: "Existing Lite unit")
+    assert_equal "EXOFDR-V2-LITE-01", lite.reload.serial_number
+
     legacy = create_exofdr_assembly
     serial = legacy.serial_number
     legacy.update!(notes: "Existing unit")

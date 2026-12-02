@@ -1,10 +1,10 @@
 class Assembly < ApplicationRecord
   include AssetIdentifiable
 
-  EXOFDR_SERIAL_PATTERN = /\AEXOFDR-V(?:\d+-(?:PERF|PCB)|(?:[2-9]|[1-9]\d+)-(?:SYSTEMS|SEAT|CENTRAL|AIRSPEED|DISPLAY|LITE))-\d{2,}\z/
+  EXOFDR_SERIAL_PATTERN = /\AEXOFDR-(?:LITE-V1|V(?:\d+-(?:PERF|PCB)|(?:[2-9]|[1-9]\d+)-(?:SYSTEMS|SEAT|CENTRAL|AIRSPEED|DISPLAY|LITE)))-\d{2,}\z/
   ASSEMBLY_TYPES = [ "ExoFDR", "Parachute", "Exowing" ].freeze
   ASSEMBLY_METHODS = { "PERF" => "Perfboard", "PCB" => "PCB" }.freeze
-  FDR_COMPONENT_TYPES = { "SYSTEMS" => "Systems", "SEAT" => "Seat", "CENTRAL" => "Central", "AIRSPEED" => "AirSpeed", "DISPLAY" => "Display", "LITE" => "Lite" }.freeze
+  FDR_COMPONENT_TYPES = { "SYSTEMS" => "Systems", "SEAT" => "Seat", "CENTRAL" => "Central", "AIRSPEED" => "AirSpeed", "DISPLAY" => "Display", "LITE" => "ExoFDR Lite V1" }.freeze
   FDR_MODULE_TYPES = %w[SEAT CENTRAL AIRSPEED DISPLAY].freeze
   include FdrAssemblyHierarchy
   SERVICEABILITY_STATES = %w[in_preparation serviceable quarantined retired].freeze
@@ -218,7 +218,12 @@ class Assembly < ApplicationRecord
 
     # Serialize issuance with catalogue edits so a used baseline cannot change concurrently.
     fdr_functional_configuration.lock!
-    prefix = "EXOFDR-#{functional_configuration}-#{fdr_component_type.presence || assembly_method}"
+    # The Lite product generation is independent of the functional configuration.
+    prefix = if fdr_component_type == "LITE"
+      "EXOFDR-LITE-V1"
+    else
+      "EXOFDR-#{functional_configuration}-#{fdr_component_type.presence || assembly_method}"
+    end
     self.serial_number = format("%s-%02d", prefix, IdentifierSequence.next_value!(prefix))
     if serial_number.bytesize > 29
       errors.add(:serial_number, "exceeds the device identity capacity")

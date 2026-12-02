@@ -57,8 +57,9 @@ export default class extends TypedController {
     }
     const discriminator = typed ? this.componentTarget.value : this.methodTarget.value
     this.submitTarget.disabled = !(generic || (selected && version && discriminator))
+    const prefix = discriminator === "LITE" ? "EXOFDR-LITE-V1" : `EXOFDR-${version}-${discriminator}`
     this.previewTarget.textContent = version && discriminator
-      ? `Name / serial number: EXOFDR-${version}-${discriminator}-… The next number is assigned on creation.`
+      ? `Name / serial number: ${prefix}-… The next number is assigned on creation.`
       : "The name and serial number are generated on creation."
   }
 }
