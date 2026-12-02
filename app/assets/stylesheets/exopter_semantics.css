@@ -8,11 +8,13 @@
   --font-family-ui:      var(--ex-font-sans); /* @kind font */
   --font-family-display: "Aptos Display", var(--ex-font-sans); /* @kind font */
   --font-family-mono:    "Aptos Mono", var(--ex-font-mono); /* @kind font */
+  --font-family-marketing-title: "Exopter", var(--font-family-display); /* @kind font */
 
   --font-ui:      var(--font-family-ui);
   --font-display: var(--font-family-display);
   --font-mono:    var(--font-family-mono);
   --font-data:    var(--font-family-mono); /* instrument/telemetry, used with tabular figures */
+  --font-marketing-title: var(--font-family-marketing-title); /* marketing titles only, never product UI */
 
   --num-tabular: "tnum" 1, "lnum" 1; /* @kind other */
 
