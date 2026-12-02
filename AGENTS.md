@@ -9,7 +9,7 @@ performance, documentation and project-file rules.
   pricing, and roadmap documentation in Notion Engineering.
 - Keep repository documentation limited to concise technical READMEs,
   executable component contracts, and implementation-coupled runbooks.
-- Follow the shared [design-system authoring rules](../design_system/AGENTS.md).
+- Follow the shared [design-system authoring rules](../design-system/AGENTS.md).
   Stylesheets are generated exports of `templates/rails/stylesheets.json`;
   edit their shared sources and run `script/sync_design_system_tokens --write`.
 - Keep Kamal configured through `.env.deploy.local`, loadable by global
