@@ -11,6 +11,7 @@ COPY script/prepare_cesium_assets.mjs script/prepare_three_assets.mjs script/pre
 RUN npm run assets:prepare
 
 FROM docker.io/library/ruby:$RUBY_VERSION-slim-trixie AS base
+RUN apt-get update -qq && apt-get install -y --no-install-recommends --only-upgrade libssl3t64 openssl openssl-provider-legacy && dpkg --compare-versions "$(dpkg-query -W -f='${Version}' libssl3t64)" ge '3.5.10-1~deb13u1' && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /rails
 
