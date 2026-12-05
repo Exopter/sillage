@@ -48,12 +48,9 @@ class DeployTest < ActiveSupport::TestCase
     assert_not config.fetch("env").fetch("clear").key?("TUNNEL_MEDIA_PASSWORD")
   end
 
-  test "a configured object storage bucket needs its backup signal once backups are monitored" do
+  test "a configured object storage bucket uses the shared file backup signal" do
     monitored = BACKUP_ENV.merge(MONITOR_ENV).merge(BACKUP_MONITOR_ENV).merge("BACKUPS_ENABLED" => "true", "MONITORING_ENABLED" => "true")
-    error = render_deploy(monitored.merge(TUNNEL_ENV), success: false)
-    assert_includes error, "HEALTHCHECKS_OBJECT_STORAGE_BACKUP_PING_URL"
-
-    render_deploy(monitored.merge(TUNNEL_ENV).merge("HEALTHCHECKS_OBJECT_STORAGE_BACKUP_PING_URL" => "https://example.test/check"))
+    render_deploy(monitored.merge(TUNNEL_ENV))
     render_deploy(monitored)
   end
 

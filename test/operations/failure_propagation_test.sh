@@ -59,4 +59,31 @@ ready_body='{"status":"ok"}'
 : > "$STATE_DIRECTORY/pings"
 run_monitored example no check_ready >/dev/null
 [[ "$(cat "$STATE_DIRECTORY/pings")" == success ]]
+
+# The shared heartbeat follows both schedules and only counts completed runs.
+date() { echo "$epoch"; }
+HEALTHCHECKS_STORAGE_BACKUP_PING_URL=example
+unset HEALTHCHECKS_OBJECT_STORAGE_BACKUP_PING_URL
+epoch=45001
+: > "$STATE_DIRECTORY/pings"
+run_file_backup active-storage 900 0 example true >/dev/null
+[[ "$(cat "$STATE_DIRECTORY/pings")" == /log ]]
+epoch=45601
+if run_file_backup object-storage 3600 2400 example false; then
+  echo "Unexpected object-storage backup success" >&2
+  exit 1
+fi
+epoch=45901
+run_file_backup active-storage 900 0 example true >/dev/null
+[[ "$(tail -1 "$STATE_DIRECTORY/pings")" == /log ]]
+run_file_backup object-storage 3600 2400 example true >/dev/null
+[[ "$(tail -1 "$STATE_DIRECTORY/pings")" == success ]]
+epoch=46801
+report_file_backups >/dev/null
+[[ "$(tail -1 "$STATE_DIRECTORY/pings")" == /log ]]
+run_file_backup active-storage 900 0 example true >/dev/null
+[[ "$(tail -1 "$STATE_DIRECTORY/pings")" == success ]]
+printf 'corrupt\n' > "$STATE_DIRECTORY/object-storage.success"
+report_file_backups >/dev/null
+[[ "$(tail -1 "$STATE_DIRECTORY/pings")" == /log ]]
 echo "Operations failure propagation tests passed"

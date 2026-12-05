@@ -27,8 +27,6 @@
         HEALTHCHECKS_POSTGRESQL_ARCHIVE_PING_URL HEALTHCHECKS_POSTGRESQL_BACKUP_PING_URL
         HEALTHCHECKS_STORAGE_BACKUP_PING_URL
       ]
-      # The live object storage bucket has its own backup signal.
-      required_monitoring << "HEALTHCHECKS_OBJECT_STORAGE_BACKUP_PING_URL" unless ENV["OBJECT_STORAGE_BUCKET"].to_s.strip.empty?
     end
     missing_monitoring = required_monitoring.select { |key| ENV[key].to_s.strip.empty? }
     raise "MONITORING_ENABLED=true requires #{missing_monitoring.join(', ')}" if missing_monitoring.any?
