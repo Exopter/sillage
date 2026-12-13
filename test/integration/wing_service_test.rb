@@ -94,6 +94,32 @@ class WingServiceTest < ActionDispatch::IntegrationTest
     assert_select "#wing-service form[data-turbo-confirm]", count: 1
   end
 
+  test "a wing shows serviceable only while its signed release holds" do
+    unsigned = { assembly_type: "Exowing", name: "Unsigned", serviceability_state: "serviceable" }
+    assert_no_difference "Assembly.count" do
+      post hangar_assemblies_path, params: { assembly: unsigned }
+    end
+    assert_response :unprocessable_entity
+    assert_select "#assembly_serviceability_state option[value='serviceable']", count: 0
+    assert Assembly.create!(name: "Canopy", assembly_type: "Parachute", serviceability_state: "serviceable")
+
+    # A wing marked serviceable before releases were signed.
+    @wing.update_columns(serviceability_state: "serviceable")
+    assert_equal "Release required", @wing.serviceability_label
+    sign_release
+    assert_equal "Serviceable", @wing.reload.serviceability_label
+    travel 24.hours
+    get hangar_assembly_path(@wing)
+    assert_select "dd", "Release required"
+    assert_select "#wing-service .status-dot", /Release required/
+    get hangar_assemblies_path(state: "serviceable")
+    assert_select "strong", text: @wing.name, count: 0
+    get hangar_assemblies_path(state: "release_required")
+    assert_response :success
+    assert_match @wing.name, response.body
+    assert @wing.update(notes: "Still editable")
+  end
+
   test "quarantine survives a flight end and blocks signature" do
     @wing.update!(serviceability_state: "quarantined")
     @flight.update!(ended_at: Time.current)

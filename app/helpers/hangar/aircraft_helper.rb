@@ -20,9 +20,10 @@ module Hangar::AircraftHelper
         "in_preparation" => [ "pending", "In preparation" ],
         "in_maintenance" => [ "caution", "In maintenance" ],
         "serviceable" => [ "ready", "Serviceable" ],
+        "release_required" => [ "caution", "Release required" ],
         "quarantined" => [ "caution", "Quarantined" ],
         "retired" => [ "unknown", "Retired" ]
-      }.fetch(asset.serviceability_state)
+      }.fetch(asset.displayed_serviceability)
     end
 
     case asset.state

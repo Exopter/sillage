@@ -11,7 +11,7 @@ module Hangar
     def initialize(state: nil)
       all = Assembly.includes(:fdr_functional_configuration, parts: :function).ordered.to_a
       by_id = all.index_by(&:id)
-      included = all.select { |assembly| state == "all" || (state ? assembly.serviceability_state == state : assembly.serviceability_state != "retired") }.to_set
+      included = all.select { |assembly| state == "all" || (state ? assembly.displayed_serviceability == state : assembly.serviceability_state != "retired") }.to_set
       included.to_a.each do |assembly|
         while (assembly = by_id[assembly.parent_id])
           included.add(assembly)

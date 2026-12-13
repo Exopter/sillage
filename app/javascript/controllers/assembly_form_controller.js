@@ -4,6 +4,8 @@ import { Controller } from "@hotwired/stimulus"
  * @typedef {Object} StimulusBindings
  * @property {boolean} hasTypeTarget
  * @property {boolean} hasMountingTarget
+ * @property {boolean} hasServiceabilityTarget
+ * @property {HTMLSelectElement} serviceabilityTarget
  * @property {boolean} hasConfigurationSelectTarget
  * @property {boolean} hasIdentityTarget
  * @property {boolean} hasParametersTarget
@@ -21,7 +23,7 @@ import { Controller } from "@hotwired/stimulus"
 const TypedController = /** @type {new (context: import("@hotwired/stimulus").Context) => Controller<HTMLElement> & StimulusBindings} */ (/** @type {unknown} */ (Controller))
 
 export default class extends TypedController {
-  static targets = ["type", "mounting", "parameters", "identity", "configuration", "configurationSelect", "method", "component", "preview", "submit"]
+  static targets = ["type", "mounting", "parameters", "identity", "configuration", "configurationSelect", "method", "component", "preview", "submit", "serviceability"]
 
   connect() {
     this.update()
@@ -38,6 +40,13 @@ export default class extends TypedController {
     if (this.hasIdentityTarget) {
       this.identityTarget.hidden = !generic
       this.identityTarget.disabled = !generic
+    }
+    if (this.hasServiceabilityTarget && this.hasTypeTarget) {
+      // A wing becomes serviceable through a signed release only.
+      const wing = this.typeTarget.value === "Exowing"
+      const option = [...this.serviceabilityTarget.options].find(({ value }) => value === "serviceable")
+      if (option) option.hidden = option.disabled = wing
+      if (wing && this.serviceabilityTarget.value === "serviceable") this.serviceabilityTarget.value = "in_preparation"
     }
     const version = this.hasConfigurationSelectTarget
       ? this.configurationSelectTarget.selectedOptions[0]?.dataset.version

@@ -30,7 +30,7 @@ class HangarForgeFlowTest < ActionDispatch::IntegrationTest
     %w[Parachute Exowing].each do |type|
       assert_difference -> { Assembly.count }, 1 do
         post hangar_assemblies_path, params: { assembly: {
-          assembly_type: type, name: "Test #{type}", serviceability_state: "serviceable", imu_mount_profile: Imu::Mount::NATIVE
+          assembly_type: type, name: "Test #{type}", serviceability_state: type == "Exowing" ? "in_preparation" : "serviceable", imu_mount_profile: Imu::Mount::NATIVE
         } }
       end
       assembly = Assembly.order(:id).last

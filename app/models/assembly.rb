@@ -179,12 +179,20 @@ class Assembly < ApplicationRecord
   def serviceability_options
     SERVICEABILITY_STATES.reject do |state|
       (state == "in_maintenance" && !wing?) ||
-        (persisted? && wing? && state == "serviceable" && serviceability_state_in_database != "serviceable")
+        (wing? && state == "serviceable" && serviceability_state_in_database != "serviceable")
     end
   end
 
+  # A wing is only serviceable while its signed release holds.
+  def displayed_serviceability
+    return serviceability_state unless wing? && serviceability_state == "serviceable"
+
+    release = wing_releases.order(released_at: :desc, id: :desc).first
+    release&.flight_operation&.current_release(installed: self) ? "serviceable" : "release_required"
+  end
+
   def serviceability_label
-    serviceability_state.humanize
+    displayed_serviceability.humanize
   end
 
   def assembly_method_label
@@ -313,7 +321,7 @@ class Assembly < ApplicationRecord
     end
     return unless serviceability_state == "serviceable"
 
-    if persisted? && wing? && will_save_change_to_serviceability_state? && validation_context != :wing_release
+    if wing? && will_save_change_to_serviceability_state? && validation_context != :wing_release
       errors.add(:serviceability_state, "requires a signed release for service")
     end
 
