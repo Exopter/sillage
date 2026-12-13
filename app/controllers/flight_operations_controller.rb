@@ -1,11 +1,11 @@
 # Test flight operations: prepared here, flown with the mobile app, followed and debriefed here.
 class FlightOperationsController < ApplicationController
   before_action :set_operation, except: %i[index new create]
-  before_action :require_open_operation, only: %i[edit update crew approve release prepare]
+  before_action :require_open_operation, only: %i[edit update crew team approve release prepare]
 
   def index
-    @operations = FlightOperation.includes(:aircraft, :test_flights).ordered
-    @linked_counts = Flight.visible_to(Current.user).where.not(flight_operation_id: nil).where.missing(:test_flight).group(:flight_operation_id).count
+    @operations = FlightOperation.visible_to(Current.user).includes(:aircraft, :test_flights).ordered
+    @linked_counts = Flight.visible_to(Current.user).or(Flight.where(flight_operation_id: FlightOperation.followed_by(Current.user).select(:id))).where.not(flight_operation_id: nil).where.missing(:test_flight).group(:flight_operation_id).count
   end
 
   def new
@@ -51,7 +51,7 @@ class FlightOperationsController < ApplicationController
   end
 
   def checklist
-    @flight = @operation.flights.visible_to(Current.user).find(params[:flight_id])
+    @flight = @operation.flights_followed_by(Current.user).find(params[:flight_id])
     no_store
   end
 
@@ -90,6 +90,26 @@ class FlightOperationsController < ApplicationController
     redirect_to_operation(notice: "Crew saved.")
   rescue ActiveRecord::RecordInvalid => error
     redirect_to_operation(alert: error.record.errors.full_messages.to_sentence)
+  end
+
+  def team
+    ids = Array(params[:member_ids]).map(&:to_s).reject(&:blank?).uniq
+    people = team_candidates.or(User.where(id: @operation.team_ids)).where(id: ids)
+    raise ActiveRecord::RecordNotFound unless people.ids.map(&:to_s).sort == ids.sort
+
+    @operation.record { @operation.team = people }
+    redirect_to_operation(notice: "Team saved.")
+  end
+
+  def team_search
+    query = params[:q].to_s.squish.downcase.first(100)
+    return render json: { members: [], has_more: false } if query.length < 2
+
+    matches = team_candidates.where.not(id: Array(params[:exclude_ids]).first(1000))
+      .where("LOWER(concat_ws(' ', first_name, last_name, email_address)) LIKE ?", "%#{User.sanitize_sql_like(query)}%")
+      .order(:first_name, :last_name, :email_address).limit(9).to_a
+    render json: { has_more: matches.length > 8,
+      members: matches.first(8).map { |person| { id: person.id, email: person.email_address, name: person.full_name } } }
   end
 
   def update_checklist
@@ -156,7 +176,11 @@ class FlightOperationsController < ApplicationController
   private
 
   def set_operation
-    @operation = FlightOperation.includes(:aircraft, :checks, :procedure_approvals, :wing_releases, crew_members: { user: :active_certifications }, test_flights: %i[actions results]).find(params[:id])
+    @operation = FlightOperation.visible_to(Current.user).includes(:aircraft, :checks, :team, :procedure_approvals, :wing_releases, crew_members: { user: :active_certifications }, test_flights: %i[actions results]).find(params[:id])
+  end
+
+  def team_candidates
+    User.available_for_sharing
   end
 
   def require_open_operation

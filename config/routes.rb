@@ -222,6 +222,8 @@ Rails.application.routes.draw do
       get :procedures
       get :checklist
       patch :crew
+      patch :team
+      get :team_search, path: "team/search"
       post :approve
       post :prepare, path: "prepare-flight"
       patch :update_checklist, path: "checklist-version"

@@ -219,6 +219,8 @@ taking one back sets `removed_at` and keeps the record.
   `ruby script/sync_flight_procedures --write`; CI runs `--check`.
 
 Operations need the admin or operator role, on the web and from the phone.
+The team of a campaign is the exception: any account added to it reads that
+campaign on the web and in the app, and signs or edits nothing.
 
 ## Controller identity maintenance
 

@@ -1,8 +1,9 @@
-<% other_flights = operation.flights.visible_to(Current.user).where.missing(:test_flight).includes(:pilot, :saved_debrief, :test_flight, :checklist_version).order(flown_on: :desc, flown_at: :desc, id: :desc).to_a %>
+<% other_flights = operation.flights_followed_by(Current.user).where.missing(:test_flight).includes(:pilot, :saved_debrief, :test_flight, :checklist_version).order(flown_on: :desc, flown_at: :desc, id: :desc).to_a %>
+<% readable_ids = operation.flights.visible_to(Current.user).ids.to_set %>
 <section class="workspace-panel" id="flights" data-controller="flight-checklist">
   <div class="workspace-panel-header">
     <h2>Flights · <%= operation.test_flights.size + other_flights.size %></h2>
-    <% can_prepare = !operation.closed? && operation.aircraft.present? %>
+    <% can_prepare = can_manage_operations? && !operation.closed? && operation.aircraft.present? %>
     <% show_folder = operation.flight_folder&.visible_to?(Current.user) %>
     <% if can_prepare || show_folder %>
       <div class="workspace-actions">
@@ -33,11 +34,11 @@
         <li class="flight-operation-line">
           <span class="flight-operation-heading">
             <span class="workspace-actions">
-              <strong><%= link_to flight.code, flight_path(flight) %></strong>
+              <strong><%= link_to_if readable_ids.include?(flight.id), flight.code, flight_path(flight) %></strong>
               <%= flight_progress_badge(flight, :campaign) %>
             </span>
             <small><%= flight.display_flown_on ? logbook_date(flight) : "Unscheduled" %><% if flight.pilot %> · <%= flight.pilot.full_name || flight.pilot.email_address %><% end %></small>
-            <% if flight.display_description %><small><%= flight.display_description %></small><% end %>
+            <% if flight.display_description && readable_ids.include?(flight.id) %><small><%= flight.display_description %></small><% end %>
           </span>
           <%= link_to checklist_flight_operation_path(operation, flight_id: flight.id), class: "exds-btn exds-btn--ghost exds-btn--sm",
                 title: "Checklist", aria: { label: "Checklist for #{flight.code}", controls: "flight-checklist-dialog", haspopup: "dialog" },

@@ -1,5 +1,5 @@
 module FlightOperations
-  # Only the assigned crew's operational data. No access to private flight files or comments.
+  # Operational data for the assigned crew, read-only for the team that follows the campaign. No access to private flight files or comments.
   class FieldCampaign
     class Conflict < StandardError; end
     class Forbidden < StandardError; end
@@ -15,19 +15,23 @@ module FlightOperations
       FlightOperationCrewMember::SIGNERS.keys.select { |role| @operation.signer?(role, @user) }
     end
 
+    def readable?
+      roles.any? || @operation.followed_by?(@user)
+    end
+
     def summary
       { id: @operation.id, name: @operation.name, location: @operation.location,
         starts: @operation.starts_on, ends: @operation.ends_on }
     end
 
     def snapshot
-      raise Forbidden if roles.empty?
+      raise Forbidden unless readable?
 
       version = @operation.checklist
       wing = @operation.wing
       release = @operation.current_release
       summary.merge(
-        roles:, actor: @user.full_name, crew: @operation.crew_names, pilotId: @operation.pilot&.id,
+        roles:, actor: @user.full_name, crew: @operation.crew_names, team: team_names, pilotId: @operation.pilot&.id,
         revision: @operation.revision, version: version.label, day: @operation.today, zone: @operation.time_zone,
         aircraft: @operation.aircraft&.registration, mothership: @operation.mothership, gates: @operation.gates,
         approval: @operation.approval_of("Check-list")&.signer_name,
@@ -67,6 +71,10 @@ module FlightOperations
     end
 
     private
+
+    def team_names
+      @operation.team.map { |person| person.full_name || person.email_address }.sort_by(&:downcase)
+    end
 
     def flights
       @operation.flights.where.missing(:test_flight)

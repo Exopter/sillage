@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_13_180000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_13_190000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -407,6 +407,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_180000) do
     t.datetime "updated_at", null: false
     t.index ["flight_operation_id", "role"], name: "index_operation_crew_on_role", unique: true
     t.index ["user_id"], name: "index_flight_operation_crew_members_on_user_id"
+  end
+
+  create_table "flight_operation_followers", force: :cascade do |t|
+    t.bigint "flight_operation_id", null: false
+    t.bigint "user_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["flight_operation_id", "user_id"], name: "index_operation_followers_on_operation_and_user", unique: true
+    t.index ["user_id"], name: "index_flight_operation_followers_on_user_id"
   end
 
   create_table "flight_operations", force: :cascade do |t|
@@ -1148,6 +1157,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_180000) do
   add_foreign_key "flight_operation_checks", "users", column: "recorded_by_id", on_delete: :nullify
   add_foreign_key "flight_operation_crew_members", "flight_operations"
   add_foreign_key "flight_operation_crew_members", "users", on_delete: :nullify
+  add_foreign_key "flight_operation_followers", "flight_operations", on_delete: :cascade
+  add_foreign_key "flight_operation_followers", "users", on_delete: :cascade
   add_foreign_key "flight_operations", "aircraft"
   add_foreign_key "flight_operations", "checklist_versions"
   add_foreign_key "flight_operations", "users", column: "created_by_id", on_delete: :nullify

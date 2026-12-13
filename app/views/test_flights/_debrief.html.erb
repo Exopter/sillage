@@ -1,5 +1,5 @@
 <section class="workspace-panel" id="debrief">
-  <% editable = state.ended? && !flight.debriefed? && !operation.closed? %>
+  <% editable = can_manage_operations? && state.ended? && !flight.debriefed? && !operation.closed? %>
   <div class="workspace-panel-header"><h2>Debrief</h2>
     <span><%= flight.debriefed? ? operation_signature(operation, flight.debriefed_by, flight.debriefed_at) : (state.ended? ? "Needed before the next flight" : "After the flight") %></span></div>
   <% results = flight.results.to_h { |entry| [ entry.item, entry.result ] } %>

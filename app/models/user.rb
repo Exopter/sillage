@@ -40,6 +40,7 @@ class User < ApplicationRecord
   has_many :flight_comments, dependent: :restrict_with_error
   has_many :flight_folders, dependent: :destroy
   has_many :flight_folder_memberships, dependent: :destroy
+  has_many :flight_operation_followers, dependent: :destroy
   has_many :signal_sessions, dependent: :restrict_with_error
   has_many :created_wifi_credentials,
     class_name: "WifiCredential", foreign_key: :created_by_id,

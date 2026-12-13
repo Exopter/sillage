@@ -1,0 +1,27 @@
+<% team = operation.team.sort_by { |member| signature_name(member).downcase } %>
+<dialog id="team-editor" class="workspace-dialog" aria-labelledby="team-title" aria-describedby="team-description">
+  <div class="workspace-dialog-head">
+    <h3 id="team-title">Team</h3>
+    <button type="button" class="exds-iconbtn exds-iconbtn--ghost" aria-label="Close team editor" data-action="operation-live#closeDialog"><%= sillage_icon "x", size: 18 %></button>
+  </div>
+  <div class="workspace-dialog-section">
+    <p id="team-description" class="workspace-muted">The team follows this campaign on the web and in the app: crew, flight status and checklists. Being on the team gives no right to sign or edit.</p>
+    <%= form_with url: team_flight_operation_path(operation), method: :patch, class: "workspace-form", autocomplete: "off",
+          data: { controller: "folder-members", folder_members_url_value: team_search_flight_operation_path(operation), folder_members_save_value: "Save the team", folder_members_prompt_value: "Try another name or email." } do %>
+      <div class="exds-browser-member-search" data-action="focusout->folder-members#leaveSearch">
+        <label for="team-search" class="sr-only">Add people by name or email</label>
+        <input id="team-search" type="search" placeholder="Add people by name or email" autocomplete="off" spellcheck="false" autofocus role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="team-results" aria-describedby="team-status" data-folder-members-target="search" data-action="input->folder-members#search keydown->folder-members#navigate focus->folder-members#search">
+        <div id="team-results" class="exds-browser-member-results" role="listbox" aria-label="Matching people" data-folder-members-target="results" hidden></div>
+      </div>
+      <p id="team-status" class="exds-browser-caption" role="status" data-folder-members-target="status">Type at least 2 characters to find someone.</p>
+      <%= hidden_field_tag "member_ids[]", "", id: nil %>
+      <ul class="exds-browser-member-list" aria-label="Team members" data-folder-members-target="list"><% team.each do |member| %><%= render "flight_operations/team_member", member: member %><% end %></ul>
+      <p class="exds-browser-caption" data-folder-members-target="empty" <%= "hidden" if team.any? %>>No one on the team yet.</p>
+      <template data-folder-members-target="template"><%= render "flight_operations/team_member", member: nil %></template>
+      <div class="flight-operation-foot">
+        <% if Current.user.admin? %><%= link_to "Invite someone new", core_users_path, class: "flight-operation-link" %><% end %>
+        <button class="button-primary exds-btn exds-btn--primary">Save the team</button>
+      </div>
+    <% end %>
+  </div>
+</dialog>
