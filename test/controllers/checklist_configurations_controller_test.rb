@@ -16,11 +16,13 @@ class ChecklistConfigurationsControllerTest < ActionDispatch::IntegrationTest
     path = checklist_configuration_path
     get path
     assert_select ".checklist-sort-handle", count: before.size
-    move = { phase: "phase_00", revision: "", item: before.first["id"], position: 3 }
+    move = { phase: "phase_00", revision: "baseline", item: before.first["id"], position: 3 }
     patch path, params: move, as: :json
     assert_response :success
-    assert_equal ChecklistVersion.last.id, response.parsed_body["revision"]
-    assert_equal [ before[1], before[2], before.first, *before.drop(3) ], ChecklistVersion.current.phase("phase_00")["items"]
+    assert_equal ChecklistVersion.drafts.sole.revision, response.parsed_body["revision"]
+    assert_equal checklist_configuration_path(phase: "phase_00", version: "draft"), response.parsed_body["draft_url"]
+    assert_equal before, ChecklistVersion.current.phase("phase_00")["items"]
+    assert_equal [ before[1], before[2], before.first, *before.drop(3) ], ChecklistVersion.drafts.sole.phase("phase_00")["items"]
     patch path, params: move, as: :json
     assert_response :conflict
     assert_equal 1, ChecklistVersion.count
@@ -28,7 +30,7 @@ class ChecklistConfigurationsControllerTest < ActionDispatch::IntegrationTest
 
   test "admins can move supervised items across manual items while the content stays fixed" do
     path = checklist_configuration_path
-    move = { phase: "flight_1", revision: "", item: "park.wing", position: 3 }
+    move = { phase: "flight_1", revision: "baseline", item: "park.wing", position: 3 }
     sign_in_as_admin users(:julien)
     get path, params: { phase: "flight_1" }
     assert_select "li[data-item='park.wing'] button.checklist-sort-handle"
@@ -40,7 +42,26 @@ class ChecklistConfigurationsControllerTest < ActionDispatch::IntegrationTest
     assert_response :not_found
     patch path, params: move, as: :json
     assert_response :success
-    assert_equal [ items[1], items[2], items[0] ], ChecklistVersion.current.phase("flight_1")["items"].first(3)
+    assert_equal [ items[1], items[2], items[0] ], ChecklistVersion.drafts.sole.phase("flight_1")["items"].first(3)
+  end
+
+  test "only an editor can see, publish or discard a draft" do
+    draft = ChecklistVersion.create!(phases: ChecklistVersion.baseline.phases, base_label: "V0.5")
+    user = users(:operator)
+    user.update!(role: "operator")
+    sign_in_as user
+    get checklist_configuration_path
+    assert_select "#checklist-version option[value=draft]", count: 0
+    get checklist_configuration_path(version: "draft")
+    assert_response :forbidden
+    data = { phase: "phase_0", revision: draft.revision, number: "1.0" }
+    post publish_checklist_configuration_path, params: data
+    assert_response :forbidden
+    delete discard_checklist_configuration_path, params: data
+    assert_response :forbidden
+    sign_in_as_admin users(:julien)
+    delete discard_checklist_configuration_path, params: data
+    assert_empty ChecklistVersion.all
   end
 
   test "operators cannot reorder any checklist" do
@@ -50,7 +71,7 @@ class ChecklistConfigurationsControllerTest < ActionDispatch::IntegrationTest
     sign_in_as user
     get path
     assert_select ".checklist-sort-handle", count: 0
-    patch path, params: { phase: "flight_1", revision: "", item: "park.wing", position: 4 }, as: :json
+    patch path, params: { phase: "flight_1", revision: "baseline", item: "park.wing", position: 4 }, as: :json
     assert_response :forbidden
     assert_empty ChecklistVersion.all
   end

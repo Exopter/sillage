@@ -98,8 +98,7 @@ export default class extends Controller {
     const { phase, revision, url } = list.dataset
     const token = document.querySelector("meta[name=csrf-token]")?.getAttribute("content")
     const status = document.getElementById("sort-status")
-    const version = document.getElementById("checklist-version")
-    if (!url || !token || !status || !version) return
+    if (!url || !token || !status) return
 
     const all = this.rows
     const position = all.indexOf(target) + 1
@@ -118,7 +117,13 @@ export default class extends Controller {
       if (!response.ok) throw new Error()
       const data = await response.json()
       list.dataset.revision = String(data.revision)
-      version.textContent = data.label
+      if (data.draft_url) {
+        window.location.replace(data.draft_url)
+        return
+      }
+      for (const field of document.querySelectorAll(".checklist-versions input[name=revision]")) {
+        if (field instanceof HTMLInputElement) field.value = String(data.revision)
+      }
       status.textContent = "Order saved. Position " + position
     } catch {
       this.display(all, source)

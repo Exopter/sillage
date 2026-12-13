@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_13_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_13_130000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -100,7 +100,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_120000) do
     t.bigint "author_id"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "published_at"
+    t.string "version_label"
+    t.string "base_label"
+    t.integer "lock_version", default: 0, null: false
+    t.index "(1)", name: "one_checklist_draft", unique: true, where: "(published_at IS NULL)"
     t.index ["author_id"], name: "index_checklist_versions_on_author_id"
+    t.index ["version_label"], name: "index_checklist_versions_on_version_label", unique: true
+    t.check_constraint "(published_at IS NULL) = (version_label IS NULL)", name: "checklist_publication_label"
   end
 
   create_table "device_activities", force: :cascade do |t|

@@ -352,3 +352,15 @@ details[open] > summary > .flight-operation-chevron { transform: rotate(180deg);
   box-shadow: inset 3px 0 var(--selection-marker);
 }
 .flight-operation-crew .workspace-muted { padding: var(--sp-2); font-size: var(--fs-sm); }
+
+.checklist-versions > div:first-child { flex: 1 1 19rem; }
+.checklist-versions .workspace-actions { justify-content: flex-end; min-width: 0; margin-left: auto; }
+.checklist-versions .exds-select-wrap { min-width: 10rem; max-width: 100%; }
+.checklist-versions .checklist-publish { display: flex; align-items: center; gap: var(--sp-2); }
+.checklist-publish .exds-input-wrap { width: 7rem; }
+@media (max-width: 640px) {
+  .checklist-versions .workspace-actions { width: 100%; }
+  .checklist-versions .workspace-actions > form:first-child { flex: 1 1 100%; }
+  .checklist-versions .checklist-publish { flex: 1; min-width: 0; }
+  .checklist-publish .exds-input-wrap { flex: 1; min-width: 0; }
+}

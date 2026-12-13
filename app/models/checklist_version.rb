@@ -41,12 +41,53 @@ class ChecklistVersion < ApplicationRecord
     new(phases:)
   end
 
+  scope :published, -> { where.not(published_at: nil).order(published_at: :desc, id: :desc) }
+  scope :drafts, -> { where(published_at: nil) }
+
   def self.current
-    last || baseline
+    published.first || baseline
+  end
+
+  def self.release(key)
+    case key
+    when "latest" then current
+    when "baseline" then baseline
+    when /\A[0-9]+\z/ then published.find(key)
+    else raise ActiveRecord::RecordNotFound
+    end
+  end
+
+  def draft?
+    base_label.present? && published_at.nil?
+  end
+
+  def readonly?
+    super || (persisted? && published_at_in_database.present?)
   end
 
   def label
-    id ? "Revision #{id}" : FlightProcedures::CONTENT["checklistVersion"]
+    return FlightProcedures::CONTENT.fetch("checklistVersion") unless persisted?
+
+    version_label || "Draft"
+  end
+
+  def revision
+    persisted? ? "#{id}:#{lock_version}" : "baseline"
+  end
+
+  def publish!(number, author)
+    raise ActiveRecord::ReadOnlyRecord unless draft?
+
+    value = number.to_s.strip.sub(/\Av/i, "")
+    unless value.match?(/\A(?:0|[1-9]\d{0,5})(?:\.(?:0|[1-9]\d{0,5})){1,2}\z/)
+      errors.add(:base, "Use a version number such as 0.6 or 1.0.1.")
+    end
+    if "V#{value}" == FlightProcedures::CONTENT.fetch("checklistVersion") || self.class.published.exists?(version_label: "V#{value}")
+      errors.add(:base, "This version number is already published.")
+    end
+    raise ActiveRecord::RecordInvalid, self if errors.any?
+
+    update!(version_label: "V#{value}", published_at: Time.current, author:)
   end
 
   def phase(key)
@@ -62,7 +103,7 @@ class ChecklistVersion < ApplicationRecord
   end
 
   def move!(key, item_id, position)
-    raise ActiveRecord::ReadOnlyRecord if persisted?
+    raise ActiveRecord::ReadOnlyRecord unless draft?
 
     items = phase(key).fetch("items")
     source = items.index { |item| item["id"] == item_id }
@@ -70,11 +111,11 @@ class ChecklistVersion < ApplicationRecord
     raise ActionController::BadRequest unless position.is_a?(Integer) && position.between?(1, items.size)
 
     items.insert(position - 1, items.delete_at(source))
-    save!
+    save_changes!
   end
 
   def revise!(key, attributes, item_id:, remove: false)
-    raise ActiveRecord::ReadOnlyRecord if persisted?
+    raise ActiveRecord::ReadOnlyRecord unless draft?
 
     items = phase(key).fetch("items")
     item = item_id == "new" ? { "id" => SecureRandom.uuid, "mode" => "manual" } : items.find { |i| i["id"] == item_id }
@@ -88,10 +129,16 @@ class ChecklistVersion < ApplicationRecord
     end
     raise ActiveRecord::RecordInvalid, self if errors.any?
 
-    save!
+    save_changes!
   end
 
   private
+
+  def save_changes!
+    return if new_record? && phases == self.class.current.phases
+
+    save!
+  end
 
   def edit_item(items, item, attributes)
     item["notePrompt"] = attributes[:note_prompt].to_s.strip

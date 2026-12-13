@@ -1,12 +1,11 @@
 <% content_for :title, "Checklist configuration · Ops" %>
 <section class="flight-operation">
   <%= render "flight_operations/tabs" %>
-  <header class="exds-page-header">
-    <div><h1>Checklists</h1><p><span id="checklist-version"><%= @version.label %></span> · Changes apply to new campaigns. Existing campaigns keep their version.</p></div>
-  </header>
+  <%= render "versions" %>
   <% groups = @version.phases.partition { |phase| ChecklistVersion::PREPARATION.key?(phase["key"]) }.zip(["Preparation", "Every flight"]) %>
   <div>
     <%= form_with url: checklist_configuration_path, method: :get, class: "hangar-fleet-select", data: { controller: "auto-submit" } do %>
+      <%= hidden_field_tag :version, @selection, id: nil %>
       <% choices = groups.map { |entries, heading| [heading, entries.map { |phase| [@version.title(phase), phase["key"]] }] } %>
       <label><span class="sr-only">Checklist phase</span>
         <%= select_tag :phase, grouped_options_for_select(choices, @phase["key"]), id: "checklist-phase", data: { action: "change->auto-submit#submit" } %>
@@ -18,7 +17,7 @@
           <header class="hangar-panel-head"><span class="section-eyebrow"><%= heading %></span></header>
           <% entries.each do |phase| %>
             <% selected = phase["key"] == @phase["key"] %>
-            <%= link_to checklist_configuration_path(phase: phase["key"]), class: ["hangar-fleet-item", ("is-active" if selected)], aria: { current: ("page" if selected) } do %>
+            <%= link_to checklist_configuration_path(version: @selection, phase: phase["key"]), class: ["hangar-fleet-item", ("is-active" if selected)], aria: { current: ("page" if selected) } do %>
               <span class="hangar-fleet-name">
                 <span class="flight-operation-count"><%= phase["number"].rjust(2, "\u2007") %></span>
                 <span class="flight-operation-heading"><%= selected ? tag.strong(phase["name"]) : phase["name"] %></span>
@@ -36,8 +35,8 @@
           <section class="workspace-panel">
             <div class="workspace-panel-header">
               <h2><%= @version.title(@phase) %></h2>
-              <% if Current.user.admin? %>
-                <%= link_to "Add manual item", checklist_configuration_path(phase: @phase["key"], item: "new"), class: "button-secondary exds-btn exds-btn--secondary" %>
+              <% if @editable %>
+                <%= link_to "Add manual item", checklist_configuration_path(version: @selection, phase: @phase["key"], item: "new"), class: "button-secondary exds-btn exds-btn--secondary" %>
               <% end %>
             </div>
             <p class="workspace-muted"><%= case @phase["key"]
@@ -45,11 +44,11 @@
               when "phase_0" then "Once at the start of each local day, shared by every flight that day."
               else "A fresh checklist for each flight, from Park through Debrief."
             end %></p>
-            <% sortable = Current.user.admin? && @phase["items"].size > 1 %>
+            <% sortable = @editable && @phase["items"].size > 1 %>
             <ul class="flight-operation-lines" data-controller="<%= "checklist-sort" if sortable %>"
-                data-phase="<%= @phase["key"] %>" data-revision="<%= @version.id %>" data-url="<%= checklist_configuration_path %>">
+                data-phase="<%= @phase["key"] %>" data-revision="<%= @version.revision %>" data-url="<%= checklist_configuration_path %>">
               <% @phase["items"].each_with_index do |item, index| %>
-                <% editable = Current.user.admin? && item["mode"] == "manual" %>
+                <% editable = @editable && item["mode"] == "manual" %>
                 <li class="checklist-sort-row" data-item="<%= item["id"] %>">
                   <% if sortable %>
                     <button class="checklist-sort-handle" type="button" aria-label="Move <%= item["title"] %>" title="Drag to reorder or use the up and down arrow keys"
@@ -60,7 +59,7 @@
                     </button>
                   <% end %>
                   <% if editable %>
-                    <%= link_to checklist_configuration_path(phase: @phase["key"], item: item["id"]), class: "flight-operation-line flight-operation-link" do %>
+                    <%= link_to checklist_configuration_path(version: @selection, phase: @phase["key"], item: item["id"]), class: "flight-operation-line flight-operation-link" do %>
                       <%= render "item", item:, index:, editable: %>
                     <% end %>
                   <% else %>
@@ -73,7 +72,7 @@
             <% if @phase["items"].empty? %><p class="workspace-muted">No items in this phase yet.</p><% end %>
           </section>
         <% end %>
-        <p class="workspace-muted">Admins can reorder all items and edit manual items. Supervised checks are defined in code.</p>
+        <% if @editable %><p class="workspace-muted">Reorder items or edit manual checks. Supervised checks are defined in code.</p><% end %>
       </div>
     </div>
   </div>

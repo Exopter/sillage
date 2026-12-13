@@ -1,0 +1,49 @@
+<header class="exds-page-header checklist-versions">
+  <div>
+    <h1>Checklists</h1>
+    <p>
+      <% if @version.draft? %>
+        Draft based on <%= @version.base_label %>. Publishing affects new campaigns only.
+      <% elsif @selection != "latest" %>
+        Archived version. Existing campaigns keep their checklists.
+      <% elsif @draft %>
+        New campaigns use <%= @version.label %>. A draft is in progress.
+      <% elsif @editable %>
+        New campaigns use <%= @version.label %>. Your first change creates a draft.
+      <% else %>
+        New campaigns use <%= @version.label %>.
+      <% end %>
+    </p>
+  </div>
+  <div class="workspace-actions">
+    <%= form_with url: checklist_configuration_path, method: :get, data: { controller: "auto-submit" } do %>
+      <%= hidden_field_tag :phase, @phase["key"], id: nil %>
+      <% options = [["Latest · #{@releases.first.last}", "latest"]] %>
+      <% options << ["Draft", "draft"] if @draft %>
+      <% options.concat(@releases.drop(1).map { |id, label| [label, id.to_s] }) %>
+      <label class="exds-select-wrap">
+        <span class="sr-only">Checklist version</span>
+        <%= select_tag :version, options_for_select(options, @selection), id: "checklist-version", class: "exds-select", data: { action: "change->auto-submit#submit" } %>
+        <span class="exds-select-wrap__chev"><%= sillage_icon "chevron-down", size: 16 %></span>
+      </label>
+    <% end %>
+    <% if @version.draft? && params[:item].blank? %>
+      <%= form_with url: publish_checklist_configuration_path, class: "checklist-publish", data: { turbo_confirm: "Publish this draft for new campaigns? Published versions cannot be edited." } do |form| %>
+        <%= hidden_field_tag :phase, @phase["key"], id: nil %>
+        <%= hidden_field_tag :revision, @version.revision, id: nil %>
+        <label class="exds-input-wrap">
+          <span class="sr-only">Version number</span>
+          <%= form.text_field :number, class: "exds-input", placeholder: "e.g. 0.6", required: true, maxlength: 21, autocomplete: "off" %>
+        </label>
+        <%= form.submit "Publish", class: "button-primary exds-btn exds-btn--primary" %>
+      <% end %>
+      <%= button_to discard_checklist_configuration_path, method: :delete, params: { phase: @phase["key"], revision: @version.revision },
+            class: "exds-iconbtn exds-iconbtn--danger", title: "Discard draft", aria: { label: "Discard draft" },
+            form: { data: { turbo_confirm: "Discard all unpublished checklist changes across every phase?" } } do %>
+        <%= sillage_icon "trash", size: 18 %>
+      <% end %>
+    <% elsif @draft && !@version.draft? %>
+      <%= link_to "Open draft", checklist_configuration_path(version: "draft", phase: @phase["key"]), class: "button-primary exds-btn exds-btn--primary" %>
+    <% end %>
+  </div>
+</header>

@@ -266,7 +266,7 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     get path
     assert_response :success
     assert_select "a", text: "Add manual item", count: 0
-    values = { revision: "", phase: "phase_00", item: "new", title: "Verify paperwork", owner: "maintenance", position: 1 }
+    values = { revision: "baseline", phase: "phase_00", item: "new", title: "Verify paperwork", owner: "maintenance", position: 1 }
     patch path, params: values
     assert_response :forbidden
     patch path, params: values
@@ -283,22 +283,52 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     assert_empty ChecklistVersion.all
     patch path, params: values
     assert_response :redirect
-    operation = create_operation
-    item = operation.checklist.phase("phase_00")["items"].first
+    draft = ChecklistVersion.drafts.sole
+    item = draft.phase("phase_00")["items"].first
     assert_equal "Verify paperwork", item["title"]
     assert_equal "manual", item["mode"]
     assert_not_equal item, old.reload.checklist.phase("phase_00")["items"].first
+    assert_nil create_operation.checklist_version
+    get path
+    assert_select "#checklist-version option[selected][value=latest]"
+    assert_select "a", text: "Open draft"
+    get path, params: { version: "draft", phase: "phase_00" }
+    assert_select "#checklist-version option[selected][value=draft]"
+    assert_select "input[value=Publish]"
     patch path, params: values
     assert_equal 1, ChecklistVersion.count
-    values.merge!(item: item["id"], revision: ChecklistVersion.last.id, title: "Revised", note_prompt: "Reference")
+    stale = draft.revision
+    values.merge!(item: item["id"], revision: stale, title: "Revised", note_prompt: "Reference")
     patch path, params: values
-    assert_response :redirect
-    assert_equal "Revised", ChecklistVersion.last.phase("phase_00")["items"].first["title"]
-    patch path, params: values.merge(revision: ChecklistVersion.last.id, remove: "1")
-    assert_redirected_to checklist_configuration_path(phase: "phase_00")
-    assert_equal 3, ChecklistVersion.count
-    assert_not_includes ChecklistVersion.last.phase("phase_00")["items"].pluck("id"), item["id"]
-    assert_equal item, operation.reload.checklist.phase("phase_00")["items"].first
+    assert_redirected_to checklist_configuration_path(phase: "phase_00", version: "draft")
+    assert_equal "Revised", draft.reload.phase("phase_00")["items"].first["title"]
+    publish = { phase: "phase_00", number: "1.2", revision: stale }
+    post publish_checklist_configuration_path, params: publish
+    assert_empty ChecklistVersion.published
+    publish[:revision] = draft.revision
+    %w[0.5 invalid].each do |number|
+      post publish_checklist_configuration_path, params: publish.merge(number:)
+      assert_empty ChecklistVersion.published
+    end
+    post publish_checklist_configuration_path, params: publish
+    assert_empty ChecklistVersion.drafts
+    operation = create_operation
+    assert_equal "V1.2", operation.checklist.label
+    assert_equal "V0.5", old.reload.checklist.label
+    get path, params: { version: "baseline", phase: "phase_00" }
+    assert_select "#checklist-version option[value=baseline][selected]"
+    assert_select ".checklist-sort-handle", count: 0
+    assert_select "a", text: "Add manual item", count: 0
+    patch path, params: values.merge(revision: draft.reload.revision, remove: "1")
+    assert_not_includes ChecklistVersion.drafts.sole.phase("phase_00")["items"].pluck("id"), item["id"]
+    publish[:revision] = ChecklistVersion.drafts.sole.revision
+    post publish_checklist_configuration_path, params: publish
+    assert_equal 1, ChecklistVersion.published.count
+    post publish_checklist_configuration_path, params: publish.merge(number: "2.0.1")
+    assert_equal "V2.0.1", create_operation.checklist.label
+    assert_equal "Revised", operation.reload.checklist.phase("phase_00")["items"].first["title"]
+    assert_equal "V1.2", operation.checklist.label
+    assert_raises(ActiveRecord::ReadOnlyRecord) { operation.checklist.update!(phases: []) }
   end
 
   test "Pre-ops stays signed while Daily expires at local midnight" do

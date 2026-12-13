@@ -5,7 +5,8 @@ class FlightOperation < ApplicationRecord
   has_one :flight_folder, dependent: :nullify
   after_create :create_campaign_folder!, if: :created_by_id?
   has_many :flights, dependent: :restrict_with_error
-  before_create { self.checklist_version ||= ChecklistVersion.last }
+  validate { errors.add(:checklist_version, "must be published") if checklist_version&.draft? }
+  before_create { self.checklist_version ||= ChecklistVersion.published.first }
   normalizes :mothership, with: ->(value) { value.to_s.squish }
   validates :mothership, length: { maximum: 200 }
   validates :mothership, :aircraft, presence: true, if: :planning?
@@ -129,7 +130,7 @@ class FlightOperation < ApplicationRecord
   def documents
     return FlightProcedures::DOCUMENTS unless checklist_version
 
-    FlightProcedures::DOCUMENTS.merge("Check-list" => { version: checklist.label, edited_on: checklist.created_at.to_date.iso8601 })
+    FlightProcedures::DOCUMENTS.merge("Check-list" => { version: checklist.label, edited_on: checklist.published_at.to_date.iso8601 })
   end
 
   def approval_of(document)

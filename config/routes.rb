@@ -211,7 +211,10 @@ Rails.application.routes.draw do
   end
   resources :attachments, only: :show
 
-  resource :checklist_configuration, path: "operations/configuration", only: %i[show update]
+  resource :checklist_configuration, path: "operations/configuration", only: %i[show update] do
+    post :publish
+    delete :discard
+  end
   resources :flight_operations, path: "operations" do
     member do
       get :state

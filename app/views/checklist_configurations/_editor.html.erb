@@ -2,7 +2,7 @@
 <section class="workspace-panel">
   <div class="workspace-panel-header"><h2><%= @item ? "Edit" : "New" %> manual item · <%= @version.title(@phase) %></h2></div>
   <%= form_with url: checklist_configuration_path, method: :patch, class: "workspace-form" do |form| %>
-    <%= hidden_field_tag :revision, @version.id.to_s %>
+    <%= hidden_field_tag :revision, @version.revision %>
     <%= hidden_field_tag :phase, @phase["key"] %>
     <%= hidden_field_tag :item, params[:item] %>
     <div class="workspace-form-grid">
@@ -14,11 +14,11 @@
     </div>
     <div class="workspace-actions checklist-editor-actions">
       <%= form.submit "Save", class: "button-primary exds-btn exds-btn--primary" %>
-      <%= link_to "Cancel", checklist_configuration_path(phase: @phase["key"]), class: "button-secondary exds-btn exds-btn--secondary" %>
+      <%= link_to "Cancel", checklist_configuration_path(phase: @phase["key"], version: @selection), class: "button-secondary exds-btn exds-btn--secondary" %>
       <% if @item %>
         <%= form.button name: "remove", value: "1", formnovalidate: true, class: "exds-iconbtn exds-iconbtn--danger",
               title: "Remove item", aria: { label: "Remove item" },
-              data: { turbo_confirm: "Remove “#{entry["title"]}” from future campaigns?" } do %>
+              data: { turbo_confirm: "Remove “#{entry["title"]}” from this draft?" } do %>
           <%= sillage_icon "trash", size: 18 %>
         <% end %>
       <% end %>
