@@ -2,7 +2,7 @@ module FlightOperationsHelper
   GATES = {
     "crew" => [ "Name the crew", "Who does what, and who signs.", "Enter the crew", "crew" ],
     "procedures" => [ "Approve the checklist", "The assigned pilot approves this checklist version.", "Review the checklist", "procedures" ],
-    "phase_00" => [ "Complete Pre-ops", "Check NOTAMs 48 hours before the operation and confirm authorizations.", "Continue phase 00", "phase_00" ],
+    "phase_00" => [ "Complete Pre-ops", "Complete once before the campaign.", "Continue phase 00", "phase_00" ],
     "phase_0" => [ "Complete Daily", "Sign once at the start of each local day.", "Continue phase 0", "phase_0" ],
     "wing_release" => [ "Release the wing", "The engineer releases the wing for service before every flight.", "Release the wing", "wing_release" ]
   }.freeze
@@ -58,17 +58,12 @@ module FlightOperationsHelper
     safe_join(item["detail"].to_s.lines(chomp: true), tag.br)
   end
 
-  def operation_list_note(operation, list, day)
-    if operation.checklist.french?
-      return "Préparation personnelle avant la campagne" if list == "phase_00"
-      return "Valable le #{day.strftime("%d/%m/%Y")} · #{operation.time_zone}"
-    end
+  PREPARATION_TIMES = { "phase_00" => "J-1 · 09h00", "phase_0" => "J · 07h00" }.freeze
 
-    case list
-    when "phase_00" then "Once per operation · NOTAMs 48 h before start (#{l(operation.starts_on - 2, format: "%-d %b")})"
-    when "phase_0" then "Valid for #{l(day, format: "%a %-d %b")} · #{operation.time_zone}"
-    else "For #{l(day, format: "%a %-d %b")}"
-    end
+  def operation_list_note(operation, list, day = operation.day_for(list))
+    date = list == "phase_00" ? operation.starts_on.prev_day : day
+    date = nil if list == "phase_0" && !date.between?(operation.starts_on, operation.ends_on)
+    [ PREPARATION_TIMES.fetch(list), date&.strftime("%d/%m/%Y"), operation.time_zone ].compact.join(" · ")
   end
 
   def test_flight_status(flight)

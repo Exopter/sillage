@@ -44,8 +44,11 @@
                 </div>
               <% end %>
             </div>
+            <% if (timing = FlightOperationsHelper::PREPARATION_TIMES[@phase["key"]]) %>
+              <p class="section-eyebrow"><%= timing %></p>
+            <% end %>
             <p class="workspace-muted"><%= @phase["scope"] || case @phase["key"]
-              when "phase_00" then "Once per operation. Check NOTAMs 48 hours before the start and confirm authorizations."
+              when "phase_00" then "Once before the campaign."
               when "phase_0" then "Once at the start of each local day, shared by every flight that day."
               else "A fresh checklist for each flight, from Park through Debrief."
             end %></p>

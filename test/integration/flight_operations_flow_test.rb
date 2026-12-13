@@ -423,6 +423,18 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     assert_raises(ActiveRecord::ReadOnlyRecord) { operation.checklist.update!(phases: []) }
   end
 
+  test "preparation times follow the campaign start and local day" do
+    operation = create_operation
+    travel_to operation.zone.local(2026, 12, 14, 23, 59)
+    get flight_operation_path(operation)
+    assert_select "#phase_00 summary small", "J-1 · 09h00 · 13/12/2026 · Europe/Paris"
+    assert_select "#phase_0 summary small", "J · 07h00 · 14/12/2026 · Europe/Paris"
+    travel 2.minutes
+    get flight_operation_path(operation)
+    assert_select "#phase_00 summary small", /13\/12\/2026/
+    assert_select "#phase_0 summary small", /15\/12\/2026/
+  end
+
   test "Pre-ops stays signed while Daily expires at local midnight" do
     operation = create_operation
     operation.crew_members.create!(role: "flightOperator", name: @user.full_name)
