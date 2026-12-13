@@ -43,6 +43,39 @@ class WingServiceTest < ActionDispatch::IntegrationTest
     assert_equal "serviceable", @wing.reload.serviceability_state
   end
 
+  test "a wing is released only once everything on its aircraft is serviceable" do
+    system = Assembly.create!(assembly_type: "ExoFDR", fdr_component_type: "SYSTEMS", fdr_functional_configuration: create_fdr_functional_configuration(version: 2))
+    seat = Assembly.create!(assembly_type: "ExoFDR", fdr_component_type: "SEAT", fdr_functional_configuration: system.fdr_functional_configuration, parent: system)
+    @aircraft.installations.create!(installable: system, installed_at: 2.hours.ago)
+    section = Assembly.create!(name: "Seat assembly", assembly_type: "Exowing")
+    @aircraft.installations.create!(installable: section, installed_at: 3.hours.ago)
+    assert_equal [ system, seat, section ].to_set, @wing.release_blockers.to_set
+
+    get hangar_assembly_path(@wing)
+    assert_select "#wing-service button", count: 0
+    assert_select "#wing-service a.workspace-list-row", count: 3
+    assert_no_difference "WingRelease.count" do
+      post release_flight_operation_path(@operation), params: { assembly_id: @wing.id, wing_revision: @wing.cache_key_with_version }
+    end
+    assert_match seat.serial_number, flash[:alert]
+    get flight_operation_path(@operation)
+    assert_select "#wing_release small", text: /Not serviceable yet: .+ and 2 more/
+    payload = FlightOperations::FieldCampaign.new(@operation, @engineer).snapshot[:wing]
+    assert_equal [ 3, false ], [ payload[:blockers].size, payload[:available] ]
+    offline = @operation.wing_releases.create!(uid: SecureRandom.uuid, signer_name: "Phone", released_at: Time.current)
+    assert_equal "in_preparation", @wing.reload.serviceability_state
+    offline.destroy!
+
+    system.update!(serviceability_state: "serviceable")
+    seat.update!(serviceability_state: "serviceable")
+    assert_not @wing.update(serviceability_state: "serviceable")
+    @wing.reload
+    patch hangar_assembly_path(section), params: { assembly: { serviceability_state: "serviceable" } }
+    assert_equal "serviceable", section.reload.displayed_serviceability
+    sign_release
+    assert_equal "serviceable", @wing.reload.displayed_serviceability
+  end
+
   test "phase 7 returns the wing only once even if the recording arrives later" do
     sign_release
     travel 5.minutes

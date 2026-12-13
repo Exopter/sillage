@@ -22,6 +22,17 @@
       <p class="workspace-muted">Release unavailable while this wing is <%= @assembly.serviceability_label.downcase %>.</p>
     <% elsif @campaign.wing_in_use? %>
       <p class="workspace-muted">Release available after the flight and debrief.</p>
+    <% elsif @release_blockers.any? %>
+      <p class="workspace-muted">Release available once everything on <%= @campaign.aircraft.registration %> is serviceable.</p>
+      <div class="workspace-list">
+        <% @release_blockers.each do |blocker| %>
+          <% tone, label = hangar_asset_status(blocker) %>
+          <%= link_to edit_hangar_assembly_path(blocker), class: "workspace-list-row" do %>
+            <span><strong><%= blocker.display_name %></strong><small>Asset ID <%= blocker.internal_number %></small></span>
+            <span class="status-dot is-<%= tone %>"><span></span><%= label %></span>
+          <% end %>
+        <% end %>
+      </div>
     <% elsif @campaign.signer?("maintenance", Current.user) %>
       <%= form_with url: release_flight_operation_path(@campaign), class: "workspace-form",
             data: { turbo_confirm: "Release #{@assembly.selection_label} for #{@campaign.name} as #{signature_name}?" } do %>

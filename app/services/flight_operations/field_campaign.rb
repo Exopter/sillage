@@ -30,13 +30,15 @@ module FlightOperations
       version = @operation.checklist
       wing = @operation.wing
       release = @operation.current_release
+      blockers = wing && !release ? wing.release_blockers.map(&:display_name) : []
       summary.merge(
         roles:, actor: @user.full_name, crew: @operation.crew_names, team: team_names, people: people_payload, pilotId: @operation.pilot&.id,
         revision: @operation.revision, version: version.label, day: @operation.today, zone: @operation.time_zone,
         aircraft: @operation.aircraft&.registration, mothership: @operation.mothership, gates: @operation.gates,
         approval: @operation.approval_of("Check-list")&.signer_name,
         wing: wing && { name: wing.name, revision: @operation.wing_revision, release: release&.signer_name,
-          expires: release&.expires_at, available: !release && wing.releasable? && !@operation.wing_in_use? },
+          expires: release&.expires_at, blockers:,
+          available: !release && blockers.empty? && wing.releasable? && !@operation.wing_in_use? },
         phases: version.phases.select { |phase| PHASES.include?(phase["key"]) }.map { |phase| phase_payload(phase) },
         marks: marks_for(nil),
         flights: flights.includes(:saved_debrief, :test_flight, :checklist_version).order(id: :desc).map do |flight|
@@ -217,7 +219,7 @@ module FlightOperations
       raise Conflict unless wing
       wing.with_lock do
         raise Conflict unless @operation.wing_revision == params.require(:wingRevision) && wing.releasable? &&
-          !@operation.wing_in_use? && !@operation.current_release
+          !@operation.wing_in_use? && !@operation.current_release && wing.release_blockers.empty?
         @operation.wing_releases.create!(assembly: wing, uid: SecureRandom.uuid, signer_name: @user.full_name,
           released_at: Time.current, recorded_by: @user, seat_setting: params[:seat].to_s.squish, remarks: params[:remarks].to_s.strip)
       end

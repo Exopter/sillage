@@ -24,7 +24,7 @@ class WingRelease < ApplicationRecord
     return unless assembly && valid_at?(Time.current)
 
     assembly.with_lock do
-      next unless assembly.releasable?
+      next unless assembly.releasable? && assembly.release_blockers.empty?
       next if assembly.wing_returns.where("returned_at >= ?", released_at).exists?
       next if assembly.wing_releases.where("released_at > ?", released_at).exists?
 

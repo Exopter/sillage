@@ -170,8 +170,26 @@ class Assembly < ApplicationRecord
     wing? && serviceability_state.in?(%w[in_preparation in_maintenance serviceable])
   end
 
+  # What flies with this wing and is not serviceable: everything on the aircraft, at every level.
+  # A part in an assembly is always fit, or it could not stay installed.
+  def release_blockers
+    aircraft = installations.active.first&.aircraft
+    roots = aircraft ? aircraft.installations.active.where(installable_type: "Assembly").pluck(:installable_id) : [ id ]
+    ids = Assembly.where(id: roots).flat_map { |root| [ root.id, *root.descendant_ids ] } - [ id ]
+    Assembly.where(id: ids).where.not(serviceability_state: "serviceable").ordered.to_a
+  end
+
+  # An Exowing assembly that flies under another one is a section of the wing. Only the wing is released.
+  def wing_section?
+    return false unless wing?
+    return true if parent_id.present?
+
+    aircraft = installations.active.first&.aircraft
+    aircraft.present? && aircraft.installed_wing != self
+  end
+
   def apply_release!(release)
-    raise ArgumentError unless release.persisted? && release.assembly_id == id && releasable?
+    raise ArgumentError unless release.persisted? && release.assembly_id == id && releasable? && release_blockers.empty?
 
     self.serviceability_state = "serviceable"
     self.updated_at = Time.current
@@ -181,13 +199,13 @@ class Assembly < ApplicationRecord
   def serviceability_options
     SERVICEABILITY_STATES.reject do |state|
       (state == "in_maintenance" && !wing?) ||
-        (wing? && state == "serviceable" && serviceability_state_in_database != "serviceable")
+        (state == "serviceable" && serviceability_state_in_database != "serviceable" && wing? && !wing_section?)
     end
   end
 
   # A wing is only serviceable while its signed release holds.
   def displayed_serviceability
-    return serviceability_state unless wing? && serviceability_state == "serviceable"
+    return serviceability_state unless serviceability_state == "serviceable" && wing? && !wing_section?
 
     release = wing_releases.order(released_at: :desc, id: :desc).first
     release&.flight_operation&.current_release(installed: self) ? "serviceable" : "release_required"
@@ -323,7 +341,7 @@ class Assembly < ApplicationRecord
     end
     return unless serviceability_state == "serviceable"
 
-    if wing? && will_save_change_to_serviceability_state? && validation_context != :wing_release
+    if wing? && will_save_change_to_serviceability_state? && validation_context != :wing_release && !wing_section?
       errors.add(:serviceability_state, "requires a signed release for service")
     end
 

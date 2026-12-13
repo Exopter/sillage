@@ -160,6 +160,9 @@ class FlightOperationsController < ApplicationController
         end
         return redirect_to_operation(alert: "Review the latest wing status before signing.") unless params[:wing_revision] == wing.cache_key_with_version
         return redirect_to_operation if @operation.current_release
+        if (blockers = wing.release_blockers).any?
+          return redirect_to_operation(alert: "Not serviceable yet: #{blockers.map(&:display_name).to_sentence}.")
+        end
 
         @operation.wing_releases.create!(assembly: wing, uid: SecureRandom.uuid, signer_name: helpers.signature_name, released_at: Time.current,
           seat_setting: params[:seat_setting].to_s.squish, remarks: params[:remarks].to_s.strip, recorded_by: Current.user)

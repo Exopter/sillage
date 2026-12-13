@@ -16,6 +16,8 @@
         <% if release %>
           <small><%= signed_by(operation, release, release.released_at, "Released by") %></small>
           <small>Valid until <%= local_time(release.expires_at, :long) %></small>
+        <% elsif !operation.closed? && (blockers = wing.release_blockers).any? %>
+          <small>Not serviceable yet: <%= blockers.first.display_name %><%= " and #{blockers.size - 1} more" if blockers.many? %></small>
         <% elsif !operation.closed? && wing.releasable? %>
           <small><%= operation.wing_in_use? ? "Release after debrief" : can_manage_operations? ? "Release required in Hangar" : "Waiting for release" %></small>
         <% end %>
