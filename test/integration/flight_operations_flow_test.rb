@@ -10,6 +10,24 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     sign_in_as @user
   end
 
+  test "crew offers unique accounts only while the operation is open" do
+    operation = create_operation
+    get flight_operation_path(operation)
+    assert_select "#crew datalist, #crew input[list]", count: 0
+    assert_select "#crew input[role=combobox][autocomplete=off]", count: FlightOperationCrewMember::ROLES.size
+    assert_select "#crew_chiefPilot_options [role=option][value='Olga Perez']", count: 1
+    assert_select "#pilot_seat_setting[role=combobox]", count: 0
+
+    users(:julien).update!(first_name: "OLGA", last_name: "Perez", invitation_accepted_at: Time.current)
+    get flight_operation_path(operation)
+    assert_select "#crew [role=option][value='Olga Perez']", count: 0
+
+    operation.update!(closed_at: Time.current)
+    get flight_operation_path(operation)
+    assert_select "#crew [role=combobox], #crew [role=listbox]", count: 0
+    assert_select "#crew_chiefPilot[disabled]"
+  end
+
   test "an operation is prepared from the web until the flight is ready" do
     post flight_operations_path, params: { flight_operation: { name: "First flights", starts_on: "2026-12-14", ends_on: "2026-12-18", location: "Drop zone", aircraft_id: @wing.id, mothership: "Carrier", time_zone: "Europe/Paris" } }
     operation = FlightOperation.sole

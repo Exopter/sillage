@@ -272,3 +272,31 @@ details[open] > summary > .flight-operation-chevron { transform: rotate(180deg);
 @media (prefers-reduced-motion: reduce) {
   .flight-operation-chevron, .flight-operation-card { transition: none; }
 }
+
+.flight-operation-crew { margin-top: var(--sp-3); }
+.flight-operation-crew .workspace-form-grid { align-items: end; }
+.flight-operation-crew .exds-browser-autocomplete-results {
+  width: max(100%, min(18rem, calc(200% + 13px)));
+}
+.flight-operation-crew .exds-browser-autocomplete:nth-child(even) .exds-browser-autocomplete-results {
+  right: 0;
+  left: auto;
+}
+.flight-operation-crew .is-above .exds-browser-autocomplete-results {
+  top: auto;
+  bottom: calc(100% + 4px);
+}
+.flight-operation-crew .exds-browser-member-option[hidden] { display: none; }
+.flight-operation-crew .exds-browser-member-option {
+  padding: var(--sp-2);
+  border-radius: var(--ex-radius-instrument);
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
+}
+.flight-operation-crew .exds-browser-member-option[aria-selected="true"] {
+  box-shadow: inset 3px 0 var(--selection-marker);
+}
+.flight-operation-crew .workspace-muted { padding: var(--sp-2); font-size: var(--fs-sm); }
+@media (max-width: 800px) {
+  .flight-operation-crew .exds-browser-autocomplete-results { width: 100%; }
+}

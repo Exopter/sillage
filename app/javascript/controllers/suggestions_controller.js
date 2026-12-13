@@ -12,14 +12,26 @@ export default class extends TypedController {
   connect() { this.close() }
 
   search() {
+    const people = this.inputTarget.dataset?.directory === "crew"
     const query = normalize(this.inputTarget.value.trim())
     this.matches = this.optionTargets.filter((option) => {
-      option.hidden = !normalize(option.textContent || "").includes(query)
+      option.hidden = !normalize(option.value || option.textContent || "").includes(query)
       option.setAttribute("aria-selected", "false")
       return !option.hidden
     })
     this.activeIndex = -1
     this.inputTarget.removeAttribute("aria-activedescendant")
+    if (people) {
+      this.resultsTarget.hidden = false
+      this.statusTarget.hidden = this.matches.length > 0
+      this.statusTarget.textContent = this.matches.length ? "" : "No unique account found. You can still enter a name."
+      this.inputTarget.setAttribute("aria-expanded", "true")
+      const { top, bottom } = this.inputTarget.getBoundingClientRect()
+      const below = window.innerHeight - bottom
+      this.element.classList.toggle("is-above", below < this.resultsTarget.offsetHeight + 8 && top > below)
+      this.resultsTarget.scrollTop = 0
+      return
+    }
     this.resultsTarget.hidden = this.matches.length === 0
     this.inputTarget.setAttribute("aria-expanded", String(this.matches.length > 0))
     this.statusTarget.textContent = this.matches.length ? `${this.matches.length} existing locations. Use arrow keys to choose.` : "New location. Your entered name will be saved."
@@ -58,7 +70,7 @@ export default class extends TypedController {
 
   /** @param {HTMLButtonElement} option */
   choose(option) {
-    this.inputTarget.value = option.textContent || ""
+    this.inputTarget.value = option.value || option.textContent || ""
     this.inputTarget.dispatchEvent(new Event("input", { bubbles: true }))
     this.inputTarget.dispatchEvent(new Event("change", { bubbles: true }))
     this.close()
