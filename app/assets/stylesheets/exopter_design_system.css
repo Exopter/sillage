@@ -21,10 +21,10 @@
   --ex-vapor-150: #dce8e5;
   --ex-white: #ffffff;
 
-  --ex-khaki-600: #62664a;
-  --ex-khaki-700: #50543b;
-  --ex-khaki-300: #b5b99a;
-  --ex-khaki-200: #c8ccb0;
+  --ex-khaki-600: #56613a;
+  --ex-khaki-700: #454e2d;
+  --ex-khaki-300: #b0bd8a;
+  --ex-khaki-200: #c5d0a3;
 
   --ex-flight-club-accent: #d9b98a;
   --ex-flight-club-accent-hover: #e4caaa;
@@ -75,8 +75,8 @@
 
   --ex-state-ready-bg: rgba(140, 255, 77, 0.18);
   --ex-state-ready-text: #315a26;
-  --ex-state-live-bg: rgba(98, 102, 74, 0.12);
-  --ex-state-live-text: #50543b;
+  --ex-state-live-bg: rgba(86, 97, 58, 0.12);
+  --ex-state-live-text: #454e2d;
   --ex-state-pending-bg: #e5ece9;
   --ex-state-pending-text: #5f6c6b;
   --ex-state-caution-bg: rgba(242, 162, 58, 0.16);
