@@ -148,6 +148,19 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     assert_not @user.flights.new(flight_operation: operation, status: "preparation").valid?
   end
 
+  test "phase navigation precedes the selected checklist and keeps the compact picker in sync" do
+    get checklist_configuration_path(phase: "flight_1")
+    assert_response :success
+    assert_select "#phases + #phase-checklist h2", text: "Phase 1 · Park"
+    assert_select "#phases a[aria-current=page]", count: 1, text: /Park/
+    assert_select "select#checklist-phase option[selected][value=flight_1]", text: "Phase 1 · Park"
+    assert_select "#phase-checklist strong", text: "Assigned wing"
+    get checklist_configuration_path(phase: "debrief")
+    assert_select "#phases a[aria-current=page]", text: /Debrief/
+    assert_select "#phase-checklist h2", text: /Debrief/
+    assert_select "#phase-checklist p", text: "No items in this phase yet."
+  end
+
   test "only admins edit manual items while the structure stays fixed" do
     old = create_operation
     old.crew_members.create!(role: "chiefPilot", name: @user.full_name)
