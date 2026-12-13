@@ -1,6 +1,10 @@
 <% current = operation.documents.fetch("Check-list") %>
 <% approval = operation.approval_of("Check-list") %>
 <% can_approve = editable && !approval && operation.signer?("pilot", Current.user) %>
+<% if can_approve %>
+  <% approve_button = tag.button("Approve", type: "button", class: "button-primary exds-btn exds-btn--primary",
+       aria: { haspopup: "dialog", controls: "confirm-approval" }, data: { action: "operation-live#openDialog" }) %>
+<% end %>
 <% can_update = @available_checklist && !operation.checklist_update_blocked? %>
 <section class="workspace-panel" id="procedures">
   <div class="workspace-panel-header checklist-phase-header">
@@ -25,16 +29,17 @@
       </span>
       <%= sillage_icon "chevron-right", size: 16 %>
     <% end %>
-    <% if can_approve %>
-      <button type="button" class="button-primary exds-btn exds-btn--primary" aria-haspopup="dialog" aria-controls="confirm-approval" data-action="operation-live#openDialog">Approve</button>
-    <% end %>
+    <%= approve_button %>
   </div>
 </section>
 <%= render "checklist_update", operation:, latest: @available_checklist if can_update %>
 <dialog id="checklist-reader" class="workspace-dialog checklist-reader" aria-labelledby="checklist-reader-title">
   <div class="workspace-dialog-head">
     <h3 id="checklist-reader-title">Checklist <%= current[:version] %></h3>
-    <button type="button" class="exds-iconbtn exds-iconbtn--ghost" aria-label="Close checklist" data-action="operation-live#closeDialog" autofocus><%= sillage_icon "x", size: 18 %></button>
+    <div class="checklist-approval">
+      <%= approve_button %>
+      <button type="button" class="exds-iconbtn exds-iconbtn--ghost" aria-label="Close checklist" data-action="operation-live#closeDialog" autofocus><%= sillage_icon "x", size: 18 %></button>
+    </div>
   </div>
   <%= turbo_frame_tag "checklist-content", src: procedures_flight_operation_path(operation), loading: :lazy do %>
     <p class="workspace-dialog-section" role="status">Loading checklist…</p>
