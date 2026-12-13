@@ -1,11 +1,11 @@
 <dialog id="update-checklist" class="workspace-dialog" aria-labelledby="update-title" aria-describedby="update-description">
-  <div class="workspace-dialog-head"><h3 id="update-title">Update checklist from <%= operation.checklist.label %> to <%= latest.label %>?</h3></div>
+  <div class="workspace-dialog-head"><h3 id="update-title">Upgrade checklist from <%= operation.checklist.label %> to <%= latest.label %>?</h3></div>
   <div class="workspace-dialog-section">
     <p id="update-description">The pilot must approve <%= latest.label %> for <strong><%= operation.name %></strong>. Repeat phases 00 and 0 and the checks for flights still in preparation. Past flights keep their original checklists and signatures.</p>
     <%= link_to "Review #{latest.label}", checklist_configuration_path(version: latest.id), class: "exds-btn exds-btn--secondary exds-btn--sm", target: "_blank", rel: "noopener" %>
     <div class="operations-form-actions">
       <button type="button" class="button-secondary exds-btn exds-btn--secondary" data-action="operation-live#closeDialog" autofocus>Cancel</button>
-      <%= button_to "Update checklist", update_checklist_flight_operation_path(operation), method: :patch,
+      <%= button_to "Upgrade checklist", update_checklist_flight_operation_path(operation), method: :patch,
             params: { version_id: latest.id, revision: operation.revision }, class: "button-primary exds-btn exds-btn--primary" %>
     </div>
   </div>

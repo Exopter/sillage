@@ -3,9 +3,9 @@
     <h1>Checklists</h1>
     <p>
       <% if @version.draft? %>
-        Draft based on <%= @version.base_label %>. New campaigns use the published version. Admins can update existing campaigns separately.
+        Draft based on <%= @version.base_label %>. New campaigns use the published version. Admins can upgrade existing campaigns separately.
       <% elsif @selection != "latest" %>
-        Published version. Campaigns keep their version until an admin updates it.
+        Published version. Campaigns keep their version until an admin upgrades it.
       <% elsif @draft %>
         New campaigns use <%= @version.label %>. A draft is in progress.
       <% elsif @editable %>

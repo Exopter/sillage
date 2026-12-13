@@ -119,7 +119,7 @@ class FlightOperation < ApplicationRecord
       if checklist_update_blocked?
         errors.add(:base, "The campaign must be open with no flight or debrief in progress.")
       elsif !latest || latest.id.to_s != target_id || latest.id == checklist_version_id || revision.to_s != expected_revision
-        errors.add(:base, "The campaign or checklist changed. Review the current version before updating.")
+        errors.add(:base, "The campaign or checklist changed. Review the current version before upgrading.")
       end
       raise ActiveRecord::RecordInvalid, self if errors.any?
 

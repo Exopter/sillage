@@ -10,7 +10,7 @@
   <div class="workspace-panel-header checklist-phase-header">
     <h2>Checklist approval</h2>
     <% if can_update %>
-      <button type="button" class="button-secondary exds-btn exds-btn--secondary exds-btn--sm" aria-haspopup="dialog" aria-controls="update-checklist" data-action="operation-live#openDialog">Update to <%= @available_checklist.label %></button>
+      <button type="button" class="button-secondary exds-btn exds-btn--secondary exds-btn--sm" aria-haspopup="dialog" aria-controls="update-checklist" data-action="operation-live#openDialog">Upgrade to <%= @available_checklist.label %></button>
     <% end %>
   </div>
   <% if @available_checklist && !can_update %><p class="workspace-muted"><%= @available_checklist.label %> available after the flight and debrief.</p><% end %>

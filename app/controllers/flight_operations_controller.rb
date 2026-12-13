@@ -97,7 +97,7 @@ class FlightOperationsController < ApplicationController
     return head :forbidden unless Current.user.admin?
 
     @operation.adopt_checklist!(params.require(:version_id).to_s, params.require(:revision).to_s)
-    redirect_to_operation(notice: "Checklist updated to #{@operation.checklist.label}. Pilot approval required.")
+    redirect_to_operation(notice: "Checklist upgraded to #{@operation.checklist.label}. Pilot approval required.")
   rescue ActiveRecord::RecordInvalid => error
     redirect_to_operation(alert: error.record.errors.full_messages.to_sentence)
   end
