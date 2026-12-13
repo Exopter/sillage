@@ -265,7 +265,7 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     path = checklist_configuration_path
     get path
     assert_response :success
-    assert_select "a", text: "Add manual item", count: 0
+    assert_select "a", text: "Add item", count: 0
     values = { revision: "baseline", phase: "phase_00", item: "new", title: "Verify paperwork", owner: "maintenance", position: 1 }
     patch path, params: values
     assert_response :forbidden
@@ -273,7 +273,7 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     assert_response :forbidden
     sign_in_as_admin users(:julien)
     get path
-    assert_select "a", text: "Add manual item"
+    assert_select "a", text: "Add item"
     patch path, params: values.merge(mode: "supervised", source: "mothership")
     assert_response :forbidden
     patch path, params: values.merge(phase: "flight_1", item: "park.wing", remove: "1")
@@ -318,7 +318,7 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     get path, params: { version: "baseline", phase: "phase_00" }
     assert_select "#checklist-version option[value=baseline][selected]"
     assert_select ".checklist-sort-handle", count: 0
-    assert_select "a", text: "Add manual item", count: 0
+    assert_select "a", text: "Add item", count: 0
     patch path, params: values.merge(revision: draft.reload.revision, remove: "1")
     assert_not_includes ChecklistVersion.drafts.sole.phase("phase_00")["items"].pluck("id"), item["id"]
     publish[:revision] = ChecklistVersion.drafts.sole.revision

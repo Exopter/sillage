@@ -36,7 +36,7 @@
             <div class="workspace-panel-header">
               <h2><%= @version.title(@phase) %></h2>
               <% if @editable %>
-                <%= link_to "Add manual item", checklist_configuration_path(version: @selection, phase: @phase["key"], item: "new"), class: "button-secondary exds-btn exds-btn--secondary" %>
+                <%= link_to "Add item", checklist_configuration_path(version: @selection, phase: @phase["key"], item: "new"), class: "button-secondary exds-btn exds-btn--secondary" %>
               <% end %>
             </div>
             <p class="workspace-muted"><%= case @phase["key"]
