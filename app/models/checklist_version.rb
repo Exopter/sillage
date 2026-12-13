@@ -95,7 +95,7 @@ class ChecklistVersion < ApplicationRecord
   end
 
   def title(entry)
-    [ ("Phase #{entry["number"]}" if entry["number"].present?), entry["name"] ].compact.join(" · ")
+    [ entry["number"].presence, entry["name"] ].compact.join(" · ")
   end
 
   def french?

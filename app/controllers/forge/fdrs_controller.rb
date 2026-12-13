@@ -71,7 +71,7 @@ module Forge
     end
 
     def activity
-      @activities = paginate(historical_records(DeviceActivity, :occurred_at).includes(:actor).recent)
+      @activities = paginate(historical_records(DeviceActivity, :occurred_at).includes(actor: :avatar_attachment).recent)
     end
 
     private

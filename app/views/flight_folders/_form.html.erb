@@ -37,7 +37,7 @@
     <p class="exds-browser-caption">Members can view every flight, add their own flights and manage this folder. Invited people can access it after accepting their invitation. Changes apply when you save.</p>
   </fieldset>
   <p class="exds-browser-caption">Every flight in this folder inherits its visibility. Unfiled flights use their individual visibility. Its creator and its members can rename, recolor, share or delete it.</p>
-  <% if folder.persisted? && !folder.owned_by?(Current.user) %><p class="exds-browser-caption">Created by <%= folder.user.email_address %>, who always keeps access.</p><% end %>
+  <% if folder.persisted? && !folder.owned_by?(Current.user) %><p class="exds-browser-caption"><%= person_tag(person_for(folder.user, folder.user.email_address), prefix: "Created by") %>, who always keeps access.</p><% end %>
   <div class="exds-browser-dialog-actions">
     <% if local_assigns[:dialog] %><button type="button" class="button-secondary exds-btn exds-btn--secondary" data-action="folder-sharing#close">Cancel</button><% else %><%= link_to "Cancel", flights_path(folder: folder.persisted? ? folder.id : nil), class: "button-secondary exds-btn exds-btn--secondary" %><% end %>
     <%= form.submit folder.persisted? ? "Save folder" : "Create folder", class: "button-primary exds-btn exds-btn--primary" %>

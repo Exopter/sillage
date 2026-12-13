@@ -36,7 +36,7 @@ class FlightOperationCrewMember < ApplicationRecord
   end
 
   def self.suggested_accounts
-    accounts = User.available_as_pilot.includes(:active_certifications).order(:first_name, :last_name)
+    accounts = User.available_as_pilot.includes(:active_certifications, :avatar_attachment).order(:first_name, :last_name)
     unique = accounts.group_by { |account| account.full_name&.downcase }.filter_map do |name, matches|
       matches.first if name.present? && name.length <= 100 && matches.one?
     end

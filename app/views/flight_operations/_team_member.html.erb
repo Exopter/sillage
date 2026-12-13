@@ -1,5 +1,5 @@
 <li class="exds-browser-member" data-member-id="<%= member&.id %>">
-  <span class="exds-browser-member-avatar" aria-hidden="true"><%= signature_name(member).first.upcase if member %></span>
+  <%= member ? person_avatar(person_for(member), labelled: false) : tag.span(class: "sillage-avatar", aria: { hidden: true }) %>
   <span class="exds-browser-member-email"><%= signature_name(member) if member %><%= " (invitation pending)" if member&.invitation_pending? %></span>
   <%= hidden_field_tag "member_ids[]", member&.id, id: nil %>
   <button type="button" class="exds-browser-icon-button is-quiet" aria-label="Remove <%= signature_name(member) if member %>" title="Remove from team" data-action="folder-members#remove"><%= sillage_icon "x", size: 17 %></button>

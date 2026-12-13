@@ -506,6 +506,47 @@ body {
   height: 33px;
 }
 
+/* Beside a line of text, and in summaries where the photo stands for the name. */
+.sillage-avatar--small {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  font-size: 10px;
+  letter-spacing: 0;
+}
+
+/* Cited by name, without an account. */
+.sillage-avatar.is-unlinked {
+  background: var(--surface-panel);
+  color: var(--text-muted);
+}
+
+.sillage-person {
+  display: inline-flex;
+  max-width: 100%;
+  align-items: center;
+  gap: 6px;
+  vertical-align: middle;
+}
+
+.sillage-person > span:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.sillage-avatars {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  vertical-align: middle;
+}
+
+/* After a date or another detail on the same line. */
+small > .sillage-avatars {
+  margin-left: 4px;
+}
+
 .sillage-profile {
   display: grid;
   align-items: start;

@@ -3,7 +3,7 @@ module Core
     before_action :set_user
 
     def index
-      @history = @user.user_certifications.includes(:granted_by, :revoked_by).order(created_at: :desc, id: :desc).to_a
+      @history = @user.user_certifications.includes(granted_by: :avatar_attachment, revoked_by: :avatar_attachment).order(created_at: :desc, id: :desc).to_a
       @active = @history.reject(&:revoked_at).index_by(&:code)
     end
 

@@ -1,4 +1,4 @@
-<% other_flights = operation.flights_followed_by(Current.user).where.missing(:test_flight).includes(:pilot, :saved_debrief, :test_flight, :checklist_version).order(flown_on: :desc, flown_at: :desc, id: :desc).to_a %>
+<% other_flights = operation.flights_followed_by(Current.user).where.missing(:test_flight).includes({ pilot: :avatar_attachment }, :saved_debrief, :test_flight, :checklist_version).order(flown_on: :desc, flown_at: :desc, id: :desc).to_a %>
 <% readable_ids = operation.flights.visible_to(Current.user).ids.to_set %>
 <section class="workspace-panel" id="flights" data-controller="flight-checklist">
   <div class="workspace-panel-header">
@@ -25,7 +25,7 @@
     <ul class="flight-operation-lines">
       <% operation.test_flights.sort_by(&:started_at).reverse_each do |flight| %>
         <li><%= link_to flight_operation_test_flight_path(operation, flight), class: "flight-operation-line flight-operation-link" do %>
-          <span class="flight-operation-heading"><strong><%= flight.title %></strong><small><%= l(flight.started_at.in_time_zone(operation.zone), format: "%a %-d %b, %H:%M") %> · <%= flight.crew["pilot"] %></small></span>
+          <span class="flight-operation-heading"><strong><%= flight.title %></strong><small><%= l(flight.started_at.in_time_zone(operation.zone), format: "%a %-d %b, %H:%M") %><% if flight.crew["pilot"].present? %> <%= people_stack([ campaign_person(operation, flight.crew["pilot"]) ]) %><% end %></small></span>
           <%= flight_progress_badge(flight, :campaign) %>
           <%= sillage_icon "chevron-right", size: 16 %>
         <% end %></li>
@@ -37,7 +37,7 @@
               <strong><%= link_to_if readable_ids.include?(flight.id), flight.code, flight_path(flight) %></strong>
               <%= flight_progress_badge(flight, :campaign) %>
             </span>
-            <small><%= flight.display_flown_on ? logbook_date(flight) : "Unscheduled" %><% if flight.pilot %> · <%= flight.pilot.full_name || flight.pilot.email_address %><% end %></small>
+            <small><%= flight.display_flown_on ? logbook_date(flight) : "Unscheduled" %><% if flight.pilot %> <%= people_stack([ person_for(flight.pilot) ]) %><% end %></small>
             <% if flight.display_description && readable_ids.include?(flight.id) %><small><%= flight.display_description %></small><% end %>
           </span>
           <%= link_to checklist_flight_operation_path(operation, flight_id: flight.id), class: "exds-btn exds-btn--ghost exds-btn--sm",

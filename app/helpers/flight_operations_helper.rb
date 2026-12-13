@@ -2,13 +2,13 @@ module FlightOperationsHelper
   GATES = {
     "crew" => [ "Name the crew", "Who does what, and who signs.", "Enter the crew", "crew" ],
     "procedures" => [ "Approve the checklist", "The assigned pilot approves this checklist version.", "Review the checklist", "procedures" ],
-    "phase_00" => [ "Complete Pre-ops", "Complete once before the campaign.", "Continue phase 00", "phase_00" ],
-    "phase_0" => [ "Complete Daily", "Sign once at the start of each local day.", "Continue phase 0", "phase_0" ],
+    "phase_00" => [ "Complete Pre-ops", "Complete once before the campaign.", nil, "phase_00" ],
+    "phase_0" => [ "Complete Daily", "Sign once at the start of each local day.", nil, "phase_0" ],
     "wing_release" => [ "Release the wing", "The engineer releases the wing for service before every flight.", "Release the wing", "wing_release" ]
   }.freeze
   MOMENTS = { 4 => "Pilot out", 5 => "RSE out", 6 => "Under canopy", 7 => "Landed" }.freeze
 
-  # Who must act before this gate opens, unless the current user can.
+  # The crew who must act before this gate opens, unless the current user can.
   def gate_waiting_for(operation, gate)
     roles = case gate
     when "procedures" then [ "pilot" ]
@@ -19,9 +19,9 @@ module FlightOperationsHelper
         .map { |item| FlightOperationCrewMember.owner(item["owner"]) }.uniq
     else []
     end
-    return if roles.any? { |role| operation.signer?(role, Current.user) }
+    return [] if roles.any? { |role| operation.signer?(role, Current.user) }
 
-    roles.filter_map { |role| operation.qualified_member(role)&.name }.uniq.to_sentence.presence
+    roles.filter_map { |role| operation.qualified_member(role) }.uniq(&:name).map { |member| campaign_person(operation, member.name, id: member.user_id) }
   end
 
   # The name that goes beside what this person signs.
@@ -41,8 +41,17 @@ module FlightOperationsHelper
   end
 
   def operation_signature(operation, name, time)
+    [ name, operation_time(operation, time) ].join(" · ")
+  end
+
+  def operation_time(operation, time)
     local = time.in_time_zone(operation.zone)
-    [ name, (l(local, format: "%-d %b") unless local.to_date == operation.today), local.strftime("%H:%M") ].compact.join(" · ")
+    [ (l(local, format: "%-d %b") unless local.to_date == operation.today), local.strftime("%H:%M") ].compact.join(" · ")
+  end
+
+  # Who signed, then when: "Approved by" goes before the photo.
+  def signed_by(operation, record, time, prefix = nil)
+    person_tag(campaign_person(operation, record.signer_name, id: record.recorded_by_id), operation_signature(operation, record.signer_name, time), prefix:)
   end
 
   def checklist_positions(layout, current)

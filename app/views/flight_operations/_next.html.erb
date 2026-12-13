@@ -27,15 +27,14 @@
   <% title, detail, action, anchor = FlightOperationsHelper::GATES.fetch(gates.first) %>
   <% if ChecklistVersion::PREPARATION.key?(anchor) %>
     <% detail = operation_list_note(operation, anchor) %>
-    <% if operation.checklist.french? %>
-      <% phase = operation.checklist.phase(anchor) %>
-      <% title, action = phase["name"], "Continuer la phase #{phase["number"]}" %>
-    <% end %>
+    <% phase = operation.checklist.phase(anchor) %>
+    <% title = phase["name"] if operation.checklist.french? %>
+    <% action = operation.checklist.title(phase) %>
   <% end %>
   <section class="workspace-panel flight-operation-next">
     <div><span class="section-eyebrow">Next, before F<%= operation.next_number %></span><h2><%= title %></h2><p><%= detail %></p></div>
-    <% if (waiting_for = gate_waiting_for(operation, gates.first)) %>
-      <button type="button" class="button-secondary exds-btn exds-btn--secondary" disabled>Waiting for <%= waiting_for %></button>
+    <% if (waiting_for = gate_waiting_for(operation, gates.first)).any? %>
+      <button type="button" class="button-secondary exds-btn exds-btn--secondary" disabled>Waiting for <%= waiting_for.one? ? person_tag(waiting_for.first) : people_stack(waiting_for) %></button>
     <% elsif !can_manage_operations? %>
       <%# The team follows: the next action belongs to the crew. %>
     <% elsif anchor == "wing_release" && (wing = operation.wing) %>

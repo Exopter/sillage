@@ -101,10 +101,10 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
 
     get checklist_configuration_path(phase: "flight_4", version: "latest")
     assert_select "#phases a", count: 6
-    assert_select "#phase-checklist h2", "Phase 00 · Équipement pilote"
+    assert_select "#phase-checklist h2", "00 · Équipement pilote"
     campaign.crew_members.create!(role: "pilot", name: @user.full_name)
     get flight_operation_path(campaign)
-    assert_select "#phase_00 .flight-operation-line small", text: "Pilote (#{@user.full_name})", count: 20
+    assert_select "#phase_00 .flight-operation-line small", text: /Pilote \(#{@user.full_name}\)/, count: 20
     assert_select "#phase_0 summary", text: /Mise en place du matin/
     get procedures_flight_operation_path(campaign)
     assert_select "h3", "Conditions initiales"
@@ -325,9 +325,9 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     assert_not operation.seat_mismatch?
     get flight_operation_path(operation)
     assert_response :success
-    assert_select "#campaign_progress_flight_#{prepared.id}", /Sign the first check in phase 2/
+    assert_select "#campaign_progress_flight_#{prepared.id}", /Sign the first check in Ascent/
     assert_select ".flight-operation-next h2", "Campaign prerequisites complete"
-    assert_select ".campaign-overview #wing_release small", /Released by Olga Perez/
+    assert_select ".campaign-overview #wing_release small", /Released by\s+OP\s*Olga Perez/
     assert_select "#wing-editor", count: 0
     assert_select ".flight-operation-notice", text: /Seat settings differ/, count: 0
   end
@@ -346,8 +346,8 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     assert_equal "preparation", flight.reload.operational_status
     get flight_operation_path(campaign)
     assert_select "#flights .workspace-status[aria-describedby=?]", "campaign_progress_flight_#{flight.id}", text: "Preparation"
-    assert_select "#campaign_progress_flight_#{flight.id}[role=tooltip]", /Phase 1 · #{phase.size - 1} checks left/
-    assert_select "#campaign_progress_flight_#{flight.id}", /Phase 0 · \d+ checks left today/
+    assert_select "#campaign_progress_flight_#{flight.id}[role=tooltip]", /Park · #{phase.size - 1} checks left/
+    assert_select "#campaign_progress_flight_#{flight.id}", /Daily · \d+ checks left today/
     assert_select "#campaign_progress_flight_#{flight.id}", /Pilot approval for/
     assert_select "#campaign_progress_flight_#{flight.id}", /Engineer must release the wing/
     phase.drop(1).each { |item| sign.call("flight_1", item) }
@@ -355,16 +355,16 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     get checklist_flight_operation_path(campaign, flight_id: flight.id), headers: { "Turbo-Frame" => "flight-checklist" }
     assert_select "#flight_2[open]"
     assert_select "#checklist_progress_flight_#{flight.id}", /Assign qualified crew \(Operator, Engineer\)/
-    assert_select "#checklist_progress_flight_#{flight.id}", text: /Phase 1 ·/, count: 0
+    assert_select "#checklist_progress_flight_#{flight.id}", text: /Park ·/, count: 0
     sign.call("flight_2", campaign.checklist.phase("flight_2")["items"].first)
     assert_equal "in_flight", flight.reload.operational_status
     assert campaign.reload.checklist_update_blocked?
     get flight_operation_path(campaign)
     assert_select "#flights .workspace-status", text: "In flight"
-    assert_select "#campaign_progress_flight_#{flight.id}", /Sign the first check in phase 7/
+    assert_select "#campaign_progress_flight_#{flight.id}", /Sign the first check in Taxi/
     get flights_path
     assert_select ".exds-browser-entry[data-entry=?] .status-dot", "flight:#{flight.id}", text: "In flight"
-    assert_select "#row_progress_flight_#{flight.id}", /Sign the first check in phase 7/
+    assert_select "#row_progress_flight_#{flight.id}", /Sign the first check in Taxi/
     patch flight_path(flight), params: { flight: { status: "cancelled" } }
     assert_response :forbidden
     sign.call("flight_7", campaign.checklist.phase("flight_7")["items"].first)
@@ -476,7 +476,7 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
 
     get flight_operation_path(operation)
     assert_equal "procedures", operation.reload.gates.first
-    assert_select ".flight-operation-next button[disabled]", "Waiting for Dan Roy"
+    assert_select ".flight-operation-next button[disabled]", /Waiting for\s+DR\s*Dan Roy/
     assert_select ".flight-operation-next a", count: 0
 
     operation.crew_members.find_by!(role: "pilot").update!(name: @user.full_name)
@@ -618,9 +618,9 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
   test "phase navigation precedes the selected checklist and keeps the compact picker in sync" do
     get checklist_configuration_path(phase: "flight_1")
     assert_response :success
-    assert_select "#phases + #phase-checklist h2", text: "Phase 1 · Park"
+    assert_select "#phases + #phase-checklist h2", text: "1 · Park"
     assert_select "#phases a[aria-current=page]", count: 1, text: /Park/
-    assert_select "select#checklist-phase option[selected][value=flight_1]", text: "Phase 1 · Park"
+    assert_select "select#checklist-phase option[selected][value=flight_1]", text: "1 · Park"
     assert_select "#phase-checklist strong", text: "Assigned wing"
     get checklist_configuration_path(phase: "debrief")
     assert_select "#phases a[aria-current=page]", text: /Debrief/

@@ -3,7 +3,7 @@
 <% if editable || team.any? %>
   <div class="campaign-team">
     <span class="campaign-team-label">Team</span>
-    <span class="<%= team.any? ? "campaign-team-names" : "workspace-muted" %>"><%= team.any? ? team.map { |member| signature_name(member) }.join(", ") : "No one yet" %></span>
+    <%= team.any? ? people_stack(team.map { |member| campaign_person(operation, signature_name(member), id: member.id) }, limit: 8) : tag.span("No one yet", class: "workspace-muted") %>
     <% if editable %>
       <button type="button" class="exds-iconbtn exds-iconbtn--ghost" aria-label="Edit team" title="Edit team"
               aria-haspopup="dialog" aria-controls="team-editor" data-action="operation-live#openDialog"><%= sillage_icon "users", size: 16 %></button>

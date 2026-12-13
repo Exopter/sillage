@@ -175,20 +175,4 @@ module ApplicationHelper
       membership_card_wing_value: image_path("blueprints/exowing-axonometric.svg")
     }
   end
-
-  AVATAR_TONES = 8
-
-  # A stable colour per person: consecutive accounts never share a tone.
-  def sillage_avatar_tone(user)
-    (user.id.to_i - 1) % AVATAR_TONES + 1
-  end
-
-  def sillage_user_initials(user)
-    return "--" unless user
-    return "#{user.first_name[0]}#{user.last_name[0]}".upcase if user.first_name.present? && user.last_name.present?
-
-    parts = user.email_address.to_s.split("@").first.to_s.split(/[._-]/).reject(&:blank?)
-    initials = parts.first(2).map { |part| part[0] }.join
-    initials.presence&.upcase || user.email_address.to_s.first(2).upcase
-  end
 end

@@ -36,7 +36,7 @@ class WingServiceTest < ActionDispatch::IntegrationTest
     assert_equal @engineer, @operation.current_release.recorded_by
     get hangar_assembly_path(@wing)
     assert_select "#wing-service", /#{@flight.code}/
-    assert_select "#wing-service", /Released by Olga Perez/
+    assert_select "#wing-service", /Released by\s+OP\s*Olga Perez/
     assert_select "#wing-service button", count: 0
     @flight.update!(status: "completed", ended_at: Time.current)
     assert_equal 1, @wing.wing_returns.count

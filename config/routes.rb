@@ -119,7 +119,9 @@ Rails.application.routes.draw do
         end
         resource :two_factor_session, only: :create, path: "two-factor-session"
         delete "tokens/current", to: "tokens#destroy", as: :current_token
-        resource :account, only: %i[show destroy]
+        resource :account, only: %i[show destroy] do
+          get :avatar
+        end
         resources :recorders, only: %i[index update destroy] do
           collection do
             resources :claims, only: :create, module: :recorders, as: :recorder_claims, param: :claim_id do
@@ -129,7 +131,9 @@ Rails.application.routes.draw do
           put "recordings/:file_id", to: "recorders/recordings#update", as: :recording
         end
         resources :flight_operations, only: %i[index show update], path: "flight-operations"
-        resources :field_campaigns, only: %i[index show update], path: "field-campaigns"
+        resources :field_campaigns, only: %i[index show update], path: "field-campaigns" do
+          get "avatars/:avatar_id", action: :avatar, as: :avatar, on: :member
+        end
         get "firmware/image", to: "firmware_releases#download", as: :firmware_image
         get "firmware/latest", to: "firmware_releases#latest", as: :latest_firmware
       end

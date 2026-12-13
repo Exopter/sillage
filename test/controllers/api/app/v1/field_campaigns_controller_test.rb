@@ -37,6 +37,31 @@ class Api::App::V1::FieldCampaignsControllerTest < ActionDispatch::IntegrationTe
     assert_equal @campaign.checklist.phase("flight_1")["items"].pluck("id"), body["phases"][2]["items"].pluck("id")
   end
 
+  test "the app draws whoever the campaign cites, and only them" do
+    @operator.avatar.attach(io: file_fixture("feedback.png").open, filename: "operator.png", content_type: "image/png")
+    stranger = users(:member)
+    stranger.avatar.attach(io: file_fixture("feedback.png").open, filename: "stranger.png", content_type: "image/png")
+    submit(@operator, kind: "checks", changes: [ item("flight_1") ])
+    get @path, headers: auth(@pilot)
+    people = response.parsed_body["people"]
+    photo = @operator.avatar.attachment.id
+    assert_equal [ "Field Operator", "Field Pilot" ], people.keys.sort
+    assert_equal({ "initials" => "FO", "tone" => @operator.avatar_tone, "photo" => photo }, people["Field Operator"])
+    assert_nil people["Field Pilot"]["photo"]
+
+    get avatar_api_app_v1_field_campaign_path(@campaign, photo)
+    assert_response :unauthorized
+    get avatar_api_app_v1_field_campaign_path(@campaign, photo), headers: auth(@pilot)
+    assert_response :success
+    assert_equal "image/png", response.media_type
+    assert_match(/private/, response.headers["Cache-Control"])
+    assert_equal file_fixture("feedback.png").binread, response.body
+    get avatar_api_app_v1_field_campaign_path(@campaign, photo), headers: auth(stranger)
+    assert_response :forbidden
+    get avatar_api_app_v1_field_campaign_path(@campaign, stranger.avatar.attachment.id), headers: auth(@pilot)
+    assert_response :forbidden
+  end
+
   test "the team follows the campaign without signing" do
     follower = users(:member)
     @campaign.team << follower

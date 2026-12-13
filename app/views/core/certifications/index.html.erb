@@ -2,7 +2,7 @@
 <section class="core-users is-form">
   <%= link_to "Users", core_users_path, class: "exds-back-link" %>
   <header class="exds-page-header">
-    <div><h1>Certifications</h1><p><%= @user.full_name || @user.email_address %> · <%= @user.role.titleize %></p></div>
+    <div><h1>Certifications</h1><p><%= person_tag(person_for(@user)) %> · <%= @user.role.titleize %></p></div>
     <%= link_to "Edit user", edit_core_user_path(@user), class: "button-secondary exds-btn exds-btn--secondary" %>
   </header>
   <div class="core-form-panels">
@@ -29,8 +29,8 @@
         <% @history.each do |grant| %>
           <div class="flight-operation-line">
             <span class="flight-operation-heading"><strong><%= grant.label %></strong>
-              <small>Granted by <%= grant.granted_by.email_address %> · <%= l(grant.created_at, format: :long) %></small>
-              <% if grant.revoked_at %><small>Revoked by <%= grant.revoked_by.email_address %> · <%= l(grant.revoked_at, format: :long) %></small><% end %>
+              <small><%= person_tag(person_for(grant.granted_by), prefix: "Granted by") %> · <%= l(grant.created_at, format: :long) %></small>
+              <% if grant.revoked_at %><small><%= person_tag(person_for(grant.revoked_by), prefix: "Revoked by") %> · <%= l(grant.revoked_at, format: :long) %></small><% end %>
             </span>
           </div>
         <% end %>

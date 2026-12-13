@@ -22,9 +22,10 @@
         <strong>Checklist <%= current[:version] %></strong>
         <small>Edited <%= l(Date.iso8601(current[:edited_on]), format: "%-d %b %Y") %></small>
         <% if approval %>
-          <small>Approved by <%= operation_signature(operation, approval.signer_name, approval.approved_at) %></small>
+          <small><%= signed_by(operation, approval, approval.approved_at, "Approved by") %></small>
         <% elsif !can_approve %>
-          <small>Waiting for <%= operation.qualified_member("pilot")&.name || "a certified pilot" %></small>
+          <% pilot = operation.qualified_member("pilot") %>
+          <small><%= pilot ? person_tag(campaign_person(operation, pilot.name, id: pilot.user_id), prefix: "Waiting for") : "Waiting for a certified pilot" %></small>
         <% end %>
       </span>
       <%= sillage_icon "chevron-right", size: 16 %>
@@ -49,7 +50,7 @@
   <dialog id="confirm-approval" class="workspace-dialog" aria-labelledby="approval-title" aria-describedby="approval-description">
     <div class="workspace-dialog-head"><h3 id="approval-title">Approve checklist <%= current[:version] %>?</h3></div>
     <div class="workspace-dialog-section">
-      <p id="approval-description">Your approval for <strong><%= operation.name %></strong> will be recorded as <strong><%= signature_name %></strong>.</p>
+      <p id="approval-description">Your approval for <strong><%= operation.name %></strong> will be recorded as <strong><%= person_tag(person_for(Current.user)) %></strong>.</p>
       <div class="operations-form-actions">
         <button type="button" class="button-secondary exds-btn exds-btn--secondary" data-action="operation-live#closeDialog" autofocus>Cancel</button>
         <%= button_to "Confirm approval", approve_flight_operation_path(operation), params: { document: "Check-list", version_id: operation.checklist_version_id }, class: "button-primary exds-btn exds-btn--primary" %>

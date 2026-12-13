@@ -6,6 +6,7 @@
     <%= link_to new_flight_operation_path, class: "button-primary exds-btn exds-btn--primary" do %><%= sillage_icon "plus", size: 17 %><span>New campaign</span><% end if can_manage_operations? %>
   </header>
   <% if @operations.any? %>
+    <% directory = FlightOperations::People.new(@operations, signatures: false) %>
     <div class="flight-operation-cards">
       <% @operations.each do |operation| %>
         <%= link_to flight_operation_path(operation), class: "workspace-panel flight-operation-card" do %>
@@ -14,6 +15,9 @@
           <span class="workspace-muted"><%= [ operation.location, operation.aircraft&.registration, operation.mothership ].compact_blank.join(" · ") %></span>
           <span class="flight-operation-card-foot">
             <span><%= pluralize(operation.test_flights.size + @linked_counts.fetch(operation.id, 0), "flight") %></span>
+            <% people = operation.crew_members.sort_by { |member| FlightOperationCrewMember::LOG_ROLES.keys.index(member.role) }.map { |member| PeopleHelper::Person.new(member.name, directory.find(member.name, id: member.user_id)) } +
+                 operation.team.map { |member| person_for(member) } %>
+            <%= people_stack(people) if people.any? %>
             <span class="workspace-status <%= "is-available" unless operation.closed? %>"><%= operation.closed? ? "Closed" : "Open" %></span>
           </span>
         <% end %>

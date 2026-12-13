@@ -25,7 +25,7 @@
     <% elsif historical %>
       <p class="workspace-muted">This flight keeps its original checklist and signatures. The campaign now uses <%= @operation.checklist.label %>.</p>
     <% elsif !turbo_frame_request? && checklist.french? %>
-      <p class="workspace-muted">À chaque vol, reprendre les phases 1, 2, 3 et 7. <%= link_to "Équipement pilote et mise en place du matin", flight_operation_path(@operation) %></p>
+      <p class="workspace-muted">À chaque vol, reprendre <%= checklist.flight_phases.pluck("name").to_sentence(two_words_connector: " et ", last_word_connector: " et ") %>. <%= link_to "Équipement pilote et mise en place du matin", flight_operation_path(@operation) %></p>
     <% elsif !turbo_frame_request? %>
       <p class="workspace-muted">This checklist belongs to this flight only. <%= link_to "Pre-ops and Daily", flight_operation_path(@operation) %> are shared across flights.</p>
     <% end %>

@@ -14,8 +14,8 @@ class FlightFoldersController < ApplicationController
     matches = @member_options
       .where("LOWER(email_address) LIKE ?", "%#{User.sanitize_sql_like(query)}%")
       .where.not(id: Array(params[:exclude_ids]).first(1000))
-      .limit(9).pluck(:id, :email_address)
-    render json: { members: matches.first(8).map { |id, email| { id: id, email: email } }, has_more: matches.length > 8 }
+      .includes(:avatar_attachment).limit(9).to_a
+    render json: { members: matches.first(8).map { |person| { id: person.id, email: person.email_address, avatar: helpers.person_avatar_data(person) } }, has_more: matches.length > 8 }
   end
 
   def index

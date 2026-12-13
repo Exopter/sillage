@@ -7,7 +7,7 @@ module Core
         last_page = [ (@counts.fetch(status, 0) / 20.0).ceil, 1 ].max
         requested_page = params[:pages].is_a?(ActionController::Parameters) ? params[:pages][status].to_i : 1
         @pages[status] = requested_page.clamp(1, last_page)
-        Feedback.where(status:).includes(:user).with_attached_screenshot.order(updated_at: :desc, id: :desc)
+        Feedback.where(status:).includes(user: :avatar_attachment).with_attached_screenshot.order(updated_at: :desc, id: :desc)
           .offset((@pages[status] - 1) * 20).limit(20).to_a
       end
     end

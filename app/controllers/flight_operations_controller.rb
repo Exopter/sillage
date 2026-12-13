@@ -5,7 +5,7 @@ class FlightOperationsController < ApplicationController
   before_action :require_open_operation, only: %i[edit update crew team approve release prepare]
 
   def index
-    @operations = FlightOperation.visible_to(Current.user).includes(:aircraft, :test_flights).ordered
+    @operations = FlightOperation.visible_to(Current.user).includes(:aircraft, :test_flights, :crew_members, team: :avatar_attachment).ordered
     @linked_counts = Flight.visible_to(Current.user).or(Flight.where(flight_operation_id: FlightOperation.followed_by(Current.user).select(:id))).where.not(flight_operation_id: nil).where.missing(:test_flight).group(:flight_operation_id).count
   end
 
@@ -118,9 +118,9 @@ class FlightOperationsController < ApplicationController
 
     matches = team_candidates.where.not(id: Array(params[:exclude_ids]).first(1000))
       .where("LOWER(concat_ws(' ', first_name, last_name, email_address)) LIKE ?", "%#{User.sanitize_sql_like(query)}%")
-      .order(:first_name, :last_name, :email_address).limit(9).to_a
+      .includes(:avatar_attachment).order(:first_name, :last_name, :email_address).limit(9).to_a
     render json: { has_more: matches.length > 8,
-      members: matches.first(8).map { |person| { id: person.id, email: person.email_address, name: person.full_name } } }
+      members: matches.first(8).map { |person| { id: person.id, email: person.email_address, name: person.full_name, avatar: helpers.person_avatar_data(person) } } }
   end
 
   def update_checklist

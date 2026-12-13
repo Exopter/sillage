@@ -262,6 +262,26 @@ class User < ApplicationRecord
     ActiveSupport::MessageEncryptor.new(secret)
   end
 
+  AVATAR_TONES = 8
+
+  # A stable colour per person: consecutive accounts never share a tone.
+  def avatar_tone
+    (id.to_i - 1) % AVATAR_TONES + 1
+  end
+
+  def initials
+    return "#{first_name[0]}#{last_name[0]}".upcase if first_name.present? && last_name.present?
+
+    parts = email_address.to_s.split("@").first.to_s.split(/[._-]/).reject(&:blank?)
+    parts.first(2).map { |part| part[0] }.join.upcase.presence || email_address.to_s.first(2).upcase
+  end
+
+  # First and last words, for people cited without an account too.
+  def self.initials_of(name)
+    words = FlightOperations::People.signer(name).split
+    [ words.first, (words.last if words.many?) ].compact.map { |word| word[0] }.join.upcase
+  end
+
   private
 
   def zero_member_number_requires_core_team

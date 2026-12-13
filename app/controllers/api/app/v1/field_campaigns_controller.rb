@@ -3,6 +3,7 @@ module Api
     module V1
       class FieldCampaignsController < BaseController
         before_action :set_campaign, except: :index
+        skip_after_action :prevent_response_caching, only: :avatar
 
         rescue_from FlightOperations::FieldCampaign::Forbidden, ActiveRecord::RecordNotFound do
           render_error :forbidden, "forbidden", "Campaign unavailable. Check your crew or team assignment."
@@ -33,6 +34,12 @@ module Api
           @campaign.apply!(params)
           set_campaign
           show
+        end
+
+        # A new photo is a new attachment: the phone can keep this one, and show it offline.
+        def avatar
+          expires_in 1.month
+          send_avatar @campaign.avatar(params[:avatar_id])
         end
 
         private

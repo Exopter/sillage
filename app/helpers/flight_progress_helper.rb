@@ -38,7 +38,7 @@ module FlightProgressHelper
     test = record.is_a?(TestFlight) ? record : record.test_flight
     if status == "landed"
       steps = [ "Next · Debriefed" ]
-      steps << "Finish phase 7." if test && !test.state.ended?
+      steps << "Finish #{flight_phase_name(record, 7)}." if test && !test.state.ended?
       steps << test.missing_in_debrief if test
       return steps.compact << "Save the flight debrief."
     end
@@ -52,11 +52,17 @@ module FlightProgressHelper
     end
 
     case status
-    when "planned" then [ "Next · Preparation", "Sign the first check in phase 1." ]
+    when "planned" then [ "Next · Preparation", "Sign the first check in #{flight_phase_name(record, 1)}." ]
     when "preparation" then [ "Next · Ready", *flight_ready_steps(record, operation, test) ]
-    when "ready" then [ "Next · In flight", "Sign the first check in phase 2." ]
-    when "in_flight" then [ "Next · Landed", test ? "Reach phase 7." : "Sign the first check in phase 7." ]
+    when "ready" then [ "Next · In flight", "Sign the first check in #{flight_phase_name(record, 2)}." ]
+    when "in_flight" then [ "Next · Landed", "#{test ? "Reach" : "Sign the first check in"} #{flight_phase_name(record, 7)}." ]
     end
+  end
+
+  # A test flight follows the phone procedure, any other flight its checklist version.
+  def flight_phase_name(record, number)
+    phase = record.flight_operation.checklist_for(record).phases.find { |entry| entry["key"] == "flight_#{number}" } unless record.is_a?(TestFlight) || record.test_flight
+    (phase || FlightProcedures::PHASES.fetch(number))["name"]
   end
 
   def flight_ready_steps(record, operation, test)
@@ -64,12 +70,12 @@ module FlightProgressHelper
 
     steps = []
     if test
-      steps << "Finish phase 1." if test.state.phase == 1
+      steps << "Finish #{flight_phase_name(record, 1)}." if test.state.phase == 1
     else
       items = operation.checklist_for(record).phase("flight_1")["items"]
       remaining = items.pluck("id") - operation.checks_for("flight_1", flight: record).keys
-      steps << "Phase 1 · #{pluralize(remaining.size, 'check')} left" if remaining.any?
-      steps << "Phase 1 has no checks." if items.empty?
+      steps << "#{flight_phase_name(record, 1)} · #{pluralize(remaining.size, 'check')} left" if remaining.any?
+      steps << "#{flight_phase_name(record, 1)} has no checks." if items.empty?
     end
     if !test && (active = operation.active_flight)
       steps << (active.state.ended? ? "Debrief the previous flight." : "Finish the active flight.")
@@ -87,7 +93,7 @@ module FlightProgressHelper
       when "procedures" then "Pilot approval for #{operation.checklist.label}."
       when "phase_00", "phase_0"
         remaining = operation.checklist.phase(gate)["items"].pluck("id") - operation.checks_for(gate).keys
-        "Phase #{gate.delete_prefix('phase_')} · #{pluralize(remaining.size, 'check')} left#{" today" if gate == "phase_0"}"
+        "#{operation.checklist.phase(gate)["name"]} · #{pluralize(remaining.size, 'check')} left#{" today" if gate == "phase_0"}"
       when "wing_release" then "Engineer must release the wing."
       end
     end

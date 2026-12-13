@@ -205,7 +205,7 @@
 .exds-browser-member-list:empty { display: none; }
 .exds-browser-member { display: flex; align-items: center; gap: 10px; padding: 10px 0; }
 .exds-browser-member + .exds-browser-member { border-top: 1px solid var(--border-rule); }
-.exds-browser-member-avatar { display: grid; place-items: center; flex: 0 0 30px; height: 30px; border-radius: 50%; background: var(--surface-panel); color: var(--text-muted); font: 600 var(--fs-sm) var(--ex-font-sans); }
+.exds-browser-member > .sillage-avatar, .exds-browser-member-option > .sillage-avatar { margin-left: 0; }
 .exds-browser-member-email { flex: 1; min-width: 0; overflow-wrap: anywhere; font: var(--fs-text) var(--ex-font-sans); }
 .exds-browser-member .exds-browser-icon-button { flex-shrink: 0; }
 .exds-browser-dialog h2 { margin: 0 0 20px; font-size: var(--fs-section); }

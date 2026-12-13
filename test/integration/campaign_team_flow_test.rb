@@ -30,7 +30,7 @@ class CampaignTeamFlowTest < ActionDispatch::IntegrationTest
     end
     assert_equal [ @follower ], @campaign.reload.team.to_a
     get flight_operation_path(@campaign)
-    assert_select ".campaign-team-names", text: "Elias Okafor"
+    assert_select ".campaign-team .sillage-avatars [role=img][title='Elias Okafor']", count: 1, text: "EO"
     assert_select "#team-editor [data-member-id='#{@follower.id}']"
 
     patch team_flight_operation_path(@campaign), params: { member_ids: [ "", 0 ] }
@@ -41,6 +41,28 @@ class CampaignTeamFlowTest < ActionDispatch::IntegrationTest
     @campaign.update!(closed_at: Time.current)
     patch team_flight_operation_path(@campaign), params: { member_ids: [ @follower.id ] }
     assert_empty @campaign.reload.team
+  end
+
+  test "people cited in a campaign show their photo, or their initials" do
+    @follower.avatar.attach(io: file_fixture("feedback.png").open, filename: "elias.png", content_type: "image/png")
+    photo = attachment_path(@follower.avatar.attachment)
+    @campaign.team << @follower
+    @campaign.crew_members.create!(role: "heliPilot", name: "Hugo Martin")
+    @campaign.checks.create!(list: "phase_00", day: @campaign.day_for("phase_00"), item_key: @campaign.checklist.phase("phase_00")["items"].first["id"],
+      signer_name: "Elias Okafor pour Olga Perez", signed_at: Time.current, recorded_by: @follower)
+    sign_in_as @operator
+
+    get flight_operations_path
+    assert_select ".flight-operation-card", text: /Followed/ do
+      assert_select ".sillage-avatars .sillage-avatar", count: 2
+      assert_select ".sillage-avatars .is-unlinked[title='Hugo Martin']", text: "HM"
+      assert_select ".sillage-avatars img[src='#{photo}']", count: 1
+    end
+    get flight_operation_path(@campaign)
+    assert_select ".campaign-roster .sillage-person", text: /Hugo Martin/
+    assert_select ".flight-operation-signature .sillage-person img[src='#{photo}']", count: 1
+    get team_search_flight_operation_path(@campaign), params: { q: "elias" }
+    assert_equal({ "initials" => "EO", "tone" => @follower.avatar_tone, "photo" => photo }, response.parsed_body["members"].sole["avatar"])
   end
 
   test "the team reads its own campaigns only" do

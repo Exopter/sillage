@@ -14,7 +14,7 @@
         <strong><%= wing.name %></strong>
         <small><%= wing.identity_label %></small>
         <% if release %>
-          <small>Released by <%= operation_signature(operation, release.signer_name, release.released_at) %></small>
+          <small><%= signed_by(operation, release, release.released_at, "Released by") %></small>
           <small>Valid until <%= local_time(release.expires_at, :long) %></small>
         <% elsif !operation.closed? && wing.releasable? %>
           <small><%= operation.wing_in_use? ? "Release after debrief" : can_manage_operations? ? "Release required in Hangar" : "Waiting for release" %></small>

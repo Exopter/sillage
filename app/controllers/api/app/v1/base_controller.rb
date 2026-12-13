@@ -38,6 +38,13 @@ module Api
           }
         end
 
+        def send_avatar(attachment)
+          blob = attachment.blob
+          send_data blob.download, type: blob.content_type_for_serving, disposition: "inline"
+        rescue ActiveStorage::FileNotFoundError
+          head :not_found
+        end
+
         def recorder_payload(ownership)
           {
             id: ownership.id,

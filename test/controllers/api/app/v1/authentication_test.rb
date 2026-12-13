@@ -8,6 +8,20 @@ module Api
 
         setup { Rails.cache.clear }
 
+        test "the app shows the photo of its own account" do
+          user = users(:operator)
+          headers = bearer(AppToken.issue!(user:).token)
+          get avatar_api_app_v1_account_path
+          assert_response :unauthorized
+          get avatar_api_app_v1_account_path, headers: headers
+          assert_response :not_found
+          user.avatar.attach(io: file_fixture("feedback.png").open, filename: "operator.png", content_type: "image/png")
+          get avatar_api_app_v1_account_path, headers: headers
+          assert_response :success
+          assert_equal "image/png", response.media_type
+          assert_match(/private/, response.headers["Cache-Control"])
+        end
+
         test "a member signs in with a password and reads the account" do
           user = users(:operator)
 

@@ -19,7 +19,7 @@
             </span>
             <span class="device-activity-meta">
               <strong><%= local_time(activity.occurred_at, :seconds) %></strong>
-              <small><%= activity.actor&.email_address || activity.source.titleize %> · <%= activity.source.titleize %></small>
+              <small><% if activity.actor %><%= person_tag(person_for(activity.actor)) %> · <% end %><%= activity.source.titleize %></small>
             </span>
           </div>
         <% end %>

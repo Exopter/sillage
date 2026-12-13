@@ -60,7 +60,7 @@ class FlightFolderSharingFlowTest < ActionDispatch::IntegrationTest
     assert_select "form[data-folder-access-shared-value='true']"
     assert_select "[data-controller='folder-members'][data-folder-members-folder-value='#{@folder.id}']"
     assert_select ".exds-browser-member-list input[name='flight_folder[member_ids][]'][value=?]", @member.id.to_s
-    assert_select "p", text: /Created by #{Regexp.escape(@owner.email_address)}/
+    assert_select "p", text: /Created by\s+\w+\s*#{Regexp.escape(@owner.email_address)}/
 
     # The creator is the one left out of the candidates: the person sharing can keep or add themselves.
     get member_search_flight_folders_path(q: "exopter", folder_id: @folder.id)
@@ -184,7 +184,7 @@ class FlightFolderSharingFlowTest < ActionDispatch::IntegrationTest
     get member_search_flight_folders_path(q: "exopter")
     assert_response :success
     assert_equal [ @owner.id, users(:invited).id ].sort, response.parsed_body.fetch("members").map { |member| member.fetch("id") }.sort
-    assert_equal %w[email id], response.parsed_body.fetch("members").first.keys.sort
+    assert_equal %w[avatar email id], response.parsed_body.fetch("members").first.keys.sort
     assert_match "no-store", response.headers["Cache-Control"]
 
     get member_search_flight_folders_path(q: "exopter", exclude_ids: [ @owner.id ])

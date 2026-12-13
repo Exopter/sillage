@@ -17,7 +17,7 @@
   <% if @campaign %>
     <p><%= link_to @campaign.name, flight_operation_path(@campaign), class: "exds-back-link" %></p>
     <% if (release = @campaign.current_release) %>
-      <p>Released by <%= operation_signature(@campaign, release.signer_name, release.released_at) %> · Valid until <%= local_time(release.expires_at, :long) %> for one flight</p>
+      <p><%= signed_by(@campaign, release, release.released_at, "Released by") %> · Valid until <%= local_time(release.expires_at, :long) %> for one flight</p>
     <% elsif !@assembly.releasable? %>
       <p class="workspace-muted">Release unavailable while this wing is <%= @assembly.serviceability_label.downcase %>.</p>
     <% elsif @campaign.wing_in_use? %>
@@ -33,11 +33,12 @@
         </div>
         <div class="workspace-actions">
           <button class="button-primary exds-btn exds-btn--primary">Release for service</button>
-          <span class="workspace-muted"><%= signature_name %> · One flight within 24 hours</span>
+          <span class="workspace-muted"><%= person_tag(person_for(Current.user), "#{signature_name} · One flight within 24 hours") %></span>
         </div>
       <% end %>
     <% else %>
-      <p class="workspace-muted">Waiting for <%= @campaign.qualified_member("maintenance")&.name || "a certified engineer" %>.</p>
+      <% engineer = @campaign.qualified_member("maintenance") %>
+      <p class="workspace-muted"><%= engineer ? person_tag(campaign_person(@campaign, engineer.name, id: engineer.user_id), prefix: "Waiting for") : "Waiting for a certified engineer." %></p>
     <% end %>
   <% end %>
   <% if @service_history.any? %>
@@ -46,7 +47,7 @@
       <% @service_history.each do |entry| %>
         <% if entry.is_a?(WingRelease) %>
           <div><dt><%= local_time(entry.released_at, :long) %></dt>
-            <dd>Released by <%= entry.signer_name %> · <%= entry.flight_operation.name %>
+            <dd><%= person_tag(PeopleHelper::Person.new(entry.signer_name, entry.recorded_by), prefix: "Released by") %> · <%= entry.flight_operation.name %>
               <% if entry.seat_setting.present? %> · Seat <%= entry.seat_setting %><% end %>
               <% if entry.remarks.present? %><p class="workspace-preserve-lines"><%= entry.remarks %></p><% end %>
             </dd>

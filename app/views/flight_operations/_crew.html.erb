@@ -24,7 +24,7 @@
       <% optional = FlightOperationCrewMember::OPTIONAL.key?(role) %>
       <% next if optional && names[role].blank? %>
       <dt><%= title %></dt>
-      <dd><%= names[role].presence || "Unassigned" %><% if editable && !optional && names[role].present? && !qualified.include?(role) %> <span class="crew-reassign">Reassign</span><% end %></dd>
+      <dd><%= names[role].present? ? person_tag(campaign_person(operation, names[role])) : "Unassigned" %><% if editable && !optional && names[role].present? && !qualified.include?(role) %> <span class="crew-reassign">Reassign</span><% end %></dd>
     <% end %>
   </dl>
   <%= render "team", operation:, editable: %>
@@ -66,7 +66,7 @@
                     <% people.each_with_index do |person, index| %>
                       <button type="button" class="exds-browser-member-option" id="<%= field %>_option_<%= index %>" value="<%= person.full_name %>"
                               role="option" aria-selected="false" tabindex="-1" data-suggestions-target="option" data-action="mousedown->suggestions#keepFocus click->suggestions#select">
-                        <span class="exds-browser-member-avatar" aria-hidden="true"><%= [person.first_name, person.last_name].compact_blank.map(&:first).join.upcase %></span>
+                        <%= person_avatar(person_for(person), labelled: false) %>
                         <%= person.full_name %>
                       </button>
                     <% end %>

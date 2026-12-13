@@ -1,6 +1,6 @@
 import { Controller } from "@hotwired/stimulus"
 
-/** @typedef {{id: number, email: string, name?: string | null}} Member */
+/** @typedef {{id: number, email: string, name?: string | null, avatar: {initials: string, tone: number, photo?: string | null}}} Member */
 /** @typedef {{searchTarget: HTMLInputElement, resultsTarget: HTMLElement, statusTarget: HTMLElement, listTarget: HTMLElement, emptyTarget: HTMLElement, templateTarget: HTMLTemplateElement, urlValue: string, folderValue: string, saveValue: string, promptValue: string}} Bindings */
 const TypedController = /** @type {new (context: import('@hotwired/stimulus').Context) => Controller<HTMLElement> & Bindings} */ (/** @type {unknown} */ (Controller))
 
@@ -82,9 +82,9 @@ export default class extends TypedController {
       option.setAttribute("aria-selected", "false")
       option.tabIndex = -1
       const avatar = document.createElement("span")
-      avatar.className = "exds-browser-member-avatar"
+      avatar.className = "sillage-avatar"
       avatar.setAttribute("aria-hidden", "true")
-      avatar.textContent = (member.name || member.email)[0].toUpperCase()
+      this.paintAvatar(avatar, member)
       const email = document.createElement("span")
       email.className = "exds-browser-member-email"
       email.textContent = member.name ? `${member.name} · ${member.email}` : member.email
@@ -96,6 +96,20 @@ export default class extends TypedController {
     })
     this.resultsTarget.hidden = this.matches.length === 0
     this.searchTarget.setAttribute("aria-expanded", String(this.matches.length > 0))
+  }
+
+  /** The photo, or the initials in the person's own tone. @param {HTMLElement} element @param {Member} member */
+  paintAvatar(element, { avatar }) {
+    element.dataset.tone = String(avatar.tone)
+    if (!avatar.photo) {
+      element.textContent = avatar.initials
+      return
+    }
+    const photo = document.createElement("img")
+    photo.className = "sillage-avatar-photo"
+    photo.alt = ""
+    photo.src = avatar.photo
+    element.replaceChildren(photo)
   }
 
   /** @param {KeyboardEvent} event */
@@ -135,8 +149,8 @@ export default class extends TypedController {
     const label = member.name || member.email
     const email = /** @type {HTMLElement} */ (row.querySelector(".exds-browser-member-email"))
     email.textContent = label
-    const avatar = /** @type {HTMLElement} */ (row.querySelector(".exds-browser-member-avatar"))
-    avatar.textContent = label[0].toUpperCase()
+    const avatar = /** @type {HTMLElement} */ (row.querySelector(".sillage-avatar"))
+    this.paintAvatar(avatar, member)
     row.querySelector("button")?.setAttribute("aria-label", `Remove ${label}`)
     this.listTarget.append(fragment)
     this.emptyTarget.hidden = true

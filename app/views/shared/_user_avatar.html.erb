@@ -1,12 +1,18 @@
+<%# locals: user, or a name when no account matches. An avatar beside its name is not labelled twice. %>
 <% large = local_assigns.fetch(:large, false) %>
-<% saved_avatar = user.avatar.attachment if user.avatar.attached? && user.avatar.attachment.persisted? %>
-<span class="sillage-avatar <%= local_assigns[:avatar_class] %><%= ' sillage-avatar--large' if large %>" data-tone="<%= sillage_avatar_tone(user) %>" role="img" aria-label="<%= [user.full_name || user.email_address, user.membership_rank].compact.join(', ') %>">
+<% small = local_assigns.fetch(:small, false) %>
+<% labelled = local_assigns.fetch(:labelled, true) %>
+<% name = local_assigns[:name] || user.full_name || user.email_address %>
+<% saved_avatar = user.avatar.attachment if user&.avatar&.attached? && user.avatar.attachment.persisted? %>
+<% classes = class_names("sillage-avatar", local_assigns[:avatar_class], "sillage-avatar--large": large, "sillage-avatar--small": small, "is-unlinked": user.nil?) %>
+<%= tag.span class: classes, title: (name if small && labelled), role: ("img" if labelled), data: { tone: (user.avatar_tone if user) },
+      aria: labelled ? { label: [ name, user&.membership_rank ].compact.join(", ") } : { hidden: true } do %>
   <% if saved_avatar %>
     <%= image_tag attachment_path(saved_avatar), alt: "", class: "sillage-avatar-photo", decoding: "async" %>
   <% else %>
-    <span aria-hidden="true"><%= sillage_user_initials(user) %></span>
+    <span aria-hidden="true"><%= user ? user.initials : User.initials_of(name) %></span>
   <% end %>
-  <% if user.member? %>
+  <% if user&.member? && !small %>
     <%= image_tag "flight_club/insignia-#{user.membership_tier}.svg", alt: "", class: "sillage-avatar-insignia", aria: { hidden: true } %>
   <% end %>
-</span>
+<% end %>

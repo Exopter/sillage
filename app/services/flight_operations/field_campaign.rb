@@ -31,7 +31,7 @@ module FlightOperations
       wing = @operation.wing
       release = @operation.current_release
       summary.merge(
-        roles:, actor: @user.full_name, crew: @operation.crew_names, team: team_names, pilotId: @operation.pilot&.id,
+        roles:, actor: @user.full_name, crew: @operation.crew_names, team: team_names, people: people_payload, pilotId: @operation.pilot&.id,
         revision: @operation.revision, version: version.label, day: @operation.today, zone: @operation.time_zone,
         aircraft: @operation.aircraft&.registration, mothership: @operation.mothership, gates: @operation.gates,
         approval: @operation.approval_of("Check-list")&.signer_name,
@@ -45,6 +45,13 @@ module FlightOperations
             marks: marks_for(flight) }
         end
       )
+    end
+
+    # The photo of someone this campaign cites, and of no one else.
+    def avatar(id)
+      raise Forbidden unless readable?
+
+      cited.accounts.values.filter_map(&:avatar_attachment).find { |attachment| attachment.id.to_s == id.to_s } || raise(ActiveRecord::RecordNotFound)
     end
 
     def apply!(params)
@@ -71,6 +78,20 @@ module FlightOperations
     end
 
     private
+
+    def cited
+      @cited ||= People.new(@operation)
+    end
+
+    # How to draw whoever the campaign names. Names without an account are left out: the app shows their initials.
+    def people_payload
+      release = @operation.current_release
+      records = [ *@operation.checks, @operation.approval_of("Check-list"), release ].compact
+      names = records.to_h { |record| [ People.signer(record.signer_name), record.recorded_by_id ] }
+      accounts = [ *@operation.crew_names.values, *team_names, @user.full_name ].compact_blank.index_with(nil).merge(names)
+        .filter_map { |name, id| (account = cited.find(name, id:)) && [ name, account ] }.to_h
+      accounts.transform_values { |account| { initials: account.initials, tone: account.avatar_tone, photo: account.avatar_attachment&.id } }
+    end
 
     def team_names
       @operation.team.map { |person| person.full_name || person.email_address }.sort_by(&:downcase)

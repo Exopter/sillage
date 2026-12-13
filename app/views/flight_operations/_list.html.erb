@@ -26,7 +26,9 @@
       <% supervised = item["mode"] == "supervised" %>
       <% suggestion = operation.suggested_value(item) unless check %>
       <% name = crew[owner] || (checklist.french? ? "Non attribué" : "Unassigned") %>
-      <% metadata = "#{role} (#{name})" %>
+      <%# Signed by its owner, the line shows one photo: beside the time. %>
+      <% own_signature = check && check.signer_name == crew[owner] %>
+      <% metadata = crew[owner] && !own_signature ? person_tag(campaign_person(operation, name), "#{role} (#{name})") : "#{role} (#{name})" %>
       <li class="flight-operation-line" <%= "data-pending-check" unless check %>>
         <% if check %>
           <% skipped = check.skipped_reason.present? %>
@@ -40,7 +42,10 @@
             <% if skipped %><span class="flight-operation-skip">Skipped: <%= check.skipped_reason %></span><% end %>
             <% if check.note.present? %><span class="flight-operation-note"><%= check.note %></span><% end %>
           </span>
-          <span class="flight-operation-signature"><%= operation_signature(operation, check.signer_name, check.signed_at) %></span>
+          <% signer = campaign_person(operation, check.signer_name, id: check.recorded_by_id) %>
+          <span class="flight-operation-signature">
+            <% if own_signature %><%= people_stack([ signer ]) %> <%= operation_time(operation, check.signed_at) %><% else %><%= person_tag(signer, operation_signature(operation, check.signer_name, check.signed_at)) %><% end %>
+          </span>
         <% elsif editable && operation.owns_item?(item, Current.user) && (!supervised || suggestion.present?) %>
           <%= form_with url: flight_operation_checks_path(operation), class: "flight-operation-sign" do |form| %>
             <%= form.hidden_field :version_id, value: checklist.id, id: nil %>
