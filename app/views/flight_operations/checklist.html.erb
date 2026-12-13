@@ -1,18 +1,22 @@
 <% content_for :title, "#{@flight.code} · Checklist" %>
+<% checklist = @operation.checklist_for(@flight) %>
+<% historical = @flight.checklist_version_id != @operation.checklist_version_id %>
 <section class="flight-operation is-reading">
   <%= link_to @operation.name, flight_operation_path(@operation), class: "exds-back-link" %>
   <header class="exds-page-header">
-    <div><h1><%= @flight.code %> · Checklist</h1><p><%= [ @operation.location, @operation.aircraft&.registration, @operation.mothership, @operation.checklist.label ].compact.join(" · ") %></p></div>
+    <div><h1><%= @flight.code %> · Checklist</h1><p><%= [ @operation.location, @operation.aircraft&.registration, @operation.mothership, checklist.label ].compact.join(" · ") %></p></div>
     <%= link_to "Open flight", flight_path(@flight), class: "button-secondary exds-btn exds-btn--secondary" %>
   </header>
-  <% if @operation.checklist.french? %>
+  <% if historical %>
+    <p class="workspace-muted">This flight keeps its original checklist and signatures. The campaign now uses <%= @operation.checklist.label %>.</p>
+  <% elsif checklist.french? %>
     <p class="workspace-muted">À chaque vol, reprendre les phases 1, 2, 3 et 7. <%= link_to "Équipement pilote et mise en place du matin", flight_operation_path(@operation) %></p>
   <% else %>
     <p class="workspace-muted">This checklist belongs to this flight only. <%= link_to "Pre-ops and Daily", flight_operation_path(@operation) %> are shared across flights.</p>
   <% end %>
-  <% phases = @operation.checklist.flight_phases %>
+  <% phases = checklist.flight_phases %>
   <% pending = phases.find { |phase| @operation.checks_for(phase["key"], flight: @flight).size < phase["items"].size } %>
   <% phases.each do |phase| %>
-    <%= render "list", operation: @operation, list: phase["key"], editable: !@operation.closed?, expanded: pending == phase, flight: @flight %>
+    <%= render "list", operation: @operation, list: phase["key"], editable: !historical && !@operation.closed?, expanded: pending == phase, flight: @flight %>
   <% end %>
 </section>

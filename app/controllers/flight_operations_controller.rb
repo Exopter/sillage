@@ -22,6 +22,10 @@ class FlightOperationsController < ApplicationController
   end
 
   def show
+    if Current.user.admin? && !@operation.closed?
+      latest = ChecklistVersion.published.first
+      @available_checklist = latest if latest && latest.id != @operation.checklist_version_id
+    end
     no_store
   end
 
@@ -68,11 +72,22 @@ class FlightOperationsController < ApplicationController
     redirect_to_operation(alert: error.record.errors.full_messages.to_sentence)
   end
 
+  def update_checklist
+    return head :forbidden unless Current.user.admin?
+
+    @operation.adopt_checklist!(params.require(:version_id).to_s, params.require(:revision).to_s)
+    redirect_to_operation(notice: "Checklist updated to #{@operation.checklist.label}. Pilot approval required.")
+  rescue ActiveRecord::RecordInvalid => error
+    redirect_to_operation(alert: error.record.errors.full_messages.to_sentence)
+  end
+
   def approve
     document = params.require(:document)
-    current = @operation.documents.fetch(document) { raise ActiveRecord::RecordNotFound }
     @operation.record do
       return head :forbidden unless @operation.signer?("pilot", Current.user)
+      return redirect_to_operation(alert: "The checklist changed. Review it again.") unless params[:version_id].to_s == @operation.checklist_version_id.to_s
+
+      current = @operation.documents.fetch(document) { raise ActiveRecord::RecordNotFound }
 
       unless @operation.approval_of(document)
         @operation.procedure_approvals.create!(document:, version: current[:version], source_edited_on: current[:edited_on],

@@ -3,10 +3,6 @@ class FlightOperationChecksController < ApplicationController
 
   def create
     list = params.require(:list)
-    phase = @operation.checklist.phase(list)
-    item = phase["items"].find { |entry| entry["id"] == params.require(:item_key) }
-    raise ActiveRecord::RecordNotFound unless item
-
     if ChecklistVersion::PREPARATION.key?(list)
       if list == "phase_0"
         day = @operation.today
@@ -18,6 +14,13 @@ class FlightOperationChecksController < ApplicationController
     end
 
     @operation.record do
+      @flight&.reload
+      return head :forbidden if @flight && @flight.checklist_version_id != @operation.checklist_version_id
+      return back(alert: "The checklist changed. Review it again.") unless params[:version_id].to_s == @operation.checklist_version_id.to_s
+
+      phase = @operation.checklist.phase(list)
+      item = phase["items"].find { |entry| entry["id"] == params.require(:item_key) }
+      raise ActiveRecord::RecordNotFound unless item
       return head :forbidden if @operation.closed? || !@operation.owns_item?(item, Current.user)
 
       note = params[:note].to_s.strip.presence
@@ -39,6 +42,7 @@ class FlightOperationChecksController < ApplicationController
     @operation.record do
       check = @operation.checks.in_force.find(params[:id])
       @flight = @operation.flights.visible_to(Current.user).find(check.flight_id) if check.flight_id
+      return head :forbidden if @flight && @flight.checklist_version_id != @operation.checklist_version_id
       return head :forbidden if @operation.closed? || check.recorded_by_id != Current.user.id
 
       check.update!(removed_at: Time.current)

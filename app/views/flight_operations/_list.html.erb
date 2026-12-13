@@ -1,6 +1,7 @@
 <% day = operation.day_for(list) %>
 <% flight = local_assigns[:flight] %>
-<% phase = operation.checklist.phase(list) %>
+<% checklist = operation.checklist_for(flight) %>
+<% phase = checklist.phase(list) %>
 <% items = phase["items"] %>
 <% crew = operation.crew_names %>
 <% checks = operation.checks_for(list, day, flight:) %>
@@ -8,7 +9,7 @@
 <details class="workspace-panel flight-operation-section" id="<%= list %>" <%= "open" if expanded %>>
   <summary>
     <span class="flight-operation-tick <%= "is-done" if items.any? && done == items.size %>"><%= sillage_icon "check", size: 14 if items.any? && done == items.size %></span>
-    <span class="flight-operation-heading"><strong><%= operation.checklist.title(phase) %></strong><small><%= flight ? (phase["scope"] || "Per flight") : operation_list_note(operation, list, day) %></small></span>
+    <span class="flight-operation-heading"><strong><%= checklist.title(phase) %></strong><small><%= flight ? (phase["scope"] || "Per flight") : operation_list_note(operation, list, day) %></small></span>
     <span class="flight-operation-count"><%= done %> / <%= items.size %></span>
     <%= sillage_icon "chevron-down", size: 16, class_name: "flight-operation-chevron" %>
   </summary>
@@ -16,15 +17,15 @@
     <% if items.empty? %><li class="flight-operation-line">No items configured for this phase.</li><% end %>
     <% ChecklistLayout.new(phase).rows.each do |item| %>
       <% if item.is_a?(ChecklistLayout::Heading) %>
-        <% if operation.checklist.french? || phase["sections"] %><li class="section-eyebrow"><%= item.title %></li><% end %>
+        <% if checklist.french? || phase["sections"] %><li class="section-eyebrow"><%= item.title %></li><% end %>
         <% next %>
       <% end %>
       <% check = checks[item["id"]] %>
       <% owner = FlightOperationCrewMember.owner(item["owner"]) %>
-      <% role = checklist_metadata(operation.checklist, item).first %>
+      <% role = checklist_metadata(checklist, item).first %>
       <% supervised = item["mode"] == "supervised" %>
       <% suggestion = operation.suggested_value(item) unless check %>
-      <% name = crew[owner] || (operation.checklist.french? ? "Non attribué" : "Unassigned") %>
+      <% name = crew[owner] || (checklist.french? ? "Non attribué" : "Unassigned") %>
       <% metadata = "#{role} (#{name})" %>
       <li class="flight-operation-line">
         <% if check %>
@@ -42,6 +43,7 @@
           <span class="flight-operation-signature"><%= operation_signature(operation, check.signer_name, check.signed_at) %></span>
         <% elsif editable && operation.owns_item?(item, Current.user) && (!supervised || suggestion.present?) %>
           <%= form_with url: flight_operation_checks_path(operation), class: "flight-operation-sign" do |form| %>
+            <%= form.hidden_field :version_id, value: checklist.id, id: nil %>
             <%= form.hidden_field :flight_id, value: flight.id, id: nil if flight %>
             <%= form.hidden_field :list, value: list, id: nil %><%= form.hidden_field :day, value: day&.iso8601, id: nil %><%= form.hidden_field :item_key, value: item["id"], id: nil %>
             <button type="submit" class="flight-operation-tick-button" aria-label="Sign <%= item["title"] %>" title="Sign as <%= signature_name %>"><span class="flight-operation-tick"></span></button>

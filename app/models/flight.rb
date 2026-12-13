@@ -24,6 +24,9 @@ class Flight < ApplicationRecord
   belongs_to :flight_import, optional: true, inverse_of: :flights
   belongs_to :aircraft, optional: true
   belongs_to :flight_operation, optional: true
+  belongs_to :checklist_version, optional: true
+
+  before_save :pin_campaign_checklist, if: :will_save_change_to_flight_operation_id?
   belongs_to :fdr, class_name: "Assembly", optional: true
 
   # Preserve existing descriptions and compatibility with recording producers.
@@ -303,6 +306,12 @@ class Flight < ApplicationRecord
     unless @initial_comment_with_images.valid?
       errors.add(:initial_comment, @initial_comment_with_images.errors.full_messages.to_sentence)
     end
+  end
+
+  def pin_campaign_checklist
+    return unless flight_operation_id
+
+    self.checklist_version_id = FlightOperation.lock.where(id: flight_operation_id).pick(:checklist_version_id)
   end
 
   def apply_operation

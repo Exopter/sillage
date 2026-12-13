@@ -11,6 +11,78 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     sign_in_as @user
   end
 
+  test "admin can adopt the latest release without rewriting completed flights or reusing signatures" do
+    load Rails.root.join("db/seeds/exowing_v06_fr.rb")
+    campaign = create_operation
+    old = campaign.checklist
+    campaign.crew_members.create!(role: "pilot", name: @user.full_name)
+    post approve_flight_operation_path(campaign), params: { document: "Check-list", version_id: old.id }
+    assert campaign.reload.approval_of("Check-list")
+    past = @user.flights.create!(flight_operation: campaign, status: "completed", flown_on: Date.current)
+    prepared = @user.flights.create!(flight_operation: campaign, status: "preparation")
+    checks = [ nil, prepared, past ].map do |flight|
+      list = flight ? "flight_1" : "phase_00"
+      campaign.checks.create!(flight:, list:, item_key: old.phase(list)["items"].first["id"], day: (Date.current if flight),
+        recorded_by: @user, signer_name: @user.full_name, signed_at: Time.current)
+    end
+    load Rails.root.join("db/seeds/exowing_v07_fr.rb")
+    latest = ChecklistVersion.drafts.sole
+    path = update_checklist_flight_operation_path(campaign)
+    values = { version_id: latest.id, revision: campaign.revision }
+    patch path, params: values
+    assert_response :forbidden
+    sign_in_as_admin users(:julien)
+    get flight_operation_path(campaign)
+    assert_response :success
+    assert_select "#update-checklist", count: 0
+    patch path, params: values
+    assert_equal old, campaign.reload.checklist
+    latest.publish!("0.7", users(:julien))
+    get flight_operation_path(campaign)
+    assert_response :success
+    assert_select "#update-checklist form[action=?]", path
+    patch path, params: values.merge(revision: -1)
+    assert_equal old, campaign.reload.checklist
+    patch path, params: values
+    assert_redirected_to flight_operation_path(campaign)
+    assert_equal latest, campaign.reload.checklist
+    assert_nil campaign.approval_of("Check-list")
+    assert_equal 1, campaign.procedure_approvals.count
+    assert_equal latest, prepared.reload.checklist_version
+    assert_equal old, past.reload.checklist_version
+    assert_equal [ true, true, false ], checks.map { |check| check.reload.removed_at? }
+    assert_equal [ old ], checks.map(&:checklist_version).uniq
+    sign_in_as @user
+    get checklist_flight_operation_path(campaign, flight_id: past.id)
+    assert_select ".exds-page-header p", text: /V0.6/
+    assert_select ".flight-operation-section form", count: 0
+    delete flight_operation_check_path(campaign, checks.last)
+    assert_response :forbidden
+    post approve_flight_operation_path(campaign), params: { document: "Check-list", version_id: old.id }
+    assert_nil campaign.reload.approval_of("Check-list")
+    assert_no_difference "campaign.checks.count" do
+      post flight_operation_checks_path(campaign), params: { list: "phase_00", item_key: checks.first.item_key, version_id: old.id }
+    end
+    assert_match /checklist changed/, flash[:alert]
+    post approve_flight_operation_path(campaign), params: { document: "Check-list", version_id: latest.id }
+    assert_equal @user, campaign.reload.approval_of("Check-list").recorded_by
+    assert_equal latest, @user.flights.create!(flight_operation: campaign, status: "preparation").checklist_version
+  end
+
+  test "checklist update refuses closed campaigns and live or undebriefed flights" do
+    closed, live, active = Array.new(3) { create_operation }
+    closed.update!(closed_at: Time.current)
+    @user.flights.create!(flight_operation: live, status: "live", started_at: Time.current)
+    create_flight(active)
+    latest = ChecklistVersion.create!(phases: ChecklistVersion.baseline.phases, published_at: Time.current, version_label: "V1.0")
+    sign_in_as_admin users(:julien)
+    [ closed, live, active ].each do |campaign|
+      patch update_checklist_flight_operation_path(campaign), params: { version_id: latest.id, revision: campaign.revision }
+      assert flash[:alert]
+      assert_nil campaign.reload.checklist_version
+    end
+  end
+
   test "French V0.6 replaces local checklists without inheriting signatures" do
     campaign = create_operation
     old = campaign.checks.create!(list: "phase_00", item_key: "00.notam", signer_name: "Operator", signed_at: Time.current)

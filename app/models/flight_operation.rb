@@ -99,6 +99,35 @@ class FlightOperation < ApplicationRecord
     checklist_version || (@baseline ||= ChecklistVersion.baseline)
   end
 
+  def checklist_for(flight)
+    return checklist unless flight
+
+    flight.checklist_version || (@baseline ||= ChecklistVersion.baseline)
+  end
+
+  def checklist_update_blocked?
+    closed? || active_flight.present? || flights.exists?(status: "live")
+  end
+
+  def adopt_checklist!(target_id, expected_revision)
+    record do
+      # Serialize with a prepared flight starting or being logged on another screen.
+      flights.where(status: %w[preparation live]).lock.pluck(:id)
+      latest = ChecklistVersion.published.first
+      if checklist_update_blocked?
+        errors.add(:base, "The campaign must be open with no flight or debrief in progress.")
+      elsif !latest || latest.id.to_s != target_id || latest.id == checklist_version_id || revision.to_s != expected_revision
+        errors.add(:base, "The campaign or checklist changed. Review the current version before updating.")
+      end
+      raise ActiveRecord::RecordInvalid, self if errors.any?
+
+      prepared = flights.where(status: "preparation", started_at: nil)
+      checks.in_force.where(flight_id: [ nil ] + prepared.ids).update_all(removed_at: Time.current, updated_at: Time.current)
+      prepared.update_all(checklist_version_id: latest.id, updated_at: Time.current)
+      self.checklist_version = latest
+    end
+  end
+
   def owns_item?(item, user)
     owner = FlightOperationCrewMember.owner(item["owner"])
     signer?(owner, user)

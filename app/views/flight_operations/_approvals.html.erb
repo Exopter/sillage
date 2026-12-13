@@ -1,8 +1,15 @@
 <% current = operation.documents.fetch("Check-list") %>
 <% approval = operation.approval_of("Check-list") %>
 <% can_approve = editable && !approval && operation.signer?("pilot", Current.user) %>
+<% can_update = @available_checklist && !operation.checklist_update_blocked? %>
 <section class="workspace-panel" id="procedures">
-  <div class="workspace-panel-header"><h2>Checklist approval</h2></div>
+  <div class="workspace-panel-header checklist-phase-header">
+    <h2>Checklist approval</h2>
+    <% if can_update %>
+      <button type="button" class="button-secondary exds-btn exds-btn--secondary exds-btn--sm" aria-haspopup="dialog" aria-controls="update-checklist" data-action="operation-live#openDialog">Update to <%= @available_checklist.label %></button>
+    <% end %>
+  </div>
+  <% if @available_checklist && !can_update %><p class="workspace-muted"><%= @available_checklist.label %> available after the flight and debrief.</p><% end %>
   <div class="checklist-approval">
     <%= link_to procedures_flight_operation_path(operation), class: "flight-operation-link checklist-reader-link",
           aria: { haspopup: "dialog", controls: "checklist-reader" }, data: { action: "operation-live#openDialog" } do %>
@@ -23,6 +30,7 @@
     <% end %>
   </div>
 </section>
+<%= render "checklist_update", operation:, latest: @available_checklist if can_update %>
 <dialog id="checklist-reader" class="workspace-dialog checklist-reader" aria-labelledby="checklist-reader-title">
   <div class="workspace-dialog-head">
     <h3 id="checklist-reader-title">Checklist <%= current[:version] %></h3>
@@ -39,7 +47,7 @@
       <p id="approval-description">Your approval for <strong><%= operation.name %></strong> will be recorded as <strong><%= signature_name %></strong>.</p>
       <div class="operations-form-actions">
         <button type="button" class="button-secondary exds-btn exds-btn--secondary" data-action="operation-live#closeDialog" autofocus>Cancel</button>
-        <%= button_to "Confirm approval", approve_flight_operation_path(operation), params: { document: "Check-list" }, class: "button-primary exds-btn exds-btn--primary" %>
+        <%= button_to "Confirm approval", approve_flight_operation_path(operation), params: { document: "Check-list", version_id: operation.checklist_version_id }, class: "button-primary exds-btn exds-btn--primary" %>
       </div>
     </div>
   </dialog>

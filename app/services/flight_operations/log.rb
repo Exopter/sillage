@@ -87,6 +87,10 @@ module FlightOperations
         identity = { document: item.fetch("document"), version: item.fetch("version"), source_edited_on: item.fetch("editedAt") }
         next if @operation.procedure_approvals.exists?(**identity, signer_name: item.fetch("by"))
 
+        current = @operation.documents.fetch(identity[:document])
+        unless current[:version] == identity[:version] && current[:edited_on] == identity[:source_edited_on]
+          raise Invalid, "Approval does not match the campaign checklist."
+        end
         @operation.procedure_approvals.create!(**identity, signer_name: item["by"], approved_at: time(item["at"]), recorded_by: user)
       end
     end

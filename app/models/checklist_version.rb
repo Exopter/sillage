@@ -1,4 +1,4 @@
-# Published versions are immutable. Each operation keeps the version it started with.
+# Published versions are immutable. Campaigns can explicitly adopt the latest release.
 class ChecklistVersion < ApplicationRecord
   belongs_to :author, class_name: "User", optional: true
   has_many :flight_operations, dependent: :restrict_with_error
