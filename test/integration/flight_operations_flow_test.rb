@@ -170,6 +170,7 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     assert_select "dialog#flight-checklist-dialog turbo-frame#flight-checklist"
     get checklist_path, headers: { "Turbo-Frame" => "flight-checklist" }
     assert_select "turbo-frame#flight-checklist details", count: campaign.checklist.flight_phases.size
+    assert_select "turbo-frame#flight-checklist details[open]", count: 0
     campaign.update!(closed_at: Time.current)
     get flight_operation_path(campaign)
     assert_select "#prepare-flight", count: 0

@@ -19,7 +19,7 @@
       <p class="workspace-muted">This checklist belongs to this flight only. <%= link_to "Pre-ops and Daily", flight_operation_path(@operation) %> are shared across flights.</p>
     <% end %>
     <% phases = checklist.flight_phases %>
-    <% pending = phases.find { |phase| @operation.checks_for(phase["key"], flight: @flight).size < phase["items"].size } %>
+    <% pending = phases.find { |phase| @operation.checks_for(phase["key"], flight: @flight).size < phase["items"].size } unless turbo_frame_request? %>
     <% phases.each do |phase| %>
       <%= render "list", operation: @operation, list: phase["key"], editable: !historical && !@operation.closed?, expanded: pending == phase, flight: @flight %>
     <% end %>
