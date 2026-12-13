@@ -43,6 +43,34 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     assert_select "#flight_7 summary", text: /Roulage/
   end
 
+  test "French V0.7 stages the Notion sequence without replacing campaigns or editor changes" do
+    load Rails.root.join("db/seeds/exowing_v06_fr.rb")
+    campaign = create_operation
+    source = Rails.root.join("db/seeds/exowing_v07_fr.rb")
+    2.times { load source }
+
+    draft = ChecklistVersion.drafts.sole
+    assert_equal "V0.6", draft.base_label
+    assert_equal ChecklistVersion.current, campaign.reload.checklist
+    assert_equal %w[00 0 1 2 3 7], draft.phases.pluck("number")
+    assert_equal [ 20, 20, 44, 17, 5, 9 ], draft.phases.map { |phase| phase["items"].size }
+    assert_equal 115, draft.phases.flat_map { |phase| phase["items"].pluck("id") }.uniq.size
+    assert_equal [ "Carnet de route", "Systèmes embarqués" ], draft.phase("phase_0")["items"].pluck("title")[16, 2]
+    park = draft.phase("flight_1")["items"]
+    assert_equal "Structure de l'aile", park.first["title"]
+    assert_equal [ "Exowing + siège", "Équipement du pilote", "Embarquement, prêt au décollage" ], park.pluck("group").uniq
+
+    sign_in_as users(:julien)
+    get checklist_configuration_path(phase: "flight_1", version: "draft")
+    assert_select "#phase-checklist li", count: 44
+    assert_no_match(/Conditions initiales/, response.body)
+
+    moved = park.first["id"]
+    draft.move!("flight_1", moved, 2)
+    assert_raises(RuntimeError) { load source }
+    assert_equal moved, ChecklistVersion.drafts.sole.phase("flight_1")["items"][1]["id"]
+  end
+
   test "campaigns create distinct private folders and default new flights to them" do
     get flight_operations_path
     assert_select ".exds-tab[aria-current=page]", "Campaigns"

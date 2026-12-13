@@ -3,16 +3,8 @@
 # https://app.notion.com/p/435e497e504f8167af68fec6eec79adc
 raise "Local checklist installation only" unless Rails.env.development? || Rails.env.test?
 
-phases = JSON.parse(Rails.root.join("config/checklists/exowing_v06_fr.json").read)
-phases.each do |phase|
-  number = phase.fetch("number")
-  phase["key"] = %w[00 0].include?(number) ? "phase_#{number}" : "flight_#{number}"
-  phase["locale"] = "fr"
-  phase["items"] = phase.fetch("items").each_with_index.map do |(title, detail, group), index|
-    { "id" => "v06.#{number}.#{index + 1}", "title" => title, "detail" => detail,
-      "group" => group, "owner" => "pilot", "mode" => "manual" }.compact
-  end
-end
+require_relative "exowing_checklist"
+phases = ExowingChecklist.phases("v06")
 
 ChecklistVersion.transaction do
   ChecklistVersion.connection.execute("LOCK TABLE checklist_versions IN SHARE ROW EXCLUSIVE MODE")
