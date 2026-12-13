@@ -83,6 +83,36 @@ class Api::App::V1::FieldCampaignsControllerTest < ActionDispatch::IntegrationTe
     assert_response :forbidden
   end
 
+  test "signers withdraw their own signature and a resent batch changes nothing" do
+    signed = item("flight_2")
+    submit(@operator, kind: "checks", changes: [ signed ])
+    assert response.parsed_body["flights"].sole["marks"].values.sole["mine"]
+    assert_equal "in_flight", @flight.reload.operational_status
+    removal = signed.merge(time: 1.second.from_now.utc.iso8601(3), previousTime: signed[:time], remove: true)
+
+    get @path, headers: auth(@pilot)
+    assert_not response.parsed_body["flights"].sole["marks"].values.sole["mine"]
+    submit(@pilot, kind: "checks", changes: [ removal.merge(by: @pilot.full_name) ])
+    assert_response :forbidden
+    submit(@operator, kind: "checks", changes: [ removal.merge(previousTime: 1.hour.ago.utc.iso8601(3)) ])
+    assert_response :conflict
+    assert_equal 1, @campaign.checks.in_force.count
+
+    submit(@operator, kind: "checks", changes: [ removal ])
+    assert_response :success
+    assert_empty response.parsed_body["flights"].sole["marks"]
+    assert_equal "planned", @flight.reload.operational_status
+    assert_predicate @campaign.checks.sole, :removed_at?
+
+    again = signed.merge(time: 2.seconds.from_now.utc.iso8601(3))
+    2.times do
+      submit(@operator, kind: "checks", changes: [ signed, removal, again ])
+      assert_response :success
+    end
+    assert_equal 2, @campaign.checks.count
+    assert_equal again[:time], @campaign.checks.in_force.sole.signed_at.utc.iso8601(3)
+  end
+
   test "preparing creates a real unscheduled flight without duplicating a retried request" do
     revision = @campaign.revision
     submit(@operator, kind: "prepare", revision:)

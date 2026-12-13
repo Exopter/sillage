@@ -96,7 +96,7 @@ module FlightOperations
         next if check.list == "phase_0" && check.day != @operation.today
 
         [ check.item_key, { by: check.signer_name, time: check.signed_at.utc.iso8601(3), reason: check.skipped_reason,
-          note: check.note, id: check.id } ]
+          note: check.note, id: check.id, mine: check.recorded_by_id == @user.id } ]
       end.to_h
     end
 
@@ -129,7 +129,7 @@ module FlightOperations
       reason = change[:reason].to_s.strip.presence
       raise Forbidden if reason && !flight
       note = change[:note].to_s.strip.presence
-      if item["mode"] == "supervised" && !reason
+      if item["mode"] == "supervised" && !reason && change[:remove] != true
         raise Conflict unless note && note == @operation.suggested_value(item)
       end
       time = Time.iso8601(change.require(:time).to_s)
@@ -138,6 +138,10 @@ module FlightOperations
       identity = { list: key, item_key: item["id"], flight: }
       identity[:day] = day unless flight
       existing = @operation.checks.in_force.find_by(identity)
+      return unsign!(existing, identity, change) if change[:remove] == true
+      # A resent batch replays signatures that were replaced or removed since.
+      return if withdrawn?(identity, time.utc.iso8601(3))
+
       if existing
         return if existing.recorded_by == @user && existing.signed_at.utc.iso8601(3) == time.utc.iso8601(3) &&
           existing.skipped_reason == reason && existing.note == note
@@ -148,6 +152,23 @@ module FlightOperations
       end
       @operation.checks.create!(**identity.merge(day:), recorded_by: @user, signer_name: name,
         signed_at: time, note:, skipped_reason: reason)
+    end
+
+    # Only the signer withdraws a signature. The record stays, marked as removed.
+    def unsign!(existing, identity, change)
+      signed_at = change.require(:previousTime)
+      unless existing && existing.signed_at.utc.iso8601(3) == signed_at
+        raise Conflict unless withdrawn?(identity, signed_at)
+        return
+      end
+      raise Forbidden unless existing.recorded_by_id == @user.id
+
+      existing.update!(removed_at: Time.current)
+    end
+
+    def withdrawn?(identity, signed_at)
+      @operation.checks.where(identity).where.not(removed_at: nil).where(recorded_by: @user)
+        .any? { |check| check.signed_at.utc.iso8601(3) == signed_at }
     end
 
     def approve!
