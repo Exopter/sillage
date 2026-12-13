@@ -104,6 +104,8 @@ details[open] > summary > .flight-operation-chevron { transform: rotate(180deg);
 .flight-operation-heading strong { color: var(--text-strong); font-size: var(--fs-text); }
 .flight-operation-heading small { color: var(--text-muted); font-size: var(--fs-sm); line-height: 1.4; }
 
+.checklist-editor-actions .exds-iconbtn--danger { margin-inline-start: auto; }
+
 .checklist-sort-row {
   display: flex;
   align-items: center;

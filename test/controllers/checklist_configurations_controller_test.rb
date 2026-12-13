@@ -1,6 +1,15 @@
 require "test_helper"
 
 class ChecklistConfigurationsControllerTest < ActionDispatch::IntegrationTest
+  test "save is the default action and only existing items offer confirmed removal" do
+    sign_in_as_admin users(:julien)
+    get checklist_configuration_path(phase: "phase_0", item: "0.weather")
+    assert_select ".checklist-editor-actions input[type=submit][value=Save]:first-child + a + button[name=remove][data-turbo-confirm][aria-label='Remove item']:last-child svg"
+    get checklist_configuration_path(phase: "phase_0", item: "new")
+    assert_select ".checklist-editor-actions input[type=submit][value=Save]:first-child + a:last-child"
+    assert_select "button[name=remove]", count: 0
+  end
+
   test "an admin can move a manual item without editing its contents or older operations" do
     sign_in_as_admin users(:julien)
     before = ChecklistVersion.current.phase("phase_00")["items"]

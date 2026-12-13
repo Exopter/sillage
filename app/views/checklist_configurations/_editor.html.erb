@@ -12,12 +12,16 @@
       <label><span>Position</span><%= form.number_field :position, value: params[:position] || (@phase["items"].index(entry) || @phase["items"].size) + 1, min: 1, max: @phase["items"].size + (@item ? 0 : 1), required: true %></label>
       <label class="is-wide"><span>Note prompt (optional)</span><%= form.text_field :note_prompt, value: params[:note_prompt] || entry["notePrompt"], maxlength: 200 %></label>
     </div>
-    <div class="workspace-actions">
-      <% if @item %>
-        <%= form.button "Remove", name: "remove", value: "1", formnovalidate: true, class: "button-secondary exds-btn exds-btn--secondary", data: { turbo_confirm: "Remove this entry from future operations?" } %>
-      <% end %>
-      <%= link_to "Cancel", checklist_configuration_path(phase: @phase["key"]), class: "button-secondary exds-btn exds-btn--secondary" %>
+    <div class="workspace-actions checklist-editor-actions">
       <%= form.submit "Save", class: "button-primary exds-btn exds-btn--primary" %>
+      <%= link_to "Cancel", checklist_configuration_path(phase: @phase["key"]), class: "button-secondary exds-btn exds-btn--secondary" %>
+      <% if @item %>
+        <%= form.button name: "remove", value: "1", formnovalidate: true, class: "exds-iconbtn exds-iconbtn--danger",
+              title: "Remove item", aria: { label: "Remove item" },
+              data: { turbo_confirm: "Remove “#{entry["title"]}” from future campaigns?" } do %>
+          <%= sillage_icon "trash", size: 18 %>
+        <% end %>
+      <% end %>
     </div>
   <% end %>
 </section>
