@@ -1,0 +1,40 @@
+<% content_for :title, "Certifications" %>
+<section class="core-users is-form">
+  <%= link_to "Users", core_users_path, class: "exds-back-link" %>
+  <header class="exds-page-header">
+    <div><h1>Certifications</h1><p><%= @user.full_name || @user.email_address %> · <%= @user.role.titleize %></p></div>
+    <%= link_to "Edit user", edit_core_user_path(@user), class: "button-secondary exds-btn exds-btn--secondary" %>
+  </header>
+  <div class="core-form-panels">
+    <section class="core-panel">
+      <header class="core-panel-header"><h2>Qualifications</h2><span><%= @active.size %> of <%= UserCertification::CATALOG.size %> held</span></header>
+      <p class="core-panel-lede">Certifications record progress. They do not change account access.</p>
+      <% UserCertification::CATALOG.each do |code, label| %>
+        <div class="flight-operation-line">
+          <% grant = @active[code] %>
+          <span class="flight-operation-heading"><strong><%= label %></strong><small><%= grant ? "Granted #{l(grant.created_at.to_date, format: :long)}" : "Not held" %></small></span>
+          <% if grant %>
+            <%= button_to "Revoke", core_user_certification_path(@user, grant), method: :delete, class: "button-secondary exds-btn exds-btn--secondary is-compact",
+              aria: { label: "Revoke #{label}" }, form: { data: { turbo_confirm: "Revoke #{label} for #{@user.email_address}?" } } %>
+          <% else %>
+            <%= button_to "Grant", core_user_certifications_path(@user), params: { code: }, class: "button-secondary exds-btn exds-btn--secondary is-compact",
+              aria: { label: "Grant #{label}" }, form: { data: { turbo_confirm: "Grant #{label} to #{@user.email_address}?" } } %>
+          <% end %>
+        </div>
+      <% end %>
+    </section>
+    <% if @history.any? %>
+      <section class="core-panel">
+        <h2>History</h2>
+        <% @history.each do |grant| %>
+          <div class="flight-operation-line">
+            <span class="flight-operation-heading"><strong><%= grant.label %></strong>
+              <small>Granted by <%= grant.granted_by.email_address %> · <%= l(grant.created_at, format: :long) %></small>
+              <% if grant.revoked_at %><small>Revoked by <%= grant.revoked_by.email_address %> · <%= l(grant.revoked_at, format: :long) %></small><% end %>
+            </span>
+          </div>
+        <% end %>
+      </section>
+    <% end %>
+  </div>
+</section>

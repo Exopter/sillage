@@ -29,7 +29,7 @@
 
   <div class="flight-operation-columns">
     <div>
-      <% FlightOperationsHelper::LIST_TITLES.each_key do |list| %>
+      <% ChecklistVersion::PREPARATION.each_key do |list| %>
         <%= render "list", operation: @operation, list:, editable: open, expanded: gates.first == list %>
       <% end %>
       <%= render "program", operation: @operation, editable: open %>

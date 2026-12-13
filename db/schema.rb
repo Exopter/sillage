@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_13_093000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_13_103000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -1002,6 +1002,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_093000) do
     t.index ["status"], name: "index_tunnel_videos_on_status"
   end
 
+  create_table "user_certifications", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.string "code", null: false
+    t.bigint "granted_by_id", null: false
+    t.bigint "revoked_by_id"
+    t.datetime "revoked_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["granted_by_id"], name: "index_user_certifications_on_granted_by_id"
+    t.index ["revoked_by_id"], name: "index_user_certifications_on_revoked_by_id"
+    t.index ["user_id", "code"], name: "index_active_user_certifications", unique: true, where: "(revoked_at IS NULL)"
+    t.index ["user_id"], name: "index_user_certifications_on_user_id"
+    t.check_constraint "(revoked_at IS NULL) = (revoked_by_id IS NULL)", name: "certification_revocation_complete"
+  end
+
   create_table "users", force: :cascade do |t|
     t.decimal "cg_setting", precision: 3, scale: 1
     t.datetime "created_at", null: false
@@ -1163,6 +1178,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_093000) do
   add_foreign_key "track_points", "fdr_recordings"
   add_foreign_key "track_points", "flights"
   add_foreign_key "tunnel_videos", "flights"
+  add_foreign_key "user_certifications", "users"
+  add_foreign_key "user_certifications", "users", column: "granted_by_id"
+  add_foreign_key "user_certifications", "users", column: "revoked_by_id"
   add_foreign_key "wifi_credentials", "users", column: "created_by_id"
   add_foreign_key "wing_releases", "assemblies"
   add_foreign_key "wing_releases", "flight_operations"

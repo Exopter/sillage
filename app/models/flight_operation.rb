@@ -1,8 +1,5 @@
 # A test flight campaign: who flies, what is signed before each flight, and its flights.
 class FlightOperation < ApplicationRecord
-  # From this hour the pilot packs for tomorrow.
-  EQUIPMENT_TOMORROW_HOUR = 17
-
   belongs_to :aircraft, optional: true
   belongs_to :checklist_version, optional: true
   has_many :flights, dependent: :restrict_with_error
@@ -50,14 +47,9 @@ class FlightOperation < ApplicationRecord
     now.in_time_zone(zone).to_date
   end
 
-  def equipment_day(now = Time.current)
-    local = now.in_time_zone(zone)
-    local.hour >= EQUIPMENT_TOMORROW_HOUR ? local.to_date + 1 : local.to_date
-  end
-
   # The day a list is signed for; phase 00 is signed once for the whole operation.
   def day_for(list, now = Time.current)
-    { "phase_0" => today(now), "equipment" => equipment_day(now) }[list]
+    today(now) if list == "phase_0"
   end
 
   def crew_names
@@ -95,13 +87,7 @@ class FlightOperation < ApplicationRecord
 
     case item["source"]
     when "aircraft" then aircraft&.registration
-    when "fdr" then aircraft&.installed_fdr&.display_name
-    when "pilot" then crew_names["pilot"]
-    when "location" then location
     when "mothership" then mothership
-    when "pilot_seat_setting" then pilot_seat_setting
-    when "starts_on" then starts_on.iso8601
-    when "ends_on" then ends_on.iso8601
     end
   end
 

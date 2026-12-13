@@ -8,7 +8,10 @@ class FlightOperationChecksController < ApplicationController
     raise ActiveRecord::RecordNotFound unless item
 
     if ChecklistVersion::PREPARATION.key?(list)
-      day = Date.iso8601(params.require(:day)) unless list == "phase_00"
+      if list == "phase_0"
+        day = @operation.today
+        return back(alert: "The local day changed. Review today's checklist.") unless params[:day] == day.iso8601
+      end
     else
       @flight = @operation.flights.visible_to(Current.user).find(params.require(:flight_id))
       day = @flight.flown_on || @operation.starts_on
@@ -30,8 +33,6 @@ class FlightOperationChecksController < ApplicationController
       end
     end
     back
-  rescue Date::Error
-    head :bad_request
   end
 
   def destroy

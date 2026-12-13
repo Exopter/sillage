@@ -3,41 +3,45 @@
   <%= render "flight_operations/tabs" %>
   <header class="exds-page-header">
     <div><h1>Checklists</h1><p><%= @version.label %> · Changes apply to new operations. Existing operations keep their version.</p></div>
-    <div class="workspace-actions">
-      <%= link_to "Phases", "#phases", class: "button-secondary exds-btn exds-btn--secondary" %>
-      <%= link_to "New phase", checklist_configuration_path(phase: "new"), class: "button-primary exds-btn exds-btn--primary" %>
-    </div>
+    <%= link_to "Phases", "#phases", class: "button-secondary exds-btn exds-btn--secondary" %>
   </header>
   <div class="flight-operation-columns">
     <div>
-      <% if params[:item].present? || @phase["key"] == "new" || params[:edit] %>
+      <% if params[:item].present? %>
         <%= render "editor" %>
       <% else %>
         <section class="workspace-panel">
           <div class="workspace-panel-header">
             <h2><%= @version.title(@phase) %></h2>
+            <% if Current.user.admin? %>
+              <%= link_to "Add manual item", checklist_configuration_path(phase: @phase["key"], item: "new"), class: "button-secondary exds-btn exds-btn--secondary" %>
+            <% end %>
           </div>
-          <div class="workspace-actions">
-            <%= link_to "Edit phase", checklist_configuration_path(phase: @phase["key"], edit: 1), class: "button-secondary exds-btn exds-btn--secondary" %>
-            <%= link_to "Add item", checklist_configuration_path(phase: @phase["key"], item: "new"), class: "button-secondary exds-btn exds-btn--secondary" %>
-          </div>
+          <p class="workspace-muted"><%= case @phase["key"]
+            when "phase_00" then "Once per operation. Check NOTAMs 48 hours before the start and confirm authorizations."
+            when "phase_0" then "Once at the start of each local day, shared by every flight that day."
+            else "A fresh checklist for each flight, from Park through Debrief."
+          end %></p>
           <ul class="flight-operation-lines">
             <% @phase["items"].each_with_index do |item, index| %>
-              <li><%= link_to checklist_configuration_path(phase: @phase["key"], item: item["id"]), class: "flight-operation-line flight-operation-link" do %>
-                <span class="flight-operation-count"><%= index + 1 %></span>
-                <span class="flight-operation-heading"><strong><%= item["title"] %></strong><small><%= item["detail"] %></small>
-                  <small><%= [ FlightOperationCrewMember::ROLES[item["owner"]], item["mode"].capitalize, ChecklistVersion::SOURCES[item["source"]] ].compact.join(" · ") %></small>
-                </span>
-                <%= sillage_icon "chevron-right", size: 16 %>
-              <% end %></li>
+              <% editable = Current.user.admin? && item["mode"] == "manual" %>
+              <li>
+                <% if editable %>
+                  <%= link_to checklist_configuration_path(phase: @phase["key"], item: item["id"]), class: "flight-operation-line flight-operation-link" do %>
+                    <%= render "item", item:, index:, editable: %>
+                  <% end %>
+                <% else %>
+                  <div class="flight-operation-line"><%= render "item", item:, index:, editable: %></div>
+                <% end %>
+              </li>
             <% end %>
           </ul>
-          <% if @phase["items"].empty? %><p class="workspace-muted">Add the first item to this phase.</p><% end %>
+          <% if @phase["items"].empty? %><p class="workspace-muted">No items in this phase yet.</p><% end %>
         </section>
       <% end %>
     </div>
     <div id="phases">
-      <% @version.phases.partition { |phase| ChecklistVersion::PREPARATION.key?(phase["key"]) }.zip(["Preparation", "Flight phases"]).each do |entries, heading| %>
+      <% @version.phases.partition { |phase| ChecklistVersion::PREPARATION.key?(phase["key"]) }.zip(["Preparation", "Every flight"]).each do |entries, heading| %>
         <section class="workspace-panel">
           <div class="workspace-panel-header"><h2><%= heading %></h2><span><%= entries.size %></span></div>
           <ul class="flight-operation-lines">
@@ -52,6 +56,7 @@
           </ul>
         </section>
       <% end %>
+      <p class="workspace-muted">Supervised items are defined in code. Only admins can edit manual items.</p>
     </div>
   </div>
 </section>

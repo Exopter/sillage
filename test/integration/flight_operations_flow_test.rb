@@ -21,8 +21,9 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     assert_nil operation.crew_members.find_by(role: "pilot").user
     assert_equal 5, operation.crew_members.count
     FlightProcedures::DOCUMENTS.each_key { |document| post approve_flight_operation_path(operation), params: { document: } }
+    operation.crew_members.find_by!(role: "pilot").update!(name: @user.full_name)
     %w[phase_00 phase_0].each do |list|
-      FlightProcedures::LISTS[list].each { |item| post flight_operation_checks_path(operation), params: { list:, day: ("2026-12-14" if list == "phase_0"), item_key: item["id"], note: "Seen" } }
+      operation.checklist.phase(list)["items"].each { |item| post flight_operation_checks_path(operation), params: { list:, day: ("2026-12-14" if list == "phase_0"), item_key: item["id"], note: "Seen" } }
     end
     post release_flight_operation_path(operation), params: { seat_setting: "4", remarks: "" }
 
@@ -147,49 +148,86 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     assert_not @user.flights.new(flight_operation: operation, status: "preparation").valid?
   end
 
-  test "only the owner can confirm a supervised value in a new revision" do
+  test "only admins edit manual items while the structure stays fixed" do
     old = create_operation
-    get checklist_configuration_path
+    old.crew_members.create!(role: "chiefPilot", name: @user.full_name)
+    path = checklist_configuration_path
+    get path
     assert_response :success
-    patch checklist_configuration_path, params: { revision: "", phase: "phase_00", item: "new", title: "Verify carrier",
-      mode: "supervised", source: "mothership", owner: "chiefPilot", position: 1 }
+    assert_select "a", text: "Add manual item", count: 0
+    values = { revision: "", phase: "phase_00", item: "new", title: "Verify paperwork", owner: "maintenance", position: 1 }
+    patch path, params: values
+    assert_response :forbidden
+    UserCertification::CATALOG.each_key { |code| @user.user_certifications.create!(code:, granted_by: users(:julien)) }
+    patch path, params: values
+    assert_response :forbidden
+    sign_in_as_admin users(:julien)
+    get path
+    assert_select "a", text: "Add manual item"
+    patch path, params: values.merge(mode: "supervised", source: "mothership")
+    assert_response :forbidden
+    patch path, params: values.merge(phase: "flight_1", item: "park.wing", remove: "1")
+    assert_response :not_found
+    patch path, params: values.except(:item).merge(name: "Other")
+    assert_response :bad_request
+    assert_empty ChecklistVersion.all
+    patch path, params: values
     assert_response :redirect
     operation = create_operation
     item = operation.checklist.phase("phase_00")["items"].first
-    get procedures_flight_operation_path(operation)
-    assert_includes response.body, "Verify carrier"
-    assert_equal "Verify carrier", item["title"]
+    assert_equal "Verify paperwork", item["title"]
+    assert_equal "manual", item["mode"]
     assert_not_equal item, old.reload.checklist.phase("phase_00")["items"].first
-    values = { list: "phase_00", item_key: item["id"], note: "Carrier" }
-    post flight_operation_checks_path(operation), params: values
-    assert_response :forbidden
-    operation.crew_members.create!(role: "chiefPilot", name: @user.full_name)
-    get flight_operation_path(operation)
-    assert_select "input[readonly][value='Carrier']"
-    post flight_operation_checks_path(operation), params: values.merge(note: "Fake")
-    assert_empty operation.checks
-    post flight_operation_checks_path(operation), params: values
-    assert_equal "Carrier", operation.checks.reload.sole.note
-    assert_equal @user, operation.checks.sole.recorded_by
-    patch checklist_configuration_path, params: { revision: "", phase: "new", number: "8", name: "Return" }
+    patch path, params: values
     assert_equal 1, ChecklistVersion.count
+    values.merge!(item: item["id"], revision: ChecklistVersion.last.id, title: "Revised", note_prompt: "Reference")
+    patch path, params: values
+    assert_response :redirect
+    assert_equal "Revised", ChecklistVersion.last.phase("phase_00")["items"].first["title"]
+    patch path, params: values.merge(revision: ChecklistVersion.last.id, remove: "1")
+    assert_redirected_to checklist_configuration_path(phase: "phase_00")
+    assert_equal 3, ChecklistVersion.count
+    assert_not_includes ChecklistVersion.last.phase("phase_00")["items"].pluck("id"), item["id"]
+    assert_equal item, operation.reload.checklist.phase("phase_00")["items"].first
   end
 
-  test "custom phases and signatures are scoped to one flight" do
-    patch checklist_configuration_path, params: { revision: "", phase: "new", number: "8", name: "Return" }
-    phase = ChecklistVersion.last.phases.last
-    patch checklist_configuration_path, params: { revision: ChecklistVersion.last.id, phase: phase["key"], item: "new",
-      title: "Return log", mode: "manual", owner: "pilot", position: 1 }
+  test "Pre-ops stays signed while Daily expires at local midnight" do
     operation = create_operation
-    operation.crew_members.create!(role: "pilot", name: @user.full_name)
+    operation.crew_members.create!(role: "chiefPilot", name: @user.full_name)
+    assert_equal [ "Pre-ops", "Daily" ], operation.checklist.phases.first(2).pluck("name")
+    path = flight_operation_checks_path(operation)
+    post path, params: { list: "phase_00", item_key: "00.notam" }
+    day = operation.today
+    values = { list: "phase_0", item_key: "0.weather", day: day.iso8601 }
+    post path, params: values
+    travel_to operation.zone.local(day.year, day.month, day.day, 23, 59)
+    assert_equal 1, operation.reload.checks_for("phase_0").size
+    travel 2.minutes
+    assert_empty operation.checks_for("phase_0")
+    assert_equal 1, operation.checks_for("phase_00").size
+    post path, params: values
+    assert_equal 2, operation.checks.reload.size
+    post path, params: values.merge(day: operation.today.iso8601)
+    assert_equal 3, operation.checks.reload.size
+  end
+
+  test "the Park to Debrief cycle and supervised confirmations belong to one flight" do
+    operation = create_operation
+    assert_equal [ "Park", "Debrief" ], operation.checklist.flight_phases.values_at(0, -1).pluck("name")
     flights = Array.new(2) { @user.flights.create!(flight_operation: operation, status: "preparation") }
+    values = { flight_id: flights.first.id, list: "flight_1", item_key: "park.mothership", note: "Carrier" }
+    path = flight_operation_checks_path(operation)
+    post path, params: values
+    assert_response :forbidden
+    operation.crew_members.create!(role: "pilot", name: @user.full_name)
     get checklist_flight_operation_path(operation, flight_id: flights.first.id)
     assert_response :success
-    assert_includes response.body, "Phase 8 · Return"
-    item = operation.checklist.phase(phase["key"])["items"].first
-    post flight_operation_checks_path(operation), params: { flight_id: flights.first.id, list: phase["key"], item_key: item["id"] }
-    assert_equal 1, operation.reload.checks_for(phase["key"], flight: flights.first).size
-    assert_empty operation.checks_for(phase["key"], flight: flights.last)
+    assert_select "input[readonly][value='Carrier']"
+    post path, params: values.merge(note: "Fake")
+    assert_empty operation.checks
+    post path, params: values
+    assert_equal "Carrier", operation.reload.checks_for("flight_1", flight: flights.first).values.sole.note
+    assert_empty operation.checks_for("flight_1", flight: flights.last)
   end
 
   private

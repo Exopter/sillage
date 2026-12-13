@@ -22,6 +22,15 @@
     </section>
   <% end %>
 
+  <% if @user.active_certifications.any? %>
+    <section class="sillage-profile-panel" aria-labelledby="profile-certifications">
+      <h2 id="profile-certifications">Certifications</h2>
+      <% @user.active_certifications.each do |grant| %>
+        <div class="flight-operation-line"><strong><%= grant.label %></strong><span class="workspace-muted"><%= l(grant.created_at.to_date, format: :long) %></span></div>
+      <% end %>
+    </section>
+  <% end %>
+
   <%= render "wing_settings", user: @user, editing: @editing_wing_settings %>
 
   <section class="sillage-profile-panel" aria-labelledby="profile-identity">

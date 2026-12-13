@@ -1,0 +1,7 @@
+<span class="flight-operation-count"><%= index + 1 %></span>
+<span class="flight-operation-heading">
+  <strong><%= item["title"] %></strong>
+  <small><%= item["detail"] %></small>
+  <small><%= [ FlightOperationCrewMember::ROLES[item["owner"]], item["mode"].capitalize, ChecklistVersion::SOURCES[item["source"]] ].compact.join(" · ") %></small>
+</span>
+<%= sillage_icon "chevron-right", size: 16 if editable %>

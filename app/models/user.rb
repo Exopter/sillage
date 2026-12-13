@@ -25,6 +25,8 @@ class User < ApplicationRecord
   has_secure_password validations: false, reset_token: { expires_in: 30.minutes }
   has_one_attached :avatar
 
+  has_many :user_certifications, dependent: :restrict_with_error
+  has_many :active_certifications, -> { active }, class_name: "UserCertification"
   has_many :sessions, dependent: :destroy
   has_many :app_tokens, dependent: :destroy
   has_many :recorder_ownerships, dependent: :restrict_with_error
@@ -108,6 +110,10 @@ class User < ApplicationRecord
 
   def admin?
     role == "admin"
+  end
+
+  def certified?(code)
+    active_certifications.any? { |certification| certification.code == code.to_s }
   end
 
   def operations_access?

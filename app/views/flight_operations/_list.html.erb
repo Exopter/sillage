@@ -12,6 +12,7 @@
     <%= sillage_icon "chevron-down", size: 16, class_name: "flight-operation-chevron" %>
   </summary>
   <ul class="flight-operation-lines">
+    <% if items.empty? %><li class="flight-operation-line">No items configured for this phase.</li><% end %>
     <% items.each do |item| %>
       <% check = checks[item["id"]] %>
       <% role = FlightOperationCrewMember::ROLES.fetch(item["owner"]) %>

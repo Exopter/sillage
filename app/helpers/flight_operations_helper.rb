@@ -2,11 +2,10 @@ module FlightOperationsHelper
   GATES = {
     "crew" => [ "Name the crew", "Who does what, and who signs.", "Enter the crew", "crew" ],
     "procedures" => [ "Approve the procedures", "The chief pilot approves this version of the check-list and emergency procedures.", "Review the procedures", "procedures" ],
-    "phase_00" => [ "Complete phase 00", "Signed once for the operation, 48 hours before.", "Continue phase 00", "phase_00" ],
-    "phase_0" => [ "Complete phase 0", "Signed every day, before the first flight.", "Continue phase 0", "phase_0" ],
+    "phase_00" => [ "Complete Pre-ops", "Check NOTAMs 48 hours before the operation and confirm authorizations.", "Continue phase 00", "phase_00" ],
+    "phase_0" => [ "Complete Daily", "Sign once at the start of each local day.", "Continue phase 0", "phase_0" ],
     "wing_release" => [ "Release the wing", "Maintenance releases the wing for service before every flight.", "Release the wing", "wing_release" ]
   }.freeze
-  LIST_TITLES = { "phase_00" => "Phase 00", "phase_0" => "Phase 0", "equipment" => "Pilot equipment" }.freeze
   MOMENTS = { 4 => "Pilot out", 5 => "RSE out", 6 => "Under canopy", 7 => "Landed" }.freeze
 
   # The name that goes beside what this person signs.
@@ -32,8 +31,8 @@ module FlightOperationsHelper
 
   def operation_list_note(operation, list, day)
     case list
-    when "phase_00" then "Once, 48 h before"
-    when "phase_0" then "Today, #{l(day, format: "%a %-d %b")}"
+    when "phase_00" then "Once per operation · NOTAMs 48 h before start (#{l(operation.starts_on - 2, format: "%-d %b")})"
+    when "phase_0" then "Valid for #{l(day, format: "%a %-d %b")} · #{operation.time_zone}"
     else "For #{l(day, format: "%a %-d %b")}"
     end
   end

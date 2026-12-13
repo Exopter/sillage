@@ -6,7 +6,7 @@
   <section class="workspace-panel is-flush" aria-label="Directory">
     <div class="workspace-table-wrap">
       <table class="workspace-table is-stacked">
-        <thead><tr><th>User</th><th>Role</th><th>Flight Club</th><th>Two-factor</th><th>State</th><th class="workspace-table-actions">Actions</th></tr></thead>
+        <thead><tr><th>User</th><th>Role</th><th>Certifications</th><th>Flight Club</th><th>Two-factor</th><th>State</th><th class="workspace-table-actions">Actions</th></tr></thead>
         <tbody>
           <% @users.each do |user| %>
             <tr class="core-user-row">
@@ -17,6 +17,7 @@
                 </div>
               </td>
               <td data-label="Role"><%= user.role.titleize %></td>
+              <td data-label="Certifications"><%= link_to "Certifications (#{user.active_certifications.size})", core_user_certifications_path(user) %></td>
               <td data-label="Flight Club"><% if user.member? %><span class="status-pill"><%= user.membership_rank %></span><% else %>Not a member<% end %></td>
               <td data-label="Two-factor"><%= user.admin? ? (user.totp_configured? ? "Enabled" : "Setup required") : "Not required" %></td>
               <td>
