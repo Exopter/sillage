@@ -116,10 +116,13 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     roles = FlightOperationCrewMember::SIGNERS.keys.index_with { @user.full_name }
     patch crew_flight_operation_path(operation), params: { crew: roles }
     assert operation.reload.crew_complete?
+    follow_redirect!
+    assert_select ".flash.notice[role=status] .flash-message", "Crew saved."
     @user.active_certifications.find_by!(code: "exowing_verificator").revoke!(users(:julien))
     assert_not operation.reload.crew_complete?
     patch crew_flight_operation_path(operation), params: { crew: roles.merge(groundOperator: "Visitor") }
     assert_match(/Reassign/, flash[:alert])
+    assert_nil flash[:notice]
     assert_nil operation.reload.crew_names["groundOperator"]
     get flight_operation_path(operation)
     assert_select "#crew_maintenance_options [role=option]", count: 0

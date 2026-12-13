@@ -63,7 +63,7 @@ class FlightOperationsController < ApplicationController
         end
       end
     end
-    redirect_to_operation
+    redirect_to_operation(notice: "Crew saved.")
   rescue ActiveRecord::RecordInvalid => error
     redirect_to_operation(alert: error.record.errors.full_messages.to_sentence)
   end
