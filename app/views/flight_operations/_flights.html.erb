@@ -34,9 +34,9 @@
             <small><%= flight.display_flown_on ? logbook_date(flight) : "Unscheduled" %><% if flight.pilot %> · <%= flight.pilot.full_name || flight.pilot.email_address %><% end %></small>
             <% if flight.display_description %><small><%= flight.display_description %></small><% end %>
           </span>
-          <%= link_to checklist_flight_operation_path(operation, flight_id: flight.id), class: "exds-iconbtn exds-iconbtn--ghost",
+          <%= link_to checklist_flight_operation_path(operation, flight_id: flight.id), class: "exds-btn exds-btn--ghost exds-btn--sm",
                 title: "Checklist", aria: { label: "Checklist for #{flight.code}" } do %>
-            <%= sillage_icon "list-checks", size: 18 %>
+            <%= sillage_icon "list-checks", size: 14 %> Checklist
           <% end %>
         </li>
       <% end %>
