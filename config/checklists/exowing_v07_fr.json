@@ -57,7 +57,6 @@
     "number": "1",
     "name": "Stationnement",
     "scope": "Du carnet de route remis au pilote à l'équipement installé sur le patin de l'hélicoptère, prêt au décollage.",
-    "warning": "⚠️ SÉCURITÉ : en phase 1, le crochet est vérifié ouvert et déverrouillé, puis connecté, verrouillé et vérifié à l'embarquement. La manille de déconnexion reste en place et connectée en vol : c'est la dernière chance si la poignée rouge ne fonctionne pas (PU 5K). Confirmer les étapes exactes avec la conception du crochet.",
     "items": [
       ["Structure de l'aile","Vérifiée","Exowing + siège"],
       ["4 vis principales de l'aile","En place, vérifiées","Exowing + siège"],

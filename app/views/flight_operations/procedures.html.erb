@@ -7,7 +7,6 @@
     <section class="workspace-panel">
       <div class="workspace-panel-header"><h2><%= @operation.checklist.title(entry) %></h2></div>
       <p class="workspace-muted"><%= entry["scope"] || phase["scope"] %></p>
-      <% if entry["warning"] %><p class="flight-operation-notice is-caution"><%= entry["warning"] %></p><% end %>
       <% grouped = @operation.checklist.french? || entry["sections"] %>
       <% groups = grouped ? ChecklistLayout.new(entry).groups : entry["items"].chunk { |item| item["block"] || "custom" } %>
       <% groups.each do |id, items| %>

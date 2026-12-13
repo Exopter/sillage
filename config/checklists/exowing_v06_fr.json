@@ -52,7 +52,6 @@
     "number": "1",
     "name": "Stationnement",
     "scope": "Du carnet de route remis au pilote à l'équipement installé sur le patin de l'hélicoptère, prêt au décollage.",
-    "warning": "⚠️ SÉCURITÉ : en phase 1, le crochet est vérifié ouvert et déverrouillé, puis connecté, verrouillé et vérifié à l'embarquement. La manille de déconnexion reste en place et connectée en vol : c'est la dernière chance si la poignée rouge ne fonctionne pas (PU 5K). Confirmer les étapes exactes avec la conception du crochet.",
     "items": [
       ["Carnet de route","Complet","Conditions initiales"],
       ["Parachutes (voile principale, voile de secours, parachute de sauvetage de l'aile)","Pliés, date de repliage de la voile de secours valide\nAAD sur ON","Conditions initiales"],
