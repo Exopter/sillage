@@ -37,6 +37,14 @@ class Api::App::V1::FieldCampaignsControllerTest < ActionDispatch::IntegrationTe
     assert_equal @campaign.checklist.phase("flight_1")["items"].pluck("id"), body["phases"][2]["items"].pluck("id")
   end
 
+  test "each phase names its sections and their Display activation" do
+    get @path, headers: auth(@operator)
+    phase = response.parsed_body["phases"].find { |entry| entry["key"] == "flight_2" }
+    assert_equal({ "title" => "2.1 – à 3000 ft AGL", "trigger" => { "type" => "height_ft", "value" => 3000 } }, phase["sections"].first)
+    assert_nil response.parsed_body["phases"].third["sections"].first["trigger"]
+    phase["items"].each { |entry| assert_equal entry["group"], phase["sections"][entry["block"]]["title"] }
+  end
+
   test "the app draws whoever the campaign cites, and only them" do
     @operator.avatar.attach(io: file_fixture("feedback.png").open, filename: "operator.png", content_type: "image/png")
     stranger = users(:member)

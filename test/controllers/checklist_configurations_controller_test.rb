@@ -99,6 +99,45 @@ class ChecklistConfigurationsControllerTest < ActionDispatch::IntegrationTest
     assert_equal original, ChecklistVersion.current.phase(phase)["items"]
   end
 
+  test "a flight section carries its Display activation through later edits" do
+    sign_in_as_admin users(:julien)
+    path = checklist_configuration_path
+    phase = "flight_2"
+    get path, params: { phase: "phase_0", section: "new" }
+    assert_select "select[name=trigger_type]", count: 0
+    get path, params: { phase:, section: "new" }
+    assert_select "select[name=trigger_type] option[selected]", count: 0
+    values = { phase:, revision: "baseline", section: "new", title: "2.3 – Drop", position: 1, trigger_type: "flight_level" }
+    [ "", "FL110", "5", "110.5", "900" ].each do |trigger_value|
+      patch path, params: values.merge(trigger_value:)
+      assert_response :unprocessable_entity
+    end
+    patch path, params: values.merge(trigger_type: "pressure", trigger_value: "110")
+    assert_response :unprocessable_entity
+    patch path, params: values.merge(phase: "phase_0", trigger_value: "110")
+    assert_response :unprocessable_entity
+    assert_empty ChecklistVersion.drafts
+
+    patch path, params: values.merge(trigger_value: "110")
+    draft = ChecklistVersion.drafts.sole
+    find = -> { draft.reload.phase(phase)["sections"].find { |entry| entry["title"].start_with?("2.3") } }
+    expected = { "type" => "flight_level", "value" => 110 }
+    assert_equal expected, find.call["trigger"]
+    section = find.call["id"]
+    get path, params: { version: "draft", phase:, section: }
+    assert_select "select[name=trigger_type] option[selected][value=flight_level]"
+    assert_select "input[name=trigger_value][value='110']"
+    get path, params: { version: "draft", phase: }
+    assert_select "li[data-section='#{section}']", text: /FL110/
+
+    patch path, params: { phase:, revision: draft.revision, item: "new", title: "Test", owner: "pilot", row_position: 2 }
+    assert_equal expected, find.call["trigger"]
+    patch path, params: { phase:, revision: draft.revision, section:, title: "2.3 – Renamed", position: 1 }
+    assert_equal expected, find.call["trigger"]
+    patch path, params: { phase:, revision: draft.revision, section:, title: "2.3 – Renamed", position: 1, trigger_type: "", trigger_value: "110" }
+    assert_not find.call.key?("trigger")
+  end
+
   test "saving an unchanged imported heading keeps the published view" do
     sign_in_as_admin users(:julien)
     load Rails.root.join("db/seeds/exowing_v06_fr.rb")

@@ -35,7 +35,8 @@ class ChecklistConfigurationsController < ApplicationController
     first_edit = @version.new_record?
     key = @phase["key"]
     if params[:section].present?
-      @version.revise_section!(key, params[:section], title: params[:title], position: params[:position].to_i, remove: params[:remove] == "1")
+      @version.revise_section!(key, params[:section], title: params[:title], position: params[:position].to_i,
+        trigger: params.key?(:trigger_type) ? { type: params[:trigger_type], value: params[:trigger_value] } : nil, remove: params[:remove] == "1")
     elsif request.format.json?
       @version.move!(key, params.require(:item), params.require(:position), with_headings: params[:with_headings] == true)
       return render json: { revision: @version.revision, draft_url: (draft_path if first_edit && @version.persisted?) }

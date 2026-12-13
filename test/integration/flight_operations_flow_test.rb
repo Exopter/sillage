@@ -130,6 +130,8 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     assert_equal [ 20, 20, 44, 17, 5, 9 ], draft.phases.map { |phase| phase["items"].size }
     assert_equal 115, draft.phases.flat_map { |phase| phase["items"].pluck("id") }.uniq.size
     assert_equal [ "Carnet de route", "Systèmes embarqués" ], draft.phase("phase_0")["items"].pluck("title")[16, 2]
+    triggers = %w[flight_2 flight_3].flat_map { |key| draft.phase(key)["sections"].pluck("trigger") }
+    assert_equal [ [ "height_ft", 3000 ], [ "flight_level", 110 ], [ "flight_level", 140 ] ], triggers.map(&:values)
     park = draft.phase("flight_1")["items"]
     assert_equal "Structure de l'aile", park.first["title"]
     assert_equal [ "Exowing + siège", "Équipement du pilote", "Embarquement, prêt au décollage" ], park.pluck("group").uniq

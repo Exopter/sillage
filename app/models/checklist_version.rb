@@ -13,6 +13,15 @@ class ChecklistVersion < ApplicationRecord
     { "id" => "park.mothership", "title" => "Mothership", "source" => "mothership" }
   ].freeze
 
+  TRIGGERS = {
+    "height_ft" => { label: "Height above landing site (ft)", range: 100..30_000 },
+    "flight_level" => { label: "Flight level", range: 10..300 }
+  }.freeze
+
+  def self.trigger_label(trigger)
+    trigger["type"] == "flight_level" ? format("FL%03d", trigger["value"]) : "#{trigger["value"]} ft"
+  end
+
   def self.baseline
     phases = PREPARATION.map do |key, (number, name)|
       items = FlightProcedures::LISTS.fetch(key).map do |item|
@@ -106,7 +115,7 @@ class ChecklistVersion < ApplicationRecord
     phases.reject { |entry| PREPARATION.key?(entry["key"]) }
   end
 
-  def revise_section!(key, id, title:, position:, remove: false)
+  def revise_section!(key, id, title:, position:, trigger: nil, remove: false)
     raise ActiveRecord::ReadOnlyRecord unless draft?
 
     entry = phase(key)
@@ -118,10 +127,12 @@ class ChecklistVersion < ApplicationRecord
     unless remove
       errors.add(:base, "Enter a section name (up to 200 characters)") unless title.length.in?(1..200)
       errors.add(:base, "Choose a starting item") unless position.between?(1, entry["items"].size + 1)
+      # Without a trigger in the request, the section keeps the one it has.
+      trigger = trigger ? parse_trigger(trigger, entry) : section&.trigger
       raise ActiveRecord::RecordInvalid, self if errors.any?
     end
 
-    layout.revise(section, (title unless remove), position)
+    layout.revise(section, (title unless remove), position, trigger)
     layout.apply
     save_changes!
   end
@@ -178,6 +189,20 @@ class ChecklistVersion < ApplicationRecord
     return if new_record? && phases == self.class.current.phases
 
     save!
+  end
+
+  def parse_trigger(trigger, entry)
+    type = trigger[:type].to_s
+    return if type.blank?
+
+    limits = TRIGGERS[type]&.fetch(:range)
+    value = Integer(trigger[:value].to_s.strip, 10, exception: false)
+    if !limits || PREPARATION.key?(entry["key"])
+      errors.add(:base, "Choose a Display activation for a flight phase")
+    elsif !limits.cover?(value)
+      errors.add(:base, "Enter a whole number from #{limits.min} to #{limits.max} for the Display activation")
+    end
+    { "type" => type, "value" => value }
   end
 
   def edit_item(item, attributes)

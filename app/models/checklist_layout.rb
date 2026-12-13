@@ -1,7 +1,10 @@
 # Headings live between checks, including at the end of an empty phase.
 # Older versions only have a group label on each check.
 class ChecklistLayout
-  Heading = Data.define(:id, :title)
+  # The trigger tells the onboard Display when a climb section becomes active.
+  Heading = Data.define(:id, :title, :trigger) do
+    def initialize(id:, title:, trigger: nil) = super
+  end
 
   attr_reader :rows
 
@@ -10,7 +13,7 @@ class ChecklistLayout
     @rows = phase.fetch("items").dup
     sections = phase["sections"] || inferred_sections
     sections.reverse_each do |section|
-      rows.insert(section.fetch("offset"), Heading.new(section.fetch("id"), section.fetch("title")))
+      rows.insert(section.fetch("offset"), Heading.new(id: section.fetch("id"), title: section.fetch("title"), trigger: section["trigger"]))
     end
     @original_rows = rows.dup
   end
@@ -20,12 +23,12 @@ class ChecklistLayout
   end
 
   def groups
-    result = [ [ nil, [] ] ]
+    result = [ [ nil, [], nil ] ]
     rows.each do |row|
       if row.is_a?(Heading)
-        result << [ row.title, [] ]
+        result << [ row.title, [], row.trigger ]
       else
-        result.last.last << row
+        result.last[1] << row
       end
     end
     result.reject { |title, items| title.nil? && items.empty? }
@@ -39,10 +42,10 @@ class ChecklistLayout
     rows.take_while { |row| row != section }.grep(Hash).size + 1
   end
 
-  def revise(section, title, position)
+  def revise(section, title, position, trigger = section&.trigger)
     return rows.delete(section) unless title
 
-    replacement = Heading.new(section&.id || SecureRandom.uuid, title)
+    replacement = Heading.new(id: section&.id || SecureRandom.uuid, title:, trigger:)
     if section && start_position(section) == position
       rows[rows.index(section)] = replacement
     else
@@ -68,7 +71,7 @@ class ChecklistLayout
     rows.each do |row|
       if row.is_a?(Heading)
         group = row.title
-        sections << { "id" => row.id, "title" => group, "offset" => items.size }
+        sections << { "id" => row.id, "title" => group, "offset" => items.size, "trigger" => row.trigger }.compact
       else
         if group
           row["group"] = group

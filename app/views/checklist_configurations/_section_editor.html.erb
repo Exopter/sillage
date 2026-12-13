@@ -8,6 +8,15 @@
     <% positions = @phase["items"].map.with_index { |item, i| ["#{i + 1} · #{item["title"]}", i + 1] } %>
     <% positions << ["End of phase", positions.size + 1] %>
     <label><span>Start at</span><%= form.select :position, positions, selected: params[:position] || @layout.start_position(@section) %></label>
+    <% unless ChecklistVersion::PREPARATION.key?(@phase["key"]) %>
+      <% trigger = params.key?(:trigger_type) ? { "type" => params[:trigger_type], "value" => params[:trigger_value] } : @section&.trigger || {} %>
+      <div class="workspace-form-grid">
+        <label><span>Activate on the Display at</span>
+          <%= form.select :trigger_type, ChecklistVersion::TRIGGERS.map { |type, details| [details[:label], type] }, { include_blank: "Not shown on the Display", selected: trigger["type"] } %>
+        </label>
+        <label><span>Value</span><%= form.number_field :trigger_value, value: trigger["value"], min: 10, max: 30_000, step: 1, inputmode: "numeric" %></label>
+      </div>
+    <% end %>
     <div class="workspace-actions checklist-editor-actions">
       <%= form.submit "Save", class: "button-primary exds-btn exds-btn--primary" %>
       <%= link_to "Cancel", checklist_configuration_path(phase: @phase["key"], version: @selection), class: "button-secondary exds-btn exds-btn--secondary" %>

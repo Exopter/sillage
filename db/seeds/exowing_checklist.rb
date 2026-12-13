@@ -9,6 +9,12 @@ module ExowingChecklist
         { "id" => "#{version}.#{number}.#{index + 1}", "title" => title, "detail" => detail,
           "group" => group, "owner" => "pilot", "mode" => "manual" }.compact
       end
+      triggers = phase.delete("triggers") or next
+
+      phase["sections"] = ChecklistLayout.new(phase).headings.map do |heading|
+        offset = phase["items"].index { |item| item["group"] == heading.title }
+        { "id" => heading.id, "title" => heading.title, "offset" => offset, "trigger" => triggers[heading.title] }.compact
+      end
     end
   end
 end

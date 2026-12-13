@@ -58,14 +58,15 @@
               <% index = -1 %>
               <% @layout.rows.each do |item| %>
                 <% if item.is_a?(ChecklistLayout::Heading) %>
+                  <% activation = item.trigger && tag.small(ChecklistVersion.trigger_label(item.trigger), class: "workspace-muted", title: "Display activation") %>
                   <li class="checklist-section" data-section="<%= item.id %>">
                     <h3>
                       <% if @editable %>
                         <%= link_to checklist_configuration_path(version: @selection, phase: @phase["key"], section: item.id), aria: { label: "Edit section: #{item.title}" } do %>
-                          <span><%= item.title %></span><%= sillage_icon "pencil", size: 16 %>
+                          <span><%= item.title %></span><span class="workspace-actions"><%= activation %><%= sillage_icon "pencil", size: 16 %></span>
                         <% end %>
                       <% else %>
-                        <span><%= item.title %></span>
+                        <span><%= item.title %><%= activation %></span>
                       <% end %>
                     </h3>
                   </li>

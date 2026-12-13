@@ -108,36 +108,43 @@
     "number": "2",
     "name": "Montée",
     "scope": "De la mise en route de l'hélicoptère à l'altitude de largage.",
+    "triggers": {
+      "2.1 – à 3000 ft AGL": { "type": "height_ft", "value": 3000 },
+      "2.3 – Largage -3000 ft": { "type": "flight_level", "value": 110 }
+    },
     "items": [
       ["Leash aile arrière","Libérée par l'opérateur","2.1 – à 3000 ft AGL"],
       ["Leash aile avant","Libérée par l'opérateur","2.1 – à 3000 ft AGL"],
       ["Mousqueton du parachute de sauvetage de l'aile","Connecté, vérifié visuel et toucher","2.1 – à 3000 ft AGL"],
       ["Annonce de l'opérateur","« LEASHS AILE OFF, MOUSQUETON ON »","2.1 – à 3000 ft AGL"],
       ["Alti sonores","Signal de montée OK","2.1 – à 3000 ft AGL"],
-      ["Altimètres","Vérifiés et corrélés","2.3 – 1000 m (3000 ft) sous l'altitude de largage"],
-      ["Gestion de la température du pilote","OK","2.3 – 1000 m (3000 ft) sous l'altitude de largage"],
-      ["Moufles OTG","Retirées par l'opérateur","2.3 – 1000 m (3000 ft) sous l'altitude de largage"],
-      ["Poignées principales x2","En place","2.3 – 1000 m (3000 ft) sous l'altitude de largage"],
-      ["Poignées de libération et de secours","En place","2.3 – 1000 m (3000 ft) sous l'altitude de largage"],
-      ["Poignée rouge de largage","En place","2.3 – 1000 m (3000 ft) sous l'altitude de largage"],
-      ["Mousqueton parachute de sauvetage de l'aile","Connecté","2.3 – 1000 m (3000 ft) sous l'altitude de largage"],
-      ["Wichard de déconnexion de l'aile","Connectée","2.3 – 1000 m (3000 ft) sous l'altitude de largage"],
-      ["Leashs aile x2","Déconnectées","2.3 – 1000 m (3000 ft) sous l'altitude de largage"],
-      ["Toutes les sangles d'attache","Rangées","2.3 – 1000 m (3000 ft) sous l'altitude de largage"],
-      ["Radio","Vérifiée, lecture 3 sur 5 minimum","2.3 – 1000 m (3000 ft) sous l'altitude de largage"],
-      ["Caméras","ON","2.3 – 1000 m (3000 ft) sous l'altitude de largage"]
+      ["Altimètres","Vérifiés et corrélés","2.3 – Largage -3000 ft"],
+      ["Gestion de la température du pilote","OK","2.3 – Largage -3000 ft"],
+      ["Moufles OTG","Retirées par l'opérateur","2.3 – Largage -3000 ft"],
+      ["Poignées principales x2","En place","2.3 – Largage -3000 ft"],
+      ["Poignées de libération et de secours","En place","2.3 – Largage -3000 ft"],
+      ["Poignée rouge de largage","En place","2.3 – Largage -3000 ft"],
+      ["Mousqueton parachute de sauvetage de l'aile","Connecté","2.3 – Largage -3000 ft"],
+      ["Wichard de déconnexion de l'aile","Connectée","2.3 – Largage -3000 ft"],
+      ["Leashs aile x2","Déconnectées","2.3 – Largage -3000 ft"],
+      ["Toutes les sangles d'attache","Rangées","2.3 – Largage -3000 ft"],
+      ["Radio","Vérifiée, lecture 3 sur 5 minimum","2.3 – Largage -3000 ft"],
+      ["Caméras","ON","2.3 – Largage -3000 ft"]
     ]
   },
   {
     "number": "3",
     "name": "Départ et sortie",
     "scope": "De l'altitude de largage atteinte, sans longes et prêt à sauter, à la sortie du patin.",
+    "triggers": {
+      "Départ et sortie": { "type": "flight_level", "value": 140 }
+    },
     "items": [
-      ["Point et hauteur de largage","Confirmés avec le pilote hélico"],
-      ["Leash pilote","Retirée par l'opérateur au signal du pilote"],
-      ["Signal du pilote hélico","Double OK de tête reçu"],
-      ["Signal de l'opérateur","Double OK de tête reçu"],
-      ["Visière du casque","Fermée"]
+      ["Point et hauteur de largage","Confirmés avec le pilote hélico","Départ et sortie"],
+      ["Leash pilote","Retirée par l'opérateur au signal du pilote","Départ et sortie"],
+      ["Signal du pilote hélico","Double OK de tête reçu","Départ et sortie"],
+      ["Signal de l'opérateur","Double OK de tête reçu","Départ et sortie"],
+      ["Visière du casque","Fermée","Départ et sortie"]
     ]
   },
   {

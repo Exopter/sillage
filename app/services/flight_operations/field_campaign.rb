@@ -102,13 +102,15 @@ module FlightOperations
     end
 
     def phase_payload(phase)
-      items = ChecklistLayout.new(phase).groups.flat_map.with_index do |(group, rows), index|
+      groups = ChecklistLayout.new(phase).groups
+      items = groups.flat_map.with_index do |(group, rows), index|
         rows.map do |item|
           item.slice("id", "title", "detail", "mode", "notePrompt").merge(group:, block: index,
             suggestion: @operation.suggested_value(item), signer: signer(item, phase["key"]))
         end
       end
-      phase.slice("number", "name", "key").merge(items:)
+      # Indexed by the items' block. The app forwards the triggers to the onboard Display.
+      phase.slice("number", "name", "key").merge(items:, sections: groups.map { |title, _, trigger| { title:, trigger: } })
     end
 
     def signer(item, key)
