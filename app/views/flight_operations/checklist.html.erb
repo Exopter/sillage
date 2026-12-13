@@ -5,7 +5,11 @@
     <div><h1><%= @flight.code %> · Checklist</h1><p><%= [ @operation.location, @operation.aircraft&.registration, @operation.mothership, @operation.checklist.label ].compact.join(" · ") %></p></div>
     <%= link_to "Open flight", flight_path(@flight), class: "button-secondary exds-btn exds-btn--secondary" %>
   </header>
-  <p class="workspace-muted">This checklist belongs to this flight only. <%= link_to "Pre-ops and Daily", flight_operation_path(@operation) %> are shared across flights.</p>
+  <% if @operation.checklist.french? %>
+    <p class="workspace-muted">À chaque vol, reprendre les phases 1, 2, 3 et 7. <%= link_to "Équipement pilote et mise en place du matin", flight_operation_path(@operation) %></p>
+  <% else %>
+    <p class="workspace-muted">This checklist belongs to this flight only. <%= link_to "Pre-ops and Daily", flight_operation_path(@operation) %> are shared across flights.</p>
+  <% end %>
   <% phases = @operation.checklist.flight_phases %>
   <% pending = phases.find { |phase| @operation.checks_for(phase["key"], flight: @flight).size < phase["items"].size } %>
   <% phases.each do |phase| %>

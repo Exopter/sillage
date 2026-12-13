@@ -11,6 +11,38 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     sign_in_as @user
   end
 
+  test "French V0.6 replaces local checklists without inheriting signatures" do
+    campaign = create_operation
+    old = campaign.checks.create!(list: "phase_00", item_key: "00.notam", signer_name: "Operator", signed_at: Time.current)
+    2.times { load Rails.root.join("db/seeds/exowing_v06_fr.rb") }
+
+    version = campaign.reload.checklist
+    assert_equal "V0.6", version.label
+    assert_equal version, create_operation.checklist
+    assert_equal %w[00 0 1 2 3 7], version.phases.pluck("number")
+    assert_equal [ 20, 15, 49, 17, 5, 9 ], version.phases.map { |phase| phase["items"].size }
+    items = version.phases.flat_map { |phase| phase["items"] }
+    assert_equal 115, items.pluck("id").uniq.size
+    assert_equal [ "pilot" ], items.pluck("owner").uniq
+    assert_predicate old.reload, :removed_at?
+    assert_empty campaign.checks_for("phase_00")
+
+    get checklist_configuration_path(phase: "flight_4", version: "latest")
+    assert_select "#phases a", count: 6
+    assert_select "#phase-checklist h2", "Phase 00 · Équipement pilote"
+    get flight_operation_path(campaign)
+    assert_select "#phase_0 summary", text: /Mise en place du matin/
+    get procedures_flight_operation_path(campaign)
+    assert_select "h3", "Conditions initiales"
+    assert_select ".flight-operation-block dl dt", count: 115
+    assert_select ".flight-operation-emergency", count: FlightProcedures::EMERGENCIES.size
+    flight = @user.flights.create!(flight_operation: campaign, status: "preparation")
+    get checklist_flight_operation_path(campaign, flight_id: flight.id)
+    assert_select "details.flight-operation-section", count: 4
+    assert_select "#flight_2 .section-eyebrow", count: 2
+    assert_select "#flight_7 summary", text: /Roulage/
+  end
+
   test "campaigns create distinct private folders and default new flights to them" do
     get flight_operations_path
     assert_select ".exds-tab[aria-current=page]", "Campaigns"

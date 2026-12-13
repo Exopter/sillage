@@ -58,7 +58,13 @@ class ChecklistConfigurationsController < ApplicationController
     raise ActiveRecord::RecordNotFound unless @version
 
     @editable = Current.user.admin? && (@version.draft? || (@selection == "latest" && !@draft))
-    @phase = @version.phase(params[:phase] || "phase_00")
+    # A bookmark or a version switch may refer to a phase omitted from this release.
+    key = params[:phase] || "phase_00"
+    @phase = @version.phases.find { |phase| phase["key"] == key }
+    if !@phase && action_name == "show" && params[:item].blank? && ChecklistVersion.baseline.phases.any? { |phase| phase["key"] == key }
+      @phase = @version.phases.first
+    end
+    raise ActiveRecord::RecordNotFound unless @phase
   end
 
   def with_draft

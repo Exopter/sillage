@@ -98,6 +98,10 @@ class ChecklistVersion < ApplicationRecord
     [ ("Phase #{entry["number"]}" if entry["number"].present?), entry["name"] ].compact.join(" · ")
   end
 
+  def french?
+    phases.first&.fetch("locale", nil) == "fr"
+  end
+
   def flight_phases
     phases.reject { |entry| PREPARATION.key?(entry["key"]) }
   end

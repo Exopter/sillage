@@ -7,19 +7,23 @@
 <details class="workspace-panel flight-operation-section" id="<%= list %>" <%= "open" if expanded %>>
   <summary>
     <span class="flight-operation-tick <%= "is-done" if items.any? && done == items.size %>"><%= sillage_icon "check", size: 14 if items.any? && done == items.size %></span>
-    <span class="flight-operation-heading"><strong><%= operation.checklist.title(phase) %></strong><small><%= flight ? "Per flight" : operation_list_note(operation, list, day) %></small></span>
-    <span class="flight-operation-count"><%= done %> of <%= items.size %></span>
+    <span class="flight-operation-heading"><strong><%= operation.checklist.title(phase) %></strong><small><%= flight ? (phase["scope"] || "Per flight") : operation_list_note(operation, list, day) %></small></span>
+    <span class="flight-operation-count"><%= done %> / <%= items.size %></span>
     <%= sillage_icon "chevron-down", size: 16, class_name: "flight-operation-chevron" %>
   </summary>
+  <% if phase["warning"] %><p class="flight-operation-notice is-caution"><%= phase["warning"] %></p><% end %>
   <ul class="flight-operation-lines">
     <% if items.empty? %><li class="flight-operation-line">No items configured for this phase.</li><% end %>
-    <% items.each do |item| %>
+    <% items.each_with_index do |item, index| %>
+      <% if operation.checklist.french? && item["group"] && (index.zero? || item["group"] != items[index - 1]["group"]) %>
+        <li class="section-eyebrow"><%= item["group"] %></li>
+      <% end %>
       <% check = checks[item["id"]] %>
       <% owner = FlightOperationCrewMember.owner(item["owner"]) %>
-      <% role = FlightOperationCrewMember::ROLES.fetch(owner) %>
+      <% role, mode = checklist_metadata(operation.checklist, item) %>
       <% supervised = item["mode"] == "supervised" %>
       <% suggestion = operation.suggested_value(item) unless check %>
-      <% metadata = [ role, operation.crew_names[owner] || "Unassigned", item["mode"].capitalize, ChecklistVersion::SOURCES[item["source"]] ].compact.join(" · ") %>
+      <% metadata = [ role, operation.crew_names[owner] || (operation.checklist.french? ? "Non attribué" : "Unassigned"), mode, ChecklistVersion::SOURCES[item["source"]] ].compact.join(" · ") %>
       <li class="flight-operation-line">
         <% if check %>
           <% skipped = check.skipped_reason.present? %>
@@ -29,7 +33,7 @@
                   aria: { label: "Take back #{item["title"]}" }, title: "Take back this signature",
                   form: { data: { turbo_confirm: "Take back “#{item["title"]}”, signed by #{check.signer_name}?" } } do %><%= mark %><% end %>
           <% else %><%= mark %><% end %>
-          <span class="flight-operation-heading"><strong><%= item["title"] %></strong><small><%= item["detail"] %></small><small><%= metadata %></small>
+          <span class="flight-operation-heading"><strong><%= item["title"] %></strong><small><%= checklist_detail(item) %></small><small><%= metadata %></small>
             <% if skipped %><span class="flight-operation-skip">Skipped: <%= check.skipped_reason %></span><% end %>
             <% if check.note.present? %><span class="flight-operation-note"><%= check.note %></span><% end %>
           </span>
@@ -39,13 +43,13 @@
             <%= form.hidden_field :flight_id, value: flight.id, id: nil if flight %>
             <%= form.hidden_field :list, value: list, id: nil %><%= form.hidden_field :day, value: day&.iso8601, id: nil %><%= form.hidden_field :item_key, value: item["id"], id: nil %>
             <button type="submit" class="flight-operation-tick-button" aria-label="Sign <%= item["title"] %>" title="Sign as <%= signature_name %>"><span class="flight-operation-tick"></span></button>
-            <span class="flight-operation-heading"><strong><%= item["title"] %></strong><small><%= item["detail"] %></small><small><%= metadata %></small></span>
+            <span class="flight-operation-heading"><strong><%= item["title"] %></strong><small><%= checklist_detail(item) %></small><small><%= metadata %></small></span>
             <% if supervised %>
               <%= form.text_field :note, value: suggestion, readonly: true, id: nil, aria: { label: ChecklistVersion::SOURCES[item["source"]] } %>
             <% elsif item["notePrompt"] %><%= form.text_field :note, placeholder: item["notePrompt"], maxlength: 1000, id: nil, aria: { label: "#{item["title"]}: #{item["notePrompt"]}" } %><% end %>
           <% end %>
         <% else %>
-          <span class="flight-operation-tick"></span><span class="flight-operation-heading"><strong><%= item["title"] %></strong><small><%= item["detail"] %></small><small><%= metadata %></small>
+          <span class="flight-operation-tick"></span><span class="flight-operation-heading"><strong><%= item["title"] %></strong><small><%= checklist_detail(item) %></small><small><%= metadata %></small>
             <% if supervised %><span class="flight-operation-note"><%= suggestion.presence || "Waiting for source data" %></span><% end %></span>
         <% end %>
       </li>

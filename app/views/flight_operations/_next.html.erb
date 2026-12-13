@@ -25,6 +25,10 @@
   </section>
 <% else %>
   <% title, detail, action, anchor = FlightOperationsHelper::GATES.fetch(gates.first) %>
+  <% if operation.checklist.french? && ChecklistVersion::PREPARATION.key?(anchor) %>
+    <% phase = operation.checklist.phase(anchor) %>
+    <% title, detail, action = phase["name"], phase["scope"], "Continuer la phase #{phase["number"]}" %>
+  <% end %>
   <section class="workspace-panel flight-operation-next">
     <div><span class="section-eyebrow">Next, before F<%= operation.next_number %></span><h2><%= title %></h2><p><%= detail %></p></div>
     <a href="#<%= anchor %>" class="button-primary exds-btn exds-btn--primary" data-action="operation-live#reveal"><%= action %></a>

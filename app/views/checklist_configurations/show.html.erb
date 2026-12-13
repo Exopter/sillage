@@ -2,7 +2,7 @@
 <section class="flight-operation">
   <%= render "flight_operations/tabs" %>
   <%= render "versions" %>
-  <% groups = @version.phases.partition { |phase| ChecklistVersion::PREPARATION.key?(phase["key"]) }.zip(["Preparation", "Every flight"]) %>
+  <% groups = @version.phases.partition { |phase| ChecklistVersion::PREPARATION.key?(phase["key"]) }.zip(@version.french? ? ["Préparation", "À chaque vol"] : ["Preparation", "Every flight"]) %>
   <div>
     <%= form_with url: checklist_configuration_path, method: :get, class: "hangar-fleet-select", data: { controller: "auto-submit" } do %>
       <%= hidden_field_tag :version, @selection, id: nil %>
@@ -39,11 +39,12 @@
                 <%= link_to "Add item", checklist_configuration_path(version: @selection, phase: @phase["key"], item: "new"), class: "button-secondary exds-btn exds-btn--secondary" %>
               <% end %>
             </div>
-            <p class="workspace-muted"><%= case @phase["key"]
+            <p class="workspace-muted"><%= @phase["scope"] || case @phase["key"]
               when "phase_00" then "Once per operation. Check NOTAMs 48 hours before the start and confirm authorizations."
               when "phase_0" then "Once at the start of each local day, shared by every flight that day."
               else "A fresh checklist for each flight, from Park through Debrief."
             end %></p>
+            <% if @phase["warning"] %><p class="flight-operation-notice is-caution"><%= @phase["warning"] %></p><% end %>
             <% sortable = @editable && @phase["items"].size > 1 %>
             <ul class="flight-operation-lines" data-controller="<%= "checklist-sort" if sortable %>"
                 data-phase="<%= @phase["key"] %>" data-revision="<%= @version.revision %>" data-url="<%= checklist_configuration_path %>">

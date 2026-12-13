@@ -29,7 +29,26 @@ module FlightOperationsHelper
     [ name, (l(local, format: "%-d %b") unless local.to_date == operation.today), local.strftime("%H:%M") ].compact.join(" · ")
   end
 
+  def checklist_metadata(version, item)
+    role = FlightOperationCrewMember.owner(item["owner"])
+    if version.french?
+      owner = { "pilot" => "Pilote", "maintenance" => "Ingénieur", "flightOperator" => "Opérateur" }.fetch(role)
+      [ owner, item["mode"] == "manual" ? "Manuel" : "Supervisé" ]
+    else
+      [ FlightOperationCrewMember::ROLES.fetch(role), item["mode"].capitalize ]
+    end
+  end
+
+  def checklist_detail(item)
+    safe_join(item["detail"].to_s.lines(chomp: true), tag.br)
+  end
+
   def operation_list_note(operation, list, day)
+    if operation.checklist.french?
+      return "Préparation personnelle avant la campagne" if list == "phase_00"
+      return "Valable le #{day.strftime("%d/%m/%Y")} · #{operation.time_zone}"
+    end
+
     case list
     when "phase_00" then "Once per operation · NOTAMs 48 h before start (#{l(operation.starts_on - 2, format: "%-d %b")})"
     when "phase_0" then "Valid for #{l(day, format: "%a %-d %b")} · #{operation.time_zone}"
