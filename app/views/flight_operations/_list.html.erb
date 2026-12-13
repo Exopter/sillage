@@ -53,7 +53,10 @@
             <% elsif item["notePrompt"] %><%= form.text_field :note, placeholder: item["notePrompt"], maxlength: 1000, id: nil, aria: { label: "#{item["title"]}: #{item["notePrompt"]}" } %><% end %>
           <% end %>
         <% else %>
-          <span class="flight-operation-tick"></span><span class="flight-operation-heading"><strong><%= item["title"] %></strong><small><%= checklist_detail(item) %></small><small><%= metadata %></small>
+          <% reason = if !editable then "Read only"
+             elsif operation.owns_item?(item, Current.user) then "Waiting for source data"
+             else "Reserved for #{metadata}" end %>
+          <span class="flight-operation-tick is-locked" role="img" aria-label="<%= reason %>" title="<%= reason %>"></span><span class="flight-operation-heading"><strong><%= item["title"] %></strong><small><%= checklist_detail(item) %></small><small><%= metadata %></small>
             <% if supervised %><span class="flight-operation-note"><%= suggestion.presence || "Waiting for source data" %></span><% end %></span>
         <% end %>
       </li>
