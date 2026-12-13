@@ -158,6 +158,22 @@ class Assembly < ApplicationRecord
     update!(imu_zero_history: imu_zero_history + [ entry.compact_blank.merge("quaternion" => entry["quaternion"]) ])
   end
 
+  # A zero measured earlier by an onboard Display. Phones send theirs once online, in any order:
+  # the mounting and the zero take their place in time, and the latest ones stay active.
+  def record_measured_imu_zero!(quaternion, profile:, at:, user:, device_id:)
+    with_lock do
+      unless imu_mount_profile_at(at) == profile
+        self.imu_mount_history = in_time_order(imu_mount_history + [ { "profile" => profile, "effective_at" => at.iso8601(6) } ])
+        self.imu_mount_profile = imu_mount_history.last.fetch("profile")
+      end
+      angles = quaternion ? Imu::Mount.euler(quaternion).slice("roll", "pitch") : {}
+      entry = angles.merge("quaternion" => quaternion, "mount_profile" => profile, "device_id" => device_id,
+        "user_id" => user.id, "user_name" => user.full_name, "effective_at" => at.iso8601(6))
+      self.imu_zero_history = in_time_order(imu_zero_history + [ entry ]) unless imu_zero_history.include?(entry)
+      save!
+    end
+  end
+
   def selection_label
     controlled_fdr? ? display_name : "#{name} · #{identity_label}"
   end
@@ -260,8 +276,12 @@ class Assembly < ApplicationRecord
     imu_mount_history.reverse.find { |change| Time.iso8601(change.fetch("effective_at")) <= time }
   end
 
+  def in_time_order(history)
+    history.each_with_index.sort_by { |change, index| [ Time.iso8601(change.fetch("effective_at")), index ] }.map(&:first)
+  end
+
   def record_imu_mount_change
-    return unless will_save_change_to_imu_mount_profile?
+    return if !will_save_change_to_imu_mount_profile? || will_save_change_to_imu_mount_history?
     effective_at = Time.current.iso8601(6)
     self.imu_mount_history = imu_mount_history + [ { "profile" => imu_mount_profile, "effective_at" => effective_at } ]
     # A zero belongs to the mounting it was measured in.

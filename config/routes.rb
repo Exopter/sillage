@@ -136,6 +136,7 @@ Rails.application.routes.draw do
           get "avatars/:avatar_id", action: :avatar, as: :avatar, on: :member
           get "display-pass", action: :display_pass, as: :display_pass, on: :member
         end
+        resources :imu_zeros, only: :create, path: "imu-zeros"
         get "firmware/image", to: "firmware_releases#download", as: :firmware_image
         get "firmware/latest", to: "firmware_releases#latest", as: :latest_firmware
       end
