@@ -5,7 +5,7 @@
   <button type="button" class="<%= local_assigns.fetch(:trigger_class, "button-secondary exds-btn exds-btn--secondary is-compact") %>" data-action="equipment-picker#open"<% if usable.empty? %> disabled title="<%= local_assigns.fetch(:empty, "Nothing available") %>"<% end %>>
     <% if local_assigns[:icon] %><%= sillage_icon local_assigns[:icon], size: 16 %><% end %><span><%= trigger %></span>
   </button>
-  <dialog class="hangar-picker-dialog" aria-label="<%= title %>" data-equipment-picker-target="dialog" data-action="click->equipment-picker#backdrop">
+  <dialog class="hangar-picker-dialog" aria-label="<%= title %>" data-equipment-picker-target="dialog">
     <%= form_with url:, method: local_assigns.fetch(:method, :post), class: "hangar-picker-form", data: { turbo_frame: "_top" } do |form| %>
       <% local_assigns.fetch(:hidden, {}).each do |name, value| %><%= hidden_field_tag name, value, id: nil %><% end %>
       <div data-equipment-picker-target="fields"></div>

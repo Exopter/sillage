@@ -20,9 +20,6 @@ export default class extends TypedController {
 
   close() { this.dialogTarget.close() }
 
-  /** @param {MouseEvent} event */
-  backdrop(event) { if (event.target === this.dialogTarget) this.close() }
-
   /** @param {Event} event */
   kind(event) {
     this.wanted = /** @type {HTMLElement} */ (event.currentTarget).dataset.kind || ""
