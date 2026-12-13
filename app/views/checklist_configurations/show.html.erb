@@ -2,7 +2,7 @@
 <section class="flight-operation">
   <%= render "flight_operations/tabs" %>
   <header class="exds-page-header">
-    <div><h1>Checklists</h1><p><%= @version.label %> · Changes apply to new operations. Existing operations keep their version.</p></div>
+    <div><h1>Checklists</h1><p><span id="checklist-version"><%= @version.label %></span> · Changes apply to new operations. Existing operations keep their version.</p></div>
   </header>
   <% groups = @version.phases.partition { |phase| ChecklistVersion::PREPARATION.key?(phase["key"]) }.zip(["Preparation", "Every flight"]) %>
   <div>
@@ -45,10 +45,20 @@
               when "phase_0" then "Once at the start of each local day, shared by every flight that day."
               else "A fresh checklist for each flight, from Park through Debrief."
             end %></p>
-            <ul class="flight-operation-lines">
+            <% sortable = Current.user.admin? && @phase["items"].size > 1 %>
+            <ul class="flight-operation-lines" data-controller="<%= "checklist-sort" if sortable %>"
+                data-phase="<%= @phase["key"] %>" data-revision="<%= @version.id %>" data-url="<%= checklist_configuration_path %>">
               <% @phase["items"].each_with_index do |item, index| %>
                 <% editable = Current.user.admin? && item["mode"] == "manual" %>
-                <li>
+                <li class="checklist-sort-row" data-item="<%= item["id"] %>">
+                  <% if sortable %>
+                    <button class="checklist-sort-handle" type="button" aria-label="Move <%= item["title"] %>" title="Drag to reorder or use the up and down arrow keys"
+                            data-action="pointerdown->checklist-sort#start keydown->checklist-sort#move">
+                      <svg aria-hidden="true" width="18" height="22" viewBox="0 0 18 22" fill="currentColor">
+                        <% [5, 11, 17].each do |y| %><circle cx="6" cy="<%= y %>" r="1.7"/><circle cx="12" cy="<%= y %>" r="1.7"/><% end %>
+                      </svg>
+                    </button>
+                  <% end %>
                   <% if editable %>
                     <%= link_to checklist_configuration_path(phase: @phase["key"], item: item["id"]), class: "flight-operation-line flight-operation-link" do %>
                       <%= render "item", item:, index:, editable: %>
@@ -59,10 +69,11 @@
                 </li>
               <% end %>
             </ul>
+            <p id="sort-status" role="status" class="sr-only"></p>
             <% if @phase["items"].empty? %><p class="workspace-muted">No items in this phase yet.</p><% end %>
           </section>
         <% end %>
-        <p class="workspace-muted">Supervised items are defined in code. Only admins can edit manual items.</p>
+        <p class="workspace-muted">Admins can reorder all items and edit manual items. Supervised checks are defined in code.</p>
       </div>
     </div>
   </div>

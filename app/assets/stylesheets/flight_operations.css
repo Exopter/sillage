@@ -104,6 +104,43 @@ details[open] > summary > .flight-operation-chevron { transform: rotate(180deg);
 .flight-operation-heading strong { color: var(--text-strong); font-size: var(--fs-text); }
 .flight-operation-heading small { color: var(--text-muted); font-size: var(--fs-sm); line-height: 1.4; }
 
+.checklist-sort-row {
+  display: flex;
+  align-items: center;
+  position: relative;
+  gap: var(--sp-2);
+}
+.checklist-sort-row .flight-operation-line { min-width: 0; flex-wrap: nowrap; overflow-wrap: anywhere; }
+.checklist-sort-handle {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  min-height: 44px;
+  border: 0;
+  border-radius: var(--radius-compact);
+  color: var(--text-muted);
+  background: transparent;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.checklist-sort-handle:is(:hover, :focus-visible), .checklist-sort-row.is-dragging { background: var(--surface-selected); }
+.checklist-sort-row.is-dragging .checklist-sort-handle { cursor: grabbing; }
+.checklist-sort-row[data-drop]::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: -2px;
+  height: 3px;
+  background: var(--selection-marker);
+  pointer-events: none;
+}
+.checklist-sort-row[data-drop="after"]::after { top: auto; bottom: -2px; }
+@media (pointer: coarse) {
+  .checklist-sort-handle { width: 44px; }
+}
+
 .flight-operation-lines { margin: 0; padding: 0; list-style: none; }
 .flight-operation-lines > li + li { border-top: 1px solid var(--border-rule); }
 

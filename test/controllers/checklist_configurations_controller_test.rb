@@ -1,0 +1,48 @@
+require "test_helper"
+
+class ChecklistConfigurationsControllerTest < ActionDispatch::IntegrationTest
+  test "an admin can move a manual item without editing its contents or older operations" do
+    sign_in_as_admin users(:julien)
+    before = ChecklistVersion.current.phase("phase_00")["items"]
+    path = checklist_configuration_path
+    get path
+    assert_select ".checklist-sort-handle", count: before.size
+    move = { phase: "phase_00", revision: "", item: before.first["id"], position: 3 }
+    patch path, params: move, as: :json
+    assert_response :success
+    assert_equal ChecklistVersion.last.id, response.parsed_body["revision"]
+    assert_equal [ before[1], before[2], before.first, *before.drop(3) ], ChecklistVersion.current.phase("phase_00")["items"]
+    patch path, params: move, as: :json
+    assert_response :conflict
+    assert_equal 1, ChecklistVersion.count
+  end
+
+  test "admins can move supervised items across manual items while the content stays fixed" do
+    path = checklist_configuration_path
+    move = { phase: "flight_1", revision: "", item: "park.wing", position: 3 }
+    sign_in_as_admin users(:julien)
+    get path, params: { phase: "flight_1" }
+    assert_select "li[data-item='park.wing'] button.checklist-sort-handle"
+    assert_select "li[data-item='park.wing'] a", count: 0
+    items = ChecklistVersion.current.phase("flight_1")["items"]
+    patch path, params: move.merge(position: 0), as: :json
+    assert_response :bad_request
+    patch path, params: move.merge(item: "unknown"), as: :json
+    assert_response :not_found
+    patch path, params: move, as: :json
+    assert_response :success
+    assert_equal [ items[1], items[2], items[0] ], ChecklistVersion.current.phase("flight_1")["items"].first(3)
+  end
+
+  test "operators cannot reorder any checklist" do
+    path = checklist_configuration_path
+    user = users(:operator)
+    user.update!(role: "operator")
+    sign_in_as user
+    get path
+    assert_select ".checklist-sort-handle", count: 0
+    patch path, params: { phase: "flight_1", revision: "", item: "park.wing", position: 4 }, as: :json
+    assert_response :forbidden
+    assert_empty ChecklistVersion.all
+  end
+end

@@ -20,10 +20,17 @@ class ChecklistConfigurationsController < ApplicationController
       ChecklistVersion.connection.execute("LOCK TABLE checklist_versions IN SHARE ROW EXCLUSIVE MODE")
       current = ChecklistVersion.current
       if params[:revision] != current.id.to_s
+        return head :conflict if request.format.json?
+
         return redirect_to checklist_configuration_path, alert: "Configuration changed. Review the latest version before saving."
       end
 
       version = ChecklistVersion.new(author: Current.user, phases: current.phases.deep_dup)
+      if request.format.json?
+        version.move!(key, item_id, params.require(:position))
+        return render json: { revision: version.id, label: version.label }
+      end
+
       attributes = params.permit(:title, :detail, :owner, :position, :note_prompt)
       version.revise!(key, attributes, item_id:, remove: params[:remove] == "1")
       redirect_to checklist_configuration_path(phase: key), status: :see_other, notice: "#{version.label} saved for new operations."

@@ -61,6 +61,18 @@ class ChecklistVersion < ApplicationRecord
     phases.reject { |entry| PREPARATION.key?(entry["key"]) }
   end
 
+  def move!(key, item_id, position)
+    raise ActiveRecord::ReadOnlyRecord if persisted?
+
+    items = phase(key).fetch("items")
+    source = items.index { |item| item["id"] == item_id }
+    raise ActiveRecord::RecordNotFound unless source
+    raise ActionController::BadRequest unless position.is_a?(Integer) && position.between?(1, items.size)
+
+    items.insert(position - 1, items.delete_at(source))
+    save!
+  end
+
   def revise!(key, attributes, item_id:, remove: false)
     raise ActiveRecord::ReadOnlyRecord if persisted?
 
