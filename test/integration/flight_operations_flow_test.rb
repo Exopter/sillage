@@ -151,7 +151,7 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
       location: "Zone", aircraft: @wing, mothership: "Carrier", created_by: @user)
     path = prepare_flight_operation_path(campaign)
     get flight_operation_path(campaign)
-    assert_select "#flights button[aria-controls=prepare-flight]", text: /Prepare new flight/
+    assert_select "#flights .workspace-panel-header h2 + .workspace-actions button[aria-controls=prepare-flight]", text: /Prepare new flight/
     assert_select "#prepare-flight form[action=?] input[type=date][min=?][max=?]", path, Date.current.iso8601, Date.tomorrow.iso8601
     assert_no_difference "Flight.count" do
       post path, params: { flight: { flown_on: Date.yesterday } }, headers: { "Accept" => "text/vnd.turbo-stream.html" }
@@ -187,7 +187,7 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     assert_equal [ @user, "First flights", "private" ], [ folder.user, folder.name, folder.visibility ]
     assert_equal "First flights (2)", FlightOperation.create!(**attributes, created_by: @user).flight_folder.name
     get flight_operation_path(campaign)
-    assert_select "#flights .workspace-panel-header a[href=?][aria-label='Open folder'] svg", flights_path(folder: folder.id)
+    assert_select "#flights .workspace-panel-header a.exds-iconbtn--outline[href=?][aria-label='Open folder'] svg", flights_path(folder: folder.id)
     get new_flight_path(intent: "prepare", flight_operation_id: campaign.id)
     assert_select "#flight_folder_id option[selected][value=?]", folder.id.to_s
     post flights_path, params: { intent: "prepare", flight: { flight_operation_id: campaign.id, flown_on: Date.current } }

@@ -2,18 +2,24 @@
 <section class="workspace-panel" id="flights" data-controller="flight-checklist">
   <div class="workspace-panel-header">
     <h2>Flights · <%= operation.test_flights.size + other_flights.size %></h2>
-    <% if operation.flight_folder&.visible_to?(Current.user) %>
-      <%= link_to flights_path(folder: operation.flight_folder.id), class: "exds-iconbtn exds-iconbtn--ghost", title: "Open folder", aria: { label: "Open folder" } do %>
-        <%= sillage_icon "folder", size: 18 %>
-      <% end %>
+    <% can_prepare = !operation.closed? && operation.aircraft.present? %>
+    <% show_folder = operation.flight_folder&.visible_to?(Current.user) %>
+    <% if can_prepare || show_folder %>
+      <div class="workspace-actions">
+        <% if can_prepare %>
+          <button type="button" class="button-secondary exds-btn exds-btn--secondary exds-btn--sm" aria-haspopup="dialog" aria-controls="prepare-flight" data-action="operation-live#openDialog">
+            <%= sillage_icon "plus", size: 16 %> Prepare new flight
+          </button>
+        <% end %>
+        <% if show_folder %>
+          <%= link_to flights_path(folder: operation.flight_folder.id), class: "exds-iconbtn exds-iconbtn--outline exds-iconbtn--sm", title: "Open folder", aria: { label: "Open folder" } do %>
+            <%= sillage_icon "folder", size: 16 %>
+          <% end %>
+        <% end %>
+      </div>
     <% end %>
   </div>
-  <% if !operation.closed? && operation.aircraft %>
-    <button type="button" class="button-secondary exds-btn exds-btn--secondary exds-btn--sm" aria-haspopup="dialog" aria-controls="prepare-flight" data-action="operation-live#openDialog">
-      <%= sillage_icon "plus", size: 16 %> Prepare new flight
-    </button>
-    <%= render "prepare_flight", operation: %>
-  <% end %>
+  <%= render "prepare_flight", operation: operation if can_prepare %>
   <% if operation.test_flights.any? || other_flights.any? %>
     <ul class="flight-operation-lines">
       <% operation.test_flights.sort_by(&:started_at).reverse_each do |flight| %>
