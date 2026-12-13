@@ -15,6 +15,8 @@ class FlightOperation < ApplicationRecord
   validate :validate_plan, if: :planning?
   belongs_to :created_by, class_name: "User", optional: true
   has_many :crew_members, class_name: "FlightOperationCrewMember", dependent: :destroy, inverse_of: :flight_operation
+  has_many :followers, class_name: "FlightOperationFollower", dependent: :destroy, inverse_of: :flight_operation
+  has_many :team, through: :followers, source: :user
   has_many :checks, class_name: "FlightOperationCheck", dependent: :destroy, inverse_of: :flight_operation
   has_many :procedure_approvals, class_name: "FlightProcedureApproval", dependent: :destroy, inverse_of: :flight_operation
   has_many :wing_releases, dependent: :destroy, inverse_of: :flight_operation
@@ -36,6 +38,9 @@ class FlightOperation < ApplicationRecord
 
   scope :open, -> { where(closed_at: nil) }
   scope :ordered, -> { order(starts_on: :desc, id: :desc) }
+  scope :followed_by, ->(user) { where(id: FlightOperationFollower.where(user:).select(:flight_operation_id)) }
+  # Operators work on every campaign; everyone else reads the ones whose team they are on.
+  scope :visible_to, ->(user) { user&.operations_access? ? all : followed_by(user) }
 
   def sync_campaign_folder!
     folder = flight_folder || build_flight_folder(user: created_by)
@@ -269,8 +274,18 @@ class FlightOperation < ApplicationRecord
       "wing_release" => current_release(now).present? }.reject { |_, done| done }.keys
   end
 
+  def followed_by?(user)
+    user.present? && followers.any? { |follower| follower.user_id == user.id }
+  end
+
+  # The team sees the progress of every flight of the campaign. The flight itself, with its
+  # recording and comments, keeps its own visibility.
+  def flights_followed_by(user)
+    followed_by?(user) ? flights : flights.visible_to(user)
+  end
+
   def flight_count(user)
-    test_flights.size + flights.visible_to(user).where.not(id: test_flights.where.not(flight_id: nil).select(:flight_id)).count
+    test_flights.size + flights_followed_by(user).where.not(id: test_flights.where.not(flight_id: nil).select(:flight_id)).count
   end
 
   def next_number

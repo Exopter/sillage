@@ -2,7 +2,7 @@
 <% active = operation.active_flight %>
 <% if operation.closed? %>
   <section class="workspace-panel flight-operation-next">
-    <div><span class="section-eyebrow">Closed</span><h2><%= pluralize(operation.flight_count(Current.user), "flight") %> linked</h2><p>The records stay here. Reopen the operation to add to them.</p></div>
+    <div><span class="section-eyebrow">Closed</span><h2><%= pluralize(operation.flight_count(Current.user), "flight") %> linked</h2><p>The records stay here.<%= " Reopen the operation to add to them." if can_manage_operations? %></p></div>
   </section>
 <% elsif active %>
   <% state = active.state %>
@@ -15,7 +15,7 @@
       <h2><%= state.ended? ? "Debrief #{active.title}" : "#{active.title} · #{FlightProcedures::PHASES.dig(state.phase, "name")}" %></h2>
       <p><%= detail %></p>
     </div>
-    <%= link_to state.ended? ? "Write the debrief" : "Follow the flight", flight_operation_test_flight_path(operation, active), class: "button-primary exds-btn exds-btn--primary" %>
+    <%= link_to !state.ended? ? "Follow the flight" : can_manage_operations? ? "Write the debrief" : "View the flight", flight_operation_test_flight_path(operation, active), class: "button-primary exds-btn exds-btn--primary" %>
     <%= render("test_flights/phases", state:) unless state.ended? %>
   </section>
 <% elsif gates.empty? %>
@@ -36,6 +36,8 @@
     <div><span class="section-eyebrow">Next, before F<%= operation.next_number %></span><h2><%= title %></h2><p><%= detail %></p></div>
     <% if (waiting_for = gate_waiting_for(operation, gates.first)) %>
       <button type="button" class="button-secondary exds-btn exds-btn--secondary" disabled>Waiting for <%= waiting_for %></button>
+    <% elsif !can_manage_operations? %>
+      <%# The team follows: the next action belongs to the crew. %>
     <% elsif anchor == "wing_release" && (wing = operation.wing) %>
       <%= link_to "Open in Hangar", hangar_assembly_path(wing, campaign_id: operation.id, anchor: "wing-service"), class: "button-primary exds-btn exds-btn--primary" %>
     <% elsif anchor == "procedures" %>

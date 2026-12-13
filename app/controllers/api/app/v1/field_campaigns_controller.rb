@@ -5,7 +5,7 @@ module Api
         before_action :set_campaign, except: :index
 
         rescue_from FlightOperations::FieldCampaign::Forbidden, ActiveRecord::RecordNotFound do
-          render_error :forbidden, "forbidden", "Campaign unavailable. Check your crew assignment."
+          render_error :forbidden, "forbidden", "Campaign unavailable. Check your crew or team assignment."
         end
 
         rescue_from FlightOperations::FieldCampaign::Conflict, ActiveRecord::RecordNotUnique do
@@ -17,10 +17,11 @@ module Api
         end
 
         def index
-          records = FlightOperation.open.ordered.where(id: FlightOperationCrewMember.where(user: current_user).select(:flight_operation_id))
+          records = FlightOperation.open.where(id: FlightOperationCrewMember.where(user: current_user).select(:flight_operation_id))
+            .or(FlightOperation.open.followed_by(current_user)).ordered
           render json: { campaigns: records.filter_map do |operation|
             campaign = FlightOperations::FieldCampaign.new(operation, current_user)
-            campaign.summary if campaign.roles.any?
+            campaign.summary if campaign.readable?
           end }
         end
 

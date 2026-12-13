@@ -5,7 +5,7 @@
   <%= link_to @operation.name, flight_operation_path(@operation), class: "exds-back-link" %>
   <header class="exds-page-header">
     <div><h1><%= @flight.code %> · Checklist</h1><p><%= [ @flight.location, @operation.aircraft&.registration, @operation.mothership, checklist.label ].compact.join(" · ") %></p></div>
-    <%= link_to "Open flight", flight_path(@flight), class: "button-secondary exds-btn exds-btn--secondary" %>
+    <%= link_to "Open flight", flight_path(@flight), class: "button-secondary exds-btn exds-btn--secondary" if @flight.visible_to?(Current.user) %>
   </header>
   <%= turbo_frame_tag "flight-checklist", target: ("_top" unless turbo_frame_request?) do %>
     <% if turbo_frame_request? && flash[:alert] %><p class="workspace-errors" role="alert"><%= flash[:alert] %></p><% end %>

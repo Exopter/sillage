@@ -22,17 +22,28 @@ module RoleAccess
     "flight_video_uploads" => %w[create sign complete],
     "tunnel_videos" => %w[destroy]
   }.freeze
+  # Open to someone on the team of a campaign. Each controller scopes to the campaigns they follow.
+  TEAM_ACTIONS = {
+    "flight_operations" => %w[index show state procedures checklist],
+    "test_flights" => %w[show]
+  }.freeze
   ACCOUNT_CONTROLLERS = %w[sessions passwords invitations profiles two_factor/setups two_factor/challenges flight_club/welcomes flight_club/memberships].freeze
 
   included do
     before_action :enforce_role_access
-    helper_method :can_manage_operations?, :can_access_signal?, :can_manage_flight?
+    helper_method :can_manage_operations?, :can_access_signal?, :can_manage_flight?, :can_follow_campaigns?
   end
 
   private
 
   def can_manage_operations?
     Current.user&.operations_access? == true
+  end
+
+  def can_follow_campaigns?
+    return @can_follow_campaigns if defined?(@can_follow_campaigns)
+
+    @can_follow_campaigns = can_manage_operations? || (Current.user.present? && FlightOperation.followed_by(Current.user).exists?)
   end
 
   def can_access_signal?
@@ -51,6 +62,7 @@ module RoleAccess
     return if FLIGHT_ACTIONS.fetch(controller_path, []).include?(action_name)
     return if (request.get? || request.head?) && READ_ACTIONS.fetch(controller_path, []).include?(action_name) &&
       (!controller_path.start_with?("signal") || can_access_signal?)
+    return if (request.get? || request.head?) && TEAM_ACTIONS.fetch(controller_path, []).include?(action_name) && can_follow_campaigns?
 
     deny_role_access
   end

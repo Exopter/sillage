@@ -141,7 +141,7 @@
   --display-horizon-ground: #050a0c;
   --display-horizon-line: var(--ex-instrument-line); /* @kind color */
   --display-brand: var(--ex-white); /* @kind color */
-  --surface-selected: rgba(98, 102, 74, 0.08);
+  --surface-selected: rgba(86, 97, 58, 0.08);
   --selection-marker: var(--ex-khaki-600); /* @kind color */
 
   --state-ready:   var(--ex-field-500);
@@ -196,7 +196,7 @@
   --status-nominal-text: var(--ex-nominal-500); /* @kind color */
   --status-info-text: #91cfff; /* @kind color */
   --ex-sky-100: #102936;
-  --surface-selected: rgba(181, 185, 154, 0.10);
+  --surface-selected: rgba(176, 189, 138, 0.10);
   --selection-marker: var(--ex-khaki-300); /* @kind color */
   --state-ready: var(--ex-hud-green);
   --state-live: var(--ex-khaki-300);

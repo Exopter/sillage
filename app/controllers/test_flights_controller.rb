@@ -26,7 +26,7 @@ class TestFlightsController < ApplicationController
   private
 
   def set_flight
-    @operation = FlightOperation.includes(:aircraft, crew_members: :user).find(params[:flight_operation_id])
+    @operation = FlightOperation.visible_to(Current.user).includes(:aircraft, crew_members: :user).find(params[:flight_operation_id])
     @test_flight = @operation.test_flights.includes(:actions, :results, :flight).find(params[:id])
   end
 

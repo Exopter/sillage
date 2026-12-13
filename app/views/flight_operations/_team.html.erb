@@ -1,0 +1,12 @@
+<%# People who follow the campaign without a role in it. %>
+<% team = operation.team.sort_by { |member| signature_name(member).downcase } %>
+<% if editable || team.any? %>
+  <div class="campaign-team">
+    <span class="campaign-team-label">Team</span>
+    <span class="<%= team.any? ? "campaign-team-names" : "workspace-muted" %>"><%= team.any? ? team.map { |member| signature_name(member) }.join(", ") : "No one yet" %></span>
+    <% if editable %>
+      <button type="button" class="exds-iconbtn exds-iconbtn--ghost" aria-label="Edit team" title="Edit team"
+              aria-haspopup="dialog" aria-controls="team-editor" data-action="operation-live#openDialog"><%= sillage_icon "users", size: 16 %></button>
+    <% end %>
+  </div>
+<% end %>

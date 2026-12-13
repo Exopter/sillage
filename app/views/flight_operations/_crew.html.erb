@@ -27,6 +27,7 @@
       <dd><%= names[role].presence || "Unassigned" %><% if editable && !optional && names[role].present? && !qualified.include?(role) %> <span class="crew-reassign">Reassign</span><% end %></dd>
     <% end %>
   </dl>
+  <%= render "team", operation:, editable: %>
   <% if editable %>
     <dialog id="crew-editor" class="workspace-dialog" aria-labelledby="crew-title">
       <div class="workspace-dialog-head">

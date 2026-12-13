@@ -3,7 +3,7 @@
   <meta name="turbo-refresh-method" content="morph">
   <meta name="turbo-refresh-scroll" content="preserve">
 <% end %>
-<% open = !@operation.closed? %>
+<% open = !@operation.closed? && can_manage_operations? %>
 <% gates = @operation.gates %>
 <section class="flight-operation" data-controller="operation-live" data-operation-live-url-value="<%= state_flight_operation_path(@operation, format: :json) %>"
   data-operation-live-revision-value="<%= @operation.revision %>" data-operation-live-wing-value="<%= @operation.wing_revision %>" data-operation-live-day-value="<%= @operation.today.iso8601 %>" data-operation-live-weather-value="<%= @operation.forecast.version %>">
@@ -18,7 +18,9 @@
         <%= sillage_icon "list-checks", size: 18 %> Checklists
       <% end %>
       <%= link_to "Edit", edit_flight_operation_path(@operation), class: "button-secondary exds-btn exds-btn--secondary" if open %>
-      <% if open %>
+      <% if !can_manage_operations? %>
+        <span class="workspace-status"><%= sillage_icon "users", size: 14 %> Team · Read only</span>
+      <% elsif open %>
         <%= button_to "Close", close_flight_operation_path(@operation), method: :patch, class: "button-secondary exds-btn exds-btn--secondary",
               form: { data: { turbo_confirm: "Close #{@operation.name}? Phones can no longer add to it. You can reopen it." } } %>
       <% else %>
@@ -32,6 +34,8 @@
     <%= render "wing", operation: @operation, editable: open %>
     <%= render "approvals", operation: @operation, editable: open %>
   </div>
+
+  <%= render "team_editor", operation: @operation if open %>
 
   <%= render "next", operation: @operation, gates: gates %>
 

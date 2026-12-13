@@ -1,12 +1,17 @@
 import { Controller } from "@hotwired/stimulus"
 
-/** @typedef {{id: number, email: string}} Member */
-/** @typedef {{searchTarget: HTMLInputElement, resultsTarget: HTMLElement, statusTarget: HTMLElement, listTarget: HTMLElement, emptyTarget: HTMLElement, templateTarget: HTMLTemplateElement, urlValue: string, folderValue: string}} Bindings */
+/** @typedef {{id: number, email: string, name?: string | null}} Member */
+/** @typedef {{searchTarget: HTMLInputElement, resultsTarget: HTMLElement, statusTarget: HTMLElement, listTarget: HTMLElement, emptyTarget: HTMLElement, templateTarget: HTMLTemplateElement, urlValue: string, folderValue: string, saveValue: string, promptValue: string}} Bindings */
 const TypedController = /** @type {new (context: import('@hotwired/stimulus').Context) => Controller<HTMLElement> & Bindings} */ (/** @type {unknown} */ (Controller))
 
 export default class extends TypedController {
   static targets = ["search", "results", "status", "list", "empty", "template"]
-  static values = { url: String, folder: String }
+  static values = {
+    url: String,
+    folder: String,
+    save: { type: String, default: "Save folder" },
+    prompt: { type: String, default: "Try another email." }
+  }
   /** @type {Member[]} */
   matches = []
   activeIndex = -1
@@ -58,7 +63,7 @@ export default class extends TypedController {
       this.renderResults()
       this.statusTarget.textContent = this.matches.length ?
         (data.has_more ? "Showing 8 matches. Keep typing to narrow the results." : `${this.matches.length} ${this.matches.length === 1 ? "person" : "people"} found. Select someone to add.`) :
-        "No matching people to add. Try another email."
+        `No matching people to add. ${this.promptValue}`
     } catch (error) {
       if (revision !== this.revision || request.signal.aborted) return
       this.closeResults()
@@ -79,10 +84,10 @@ export default class extends TypedController {
       const avatar = document.createElement("span")
       avatar.className = "exds-browser-member-avatar"
       avatar.setAttribute("aria-hidden", "true")
-      avatar.textContent = member.email[0].toUpperCase()
+      avatar.textContent = (member.name || member.email)[0].toUpperCase()
       const email = document.createElement("span")
       email.className = "exds-browser-member-email"
-      email.textContent = member.email
+      email.textContent = member.name ? `${member.name} · ${member.email}` : member.email
       option.append(avatar, email)
       // Keep focus on the combobox so a pointer selection cannot dismiss itself.
       option.addEventListener("mousedown", (event) => event.preventDefault())
@@ -127,18 +132,19 @@ export default class extends TypedController {
     row.dataset.memberId = String(member.id)
     const input = /** @type {HTMLInputElement} */ (row.querySelector("input"))
     input.value = String(member.id)
+    const label = member.name || member.email
     const email = /** @type {HTMLElement} */ (row.querySelector(".exds-browser-member-email"))
-    email.textContent = member.email
+    email.textContent = label
     const avatar = /** @type {HTMLElement} */ (row.querySelector(".exds-browser-member-avatar"))
-    avatar.textContent = member.email[0].toUpperCase()
-    row.querySelector("button")?.setAttribute("aria-label", `Remove ${member.email}`)
+    avatar.textContent = label[0].toUpperCase()
+    row.querySelector("button")?.setAttribute("aria-label", `Remove ${label}`)
     this.listTarget.append(fragment)
     this.emptyTarget.hidden = true
     this.cancelSearch()
     this.closeResults()
     this.searchTarget.value = ""
     this.searchTarget.focus()
-    this.statusTarget.textContent = `${member.email} added. Save folder to apply changes.`
+    this.statusTarget.textContent = `${label} added. ${this.saveValue} to apply changes.`
   }
 
   /** @param {MouseEvent} event */
@@ -152,7 +158,7 @@ export default class extends TypedController {
     this.searchTarget.focus()
     this.cancelSearch()
     this.closeResults()
-    this.statusTarget.textContent = `${email} removed. Save folder to apply changes.`
+    this.statusTarget.textContent = `${email} removed. ${this.saveValue} to apply changes.`
   }
 
   /** @param {FocusEvent} event */

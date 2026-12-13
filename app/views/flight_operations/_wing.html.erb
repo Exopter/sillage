@@ -9,18 +9,25 @@
     <% end %>
   </div>
   <% if wing %>
-    <%= link_to hangar_assembly_path(wing, campaign_id: operation.id, anchor: "wing-service"), class: "flight-operation-link checklist-reader-link" do %>
+    <% details = capture do %>
       <span class="flight-operation-heading">
         <strong><%= wing.name %></strong>
         <small><%= wing.identity_label %></small>
         <% if release %>
           <small>Released by <%= operation_signature(operation, release.signer_name, release.released_at) %></small>
           <small>Valid until <%= local_time(release.expires_at, :long) %></small>
-        <% elsif editable && wing.releasable? %>
-          <small><%= operation.wing_in_use? ? "Release after debrief" : "Release required in Hangar" %></small>
+        <% elsif !operation.closed? && wing.releasable? %>
+          <small><%= operation.wing_in_use? ? "Release after debrief" : can_manage_operations? ? "Release required in Hangar" : "Waiting for release" %></small>
         <% end %>
       </span>
-      <%= sillage_icon "chevron-right", size: 16 %>
+    <% end %>
+    <% if can_manage_operations? %>
+      <%= link_to hangar_assembly_path(wing, campaign_id: operation.id, anchor: "wing-service"), class: "flight-operation-link checklist-reader-link" do %>
+        <%= details %>
+        <%= sillage_icon "chevron-right", size: 16 %>
+      <% end %>
+    <% else %>
+      <%= details %>
     <% end %>
   <% else %>
     <p class="workspace-muted">No Exowing installed on this aircraft</p>

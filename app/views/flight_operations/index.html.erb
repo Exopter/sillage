@@ -1,9 +1,9 @@
 <% content_for :title, "Operations" %>
 <section class="flight-operation">
-  <%= render "flight_operations/tabs" %>
+  <%= render "flight_operations/tabs" if can_manage_operations? %>
   <header class="exds-page-header">
-    <div><h1>Campaigns</h1><p>Plan flights, assign the crew and review checklists.</p></div>
-    <%= link_to new_flight_operation_path, class: "button-primary exds-btn exds-btn--primary" do %><%= sillage_icon "plus", size: 17 %><span>New campaign</span><% end %>
+    <div><h1>Campaigns</h1><p><%= can_manage_operations? ? "Plan flights, assign the crew and review checklists." : "Follow the campaigns whose team you are on." %></p></div>
+    <%= link_to new_flight_operation_path, class: "button-primary exds-btn exds-btn--primary" do %><%= sillage_icon "plus", size: 17 %><span>New campaign</span><% end if can_manage_operations? %>
   </header>
   <% if @operations.any? %>
     <div class="flight-operation-cards">

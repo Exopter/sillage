@@ -37,6 +37,28 @@ class Api::App::V1::FieldCampaignsControllerTest < ActionDispatch::IntegrationTe
     assert_equal @campaign.checklist.phase("flight_1")["items"].pluck("id"), body["phases"][2]["items"].pluck("id")
   end
 
+  test "the team follows the campaign without signing" do
+    follower = users(:member)
+    @campaign.team << follower
+    get api_app_v1_field_campaigns_path, headers: auth(follower)
+    assert_equal [ @campaign.id ], response.parsed_body["campaigns"].pluck("id")
+    get @path, headers: auth(follower)
+    assert_response :success
+    body = response.parsed_body
+    assert_empty body["roles"]
+    assert_equal [ "Elias Okafor" ], body["team"]
+    assert_equal @flight.id, body["flights"].sole["id"]
+    assert_empty body["phases"].flat_map { |phase| phase["items"] }.filter_map { |entry| entry["signer"] }
+    submit(follower, kind: "checks", changes: [ item("flight_1") ])
+    assert_response :forbidden
+    submit(follower, kind: "prepare")
+    assert_response :forbidden
+    assert_empty @campaign.checks
+    @campaign.team.delete(follower)
+    get @path, headers: auth(follower)
+    assert_response :forbidden
+  end
+
   test "delegation is enforced server side and skips never advance the flight" do
     submit(@operator, kind: "approve")
     assert_response :forbidden
