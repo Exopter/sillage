@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_13_130000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_13_150000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -937,7 +937,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_130000) do
     t.integer "number", null: false
     t.datetime "started_at", null: false
     t.string "checklist_version", null: false
-    t.string "emergency_version", null: false
+    t.string "emergency_version"
     t.string "seat_setting", default: "", null: false
     t.jsonb "crew", default: {}, null: false
     t.integer "items", default: [], null: false, array: true

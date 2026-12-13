@@ -27,7 +27,7 @@
         <div><dt>Flight time</dt><dd><%= test_flight_duration((state.phase_starts[5] - state.phase_starts[4] if state.phase_starts[4] && state.phase_starts[5])) || "None" %></dd></div>
         <div><dt>Total time</dt><dd><%= test_flight_duration(state.ended_at - @test_flight.started_at) %></dd></div>
         <div><dt>Seat setting</dt><dd><%= @test_flight.seat_setting.presence || "Not set" %></dd></div>
-        <div><dt>Procedures</dt><dd>CKL <%= @test_flight.checklist_version %>, EP <%= @test_flight.emergency_version %></dd></div>
+        <div><dt>Checklist</dt><dd><%= @test_flight.checklist_version %></dd></div>
       </dl>
     <% end %>
     <%= render "phases", state: state %>

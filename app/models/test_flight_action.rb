@@ -12,5 +12,5 @@ class TestFlightAction < ApplicationRecord
   validates :block, inclusion: { in: FlightProcedures::BLOCKS.keys }, if: -> { kind.in?(%w[checked validated skipped]) }
   validates :reason, presence: true, if: -> { kind.in?(%w[skipped stopped]) }
   validates :phase, inclusion: { in: 4..7 }, if: -> { kind == "reached" }
-  validates :emergency_code, inclusion: { in: FlightProcedures::EMERGENCIES.keys }, if: -> { kind == "emergency" }
+  validates :emergency_code, format: { with: /\A[1-7][A-K]\z/ }, if: -> { kind == "emergency" }
 end

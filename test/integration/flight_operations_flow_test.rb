@@ -35,7 +35,7 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     get procedures_flight_operation_path(campaign)
     assert_select "h3", "Conditions initiales"
     assert_select ".flight-operation-block dl dt", count: 115
-    assert_select ".flight-operation-emergency", count: FlightProcedures::EMERGENCIES.size
+    assert_select ".flight-operation-emergency", count: 0
     flight = @user.flights.create!(flight_operation: campaign, status: "preparation")
     get checklist_flight_operation_path(campaign, flight_id: flight.id)
     assert_select "details.flight-operation-section", count: 4
@@ -244,7 +244,7 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
   test "procedures, editing, planning, state and closing" do
     operation = create_operation
     get procedures_flight_operation_path(operation)
-    assert_select ".flight-operation-emergency", count: FlightProcedures::EMERGENCIES.size
+    assert_select ".flight-operation-emergency", count: 0
     [ flight_operations_path, new_flight_operation_path, edit_flight_operation_path(operation) ].each { |path| get path; assert_response :success }
     patch plan_flight_operation_path(operation), params: { items: [ "", "2", "1", "999" ] }
     assert_equal [ 1, 2 ], operation.reload.planned_items
@@ -409,6 +409,6 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
   end
 
   def create_flight(operation, **attributes)
-    operation.test_flights.create!(uid: "f", number: 1, started_at: Time.current, checklist_version: "V0.5", emergency_version: "V0.9", crew: { "pilot" => "Ann" }, **attributes)
+    operation.test_flights.create!(uid: "f", number: 1, started_at: Time.current, checklist_version: "V0.5", crew: { "pilot" => "Ann" }, **attributes)
   end
 end

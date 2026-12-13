@@ -1,5 +1,5 @@
 <section class="workspace-panel" id="procedures">
-  <div class="workspace-panel-header"><h2>Procedures</h2><%= link_to "Read them", procedures_flight_operation_path(operation) %></div>
+  <div class="workspace-panel-header"><h2>Checklist approval</h2><%= link_to "Read checklist", procedures_flight_operation_path(operation) %></div>
   <ul class="flight-operation-lines">
     <% operation.documents.each do |document, current| %>
       <% approval = operation.approval_of(document) %>

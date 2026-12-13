@@ -18,7 +18,7 @@ module FlightOperations
         "format" => FORMAT,
         "crew" => @operation.crew_names,
         "pilotSeatSetting" => @operation.pilot_seat_setting,
-        "approvals" => @operation.procedure_approvals.sort_by(&:id).map do |approval|
+        "approvals" => @operation.procedure_approvals.select { |approval| @operation.documents.key?(approval.document) }.sort_by(&:id).map do |approval|
           { "document" => approval.document, "version" => approval.version, "editedAt" => approval.source_edited_on,
             "by" => approval.signer_name, "at" => stamp(approval.approved_at) }
         end,
@@ -81,6 +81,8 @@ module FlightOperations
     # Approvals and releases are signatures: they are added, never changed or removed.
     def apply_approvals(approvals, user)
       approvals.each do |item|
+        next if item["document"] == "Emergency procedures" # Older offline logs.
+
         @operation.procedure_approvals.find_or_create_by!(document: item["document"], version: item["version"], source_edited_on: item["editedAt"]) do |approval|
           verify_signature!("flightOperator", item)
           approval.assign_attributes(signer_name: item["by"], approved_at: time(item["at"]), recorded_by: user)
@@ -124,8 +126,9 @@ module FlightOperations
         number = Integer(document.fetch("number"))
         # Two phones can start the same number offline; the second one to arrive moves on.
         number = @operation.test_flights.maximum(:number).to_i + 1 if @operation.test_flights.exists?(number:)
+        flight.emergency_version = document["emergencyVersion"] if document.key?("emergencyVersion")
         flight.assign_attributes(number:, started_at: time(document["startedAt"]), checklist_version: document["checklistVersion"],
-          emergency_version: document["emergencyVersion"], seat_setting: text(document, "seatSetting"),
+          seat_setting: text(document, "seatSetting"),
           crew: document.fetch("crew").slice(*FlightOperationCrewMember::LOG_ROLES.keys).transform_values(&:to_s), recorded_by: user)
       end
       flight.update!(items: integers(document.fetch("testItems")))

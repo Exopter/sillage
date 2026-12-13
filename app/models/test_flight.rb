@@ -5,7 +5,7 @@ class TestFlight < ApplicationRecord
   # Reached once only the debrief is left.
   ENDED = 8
 
-  State = Struct.new(:phase, :first_signatures, :blocks, :phase_starts, :emergencies, :jump_cancelled, :stopped_reason, :ended_at, keyword_init: true) do
+  State = Struct.new(:phase, :first_signatures, :blocks, :phase_starts, :jump_cancelled, :stopped_reason, :ended_at, keyword_init: true) do
     def ended?
       phase == ENDED
     end
@@ -21,7 +21,7 @@ class TestFlight < ApplicationRecord
   has_many :actions, -> { order(:occurred_at, :id) }, class_name: "TestFlightAction", dependent: :destroy, inverse_of: :test_flight
   has_many :results, class_name: "TestFlightResult", dependent: :destroy, inverse_of: :test_flight
 
-  validates :uid, :started_at, :checklist_version, :emergency_version, presence: true
+  validates :uid, :started_at, :checklist_version, presence: true
   validates :number, numericality: { only_integer: true, greater_than: 0 }
   validates :seat_setting, :drop_altitude, :debriefed_by, length: { maximum: 200 }
   validates :exit_quality, :feeling, :findings, length: { maximum: 4_000 }
@@ -52,7 +52,7 @@ class TestFlight < ApplicationRecord
 
   # Where the flight stands, replayed from its actions. Twin of flightState in the mobile app.
   def state
-    state = State.new(phase: 1, first_signatures: {}, blocks: {}, phase_starts: { 1 => started_at }, emergencies: [], jump_cancelled: false)
+    state = State.new(phase: 1, first_signatures: {}, blocks: {}, phase_starts: { 1 => started_at }, jump_cancelled: false)
     actions.each do |action|
       next if action.undone_at
 
@@ -60,7 +60,6 @@ class TestFlight < ApplicationRecord
       when "checked" then state.first_signatures[action.block] ||= action
       when "validated", "skipped" then close_block(state, action)
       when "reached" then enter(state, action.phase, action.occurred_at) if action.phase > state.phase
-      when "emergency" then state.emergencies << action
       when "jumpCancelled"
         unless state.jump_cancelled || state.phase >= LAST_PHASE
           state.jump_cancelled = true

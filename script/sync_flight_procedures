@@ -4,7 +4,7 @@
 require "fileutils"
 require_relative "../lib/sillage/canonical_source"
 
-# The check-lists, emergency procedures and test program are maintained in the mobile app,
+# The check-lists and test program are maintained in the mobile app,
 # which carries them offline. Sillage shows the same files.
 ROOT = File.expand_path("..", __dir__)
 APP_ROOT = File.expand_path(ENV.fetch("EXOPTER_MOBILE_APP_PATH", File.join(ROOT, "..", "mobile-app")))

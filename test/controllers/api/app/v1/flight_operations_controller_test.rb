@@ -37,6 +37,17 @@ class Api::App::V1::FlightOperationsControllerTest < ActionDispatch::Integration
     assert_response :no_content
   end
 
+  test "a new flight syncs without emergency procedures or their approval" do
+    log = full_log
+    flight = log["flights"].first
+    flight.delete("emergencyVersion")
+    flight["actions"].reject! { |action| action.dig("kind", "type") == "emergency" }
+    write(log, base: 0)
+    assert_response :success
+    assert_equal log, response.parsed_body["log"]
+    assert_equal [ "Check-list" ], @operation.documents.keys
+  end
+
   test "a log comes back exactly as it was written" do
     log = full_log
     write(log, base: 0)

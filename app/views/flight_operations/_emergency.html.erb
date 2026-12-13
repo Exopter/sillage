@@ -1,6 +1,0 @@
-<details class="flight-operation-emergency">
-  <summary><span class="flight-operation-code"><%= emergency["code"] %></span><strong><%= emergency["title"] %></strong><%= sillage_icon "chevron-down", size: 16, class_name: "flight-operation-chevron" %></summary>
-  <% emergency["sections"].each do |section| %>
-    <% if section["title"].present? %><h4><%= section["title"] %></h4><% end %><p class="flight-operation-procedure"><%= section["body"] %></p>
-  <% end %>
-</details>
