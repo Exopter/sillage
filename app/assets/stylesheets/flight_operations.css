@@ -352,7 +352,9 @@ details[open] > summary > .flight-operation-chevron { transform: rotate(180deg);
 }
 .flight-operation #flights li.flight-operation-line { flex-wrap: nowrap; overflow-wrap: anywhere; }
 .flight-operation #flights .flight-operation-line > .exds-btn { flex: none; gap: var(--sp-1); padding-inline: var(--sp-2); font-size: var(--fs-xs); }
-.campaign-overview .crew-header button { margin-inline-end: calc(-1 * var(--sp-2)); }
+.crew-title { display: flex; align-items: center; gap: var(--sp-1); }
+.crew-title button.exds-iconbtn { color: var(--ex-state-caution-text); }
+.campaign-overview .crew-header > button { margin-inline-end: calc(-1 * var(--sp-2)); }
 .campaign-roster {
   display: grid;
   grid-template-columns: fit-content(45%) minmax(0, 1fr);

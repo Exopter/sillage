@@ -48,7 +48,3 @@
   <div class="flight-operation-notice is-caution" role="status"><%= sillage_icon "triangle-alert", size: 18 %>
     <span><strong>Seat settings differ.</strong> The pilot flies with <%= operation.pilot_seat_setting %>, the wing is set to <%= operation.current_release.seat_setting %>.</span></div>
 <% end %>
-<% if operation.lacks_second_person? %>
-  <div class="flight-operation-notice is-caution" role="status"><%= sillage_icon "triangle-alert", size: 18 %>
-    <span><strong>One person signs both checks.</strong> The pilot and engineer have the same name.</span></div>
-<% end %>

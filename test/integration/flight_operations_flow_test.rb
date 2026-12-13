@@ -209,6 +209,7 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     assert_select "#wing_release h2", "Exowing"
     assert_select "#crew [aria-controls=crew-editor]", count: 1
     assert_select "#crew-editor form", count: 1
+    assert_select "#crew-signature-warning", count: 0
     assert_select "#crew button[aria-describedby][type=button].workspace-help-trigger", count: 3
     assert_select "#crew [role=tooltip][popover=manual]", count: 3
     assert_select "#crew_maintenance_help span", count: 3
@@ -283,6 +284,9 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     assert_predicate operation.reload, :crew_complete?
     assert_empty operation.pilot_seat_setting
     get flight_operation_path(operation)
+    assert_select "#crew .crew-header button[aria-describedby=crew-signature-warning] svg", count: 1
+    assert_select "#crew-signature-warning[role=tooltip][popover=manual]", /One person signs both checks/
+    assert_select ".flight-operation-notice", text: /One person signs both checks/, count: 0
     wing = operation.wing
     path = hangar_assembly_path(wing, campaign_id: operation.id, anchor: "wing-service")
     assert_select "#wing_release a[href=?]", path
