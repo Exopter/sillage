@@ -12,6 +12,7 @@
         <div><dt><%= outlook.time ? "Wind" : "Max wind" %></dt><dd>
           <% if outlook.wind_from %><span class="flight-weather-arrow" style="--wind-heading: <%= (outlook.wind_from + 180).round % 360 %>deg"><%= sillage_icon "wind-arrow", size: 12 %></span><% end %>
           <%= outlook.wind %> km/h<% if outlook.wind_point %> <abbr title="Wind from <%= outlook.wind_point %>"><%= outlook.wind_point %></abbr><% end %></dd></div>
+        <% if outlook.freezing_levels.any? %><div><dt><abbr title="Altitude of the 0 °C isotherm above sea level">0 °C level</abbr></dt><dd><%= weather_freezing_level(outlook) %></dd></div><% end %>
         <% if outlook.cloud %><div><dt>Cloud</dt><dd><%= outlook.cloud %> %</dd></div><% end %>
         <div><dt>Precip.</dt><dd><%= weather_rain(outlook) %></dd></div>
       </dl>

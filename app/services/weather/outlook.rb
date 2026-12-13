@@ -36,6 +36,9 @@ module Weather
     def cloud = (covers = @steps.filter_map { |step| step[:cloud] }).any? ? (covers.sum / covers.size).round : nil
     def rain = @steps.sum { |step| step[:rain] }.round(1)
 
+    # The model is far less precise than a meter.
+    def freezing_levels = @steps.filter_map { |step| step[:freezing_level]&.round(-2)&.to_i }.minmax.compact.uniq
+
     private
 
     def windiest = @windiest ||= @steps.max_by { |step| step[:wind] }

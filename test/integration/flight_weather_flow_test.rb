@@ -31,10 +31,12 @@ class FlightWeatherFlowTest < ActionDispatch::IntegrationTest
       assert_select "strong", "Partly cloudy"
       assert_select "small", "Forecast at 13:30"
       assert_select "dd", text: /−2 °C/
+      assert_select "dt", "0 °C level"
+      assert_select "dd", "2,200 m"
       assert_select "dd", text: /18 km\/h\s+SE/
       assert_select "[style='--wind-heading: 315deg']"
     end
-    assert_select ".flight-weather-source", text: /Marnaz, France · MET Norway, updated 14 Dec, 08:00/
+    assert_select ".flight-weather-source", text: /Marnaz, France · MET Norway, updated 14 Dec, 08:00 · 0 °C level above sea level from the NOAA GFS model/
 
     get flight_path(flight)
     assert_select ".flight-weather", count: 1
@@ -134,6 +136,8 @@ class FlightWeatherFlowTest < ActionDispatch::IntegrationTest
     steps = [ { at: Time.utc(2026, 12, 14, 12), hours: 1, symbol: "partlycloudy_day", temperature: -2.1, wind: 18.0, wind_from: 135.0, cloud: 45.0, rain: 0 } ]
     provider = Object.new
     provider.define_singleton_method(:fetch) { |**| { updated_at: Time.current, steps: } }
-    Weather::Forecast.new("Marnaz").refresh!(places: Struct.new(:place) { def find(_) = place }.new(place), provider:)
+    freezing = Object.new
+    freezing.define_singleton_method(:fetch) { |**| { Time.utc(2026, 12, 14, 12) => 2172.0 } }
+    Weather::Forecast.new("Marnaz").refresh!(places: Struct.new(:place) { def find(_) = place }.new(place), provider:, freezing:)
   end
 end

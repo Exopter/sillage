@@ -353,7 +353,10 @@ local time, or from 07:00 to 19:00 when they have none. The campaign form
 suggests towns and airfields from Photon (OpenStreetMap data) and stores the
 coordinates of the one picked. A location typed without picking is searched by
 name through the Nominatim endpoint above. Campaigns created before the link are
-matched once by a migration when a single place fits their location; `bin/rails weather:link_places` retries the rest. `WeatherForecastJob` then reads MET Norway Locationforecast (CC BY 4.0, credited on screen, no key). Pages
+matched once by a migration when a single place fits their location; `bin/rails weather:link_places` retries the rest. `WeatherForecastJob` then reads MET Norway Locationforecast (CC BY 4.0, credited on screen, no key)
+and the altitude of the 0 °C isotherm from the NOAA GFS model (public domain, every
+three hours, through the Unidata THREDDS server, no key). Without it the rest of the
+forecast is still shown. Pages
 only read `Rails.cache`: an open campaign page asks for a refresh after an hour
 and updates in place. Forecasts reach nine days ahead and exclude gusts and
 winds aloft.

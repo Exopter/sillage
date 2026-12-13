@@ -74,6 +74,36 @@ class Weather::ForecastTest < ActiveSupport::TestCase
     assert_raises(Weather::MetNorway::Error) { provider.fetch(latitude: 46.0, longitude: 6.0) }
   end
 
+  test "the 0 °C level comes from the nearest model time" do
+    body = <<~CSV
+      time,station,latitude[unit="degrees_north"],longitude[unit="degrees_east"],Geopotential_height_zeroDegC_isotherm[unit="gpm"]
+      2026-12-14T09:00:00Z,Grid[46.150N_6.420E],46.250,6.500,2070.56
+      2026-12-14T12:00:00Z,Grid[46.150N_6.420E],46.250,6.500,NaN
+    CSV
+    source = Weather::FreezingLevel.new
+    source.define_singleton_method(:request) { |_uri| body }
+    levels = source.fetch(latitude: 46.15, longitude: 6.42)
+    assert_equal({ Time.utc(2026, 12, 14, 9) => 2070.56 }, levels)
+    assert_equal 2070.56, Weather::FreezingLevel.at(levels, Time.utc(2026, 12, 14, 8))
+    assert_nil Weather::FreezingLevel.at(levels, Time.utc(2026, 12, 14, 12))
+    assert_nil Weather::FreezingLevel.at({}, Time.utc(2026, 12, 14, 12))
+    body = "<html></html>"
+    assert_raises(Weather::FreezingLevel::Error) { source.fetch(latitude: 46.15, longitude: 6.42) }
+  end
+
+  test "a flight reads the 0 °C level to the nearest hundred meters" do
+    fill(levels: { Time.utc(2026, 12, 14, 6) => 1616.3, Time.utc(2026, 12, 14, 12) => 2172.0, Time.utc(2026, 12, 14, 15) => 2100.8 })
+    assert_equal [ 2200 ], outlook(Date.new(2026, 12, 14), Time.utc(2000, 1, 1, 13, 30)).freezing_levels
+    assert_equal [ 1600, 2200 ], outlook(Date.new(2026, 12, 14), nil).freezing_levels
+  end
+
+  test "the forecast is kept when the 0 °C level is unavailable" do
+    fill(levels: nil)
+    outlook = outlook(Date.new(2026, 12, 14), nil)
+    assert_equal [ -2, 6 ], outlook.temperatures
+    assert_empty outlook.freezing_levels
+  end
+
   test "a location becomes coordinates and is remembered" do
     answers = [ [ { name: "Marnaz", lat: "46.05", lon: "6.52", address: { county: "Haute-Savoie", country: "France" } } ].to_json, "[]" ]
     finder = Weather::PlaceFinder.new(cache: @cache, rate_limiter: ->(&block) { block.call })
@@ -88,7 +118,7 @@ class Weather::ForecastTest < ActiveSupport::TestCase
     asked = nil
     provider = Object.new
     provider.define_singleton_method(:fetch) { |**point| asked = point; { updated_at: Time.current, steps: [] } }
-    Weather::Forecast.new("Gap", place:, cache: @cache).refresh!(places: nil, provider:)
+    Weather::Forecast.new("Gap", place:, cache: @cache).refresh!(places: nil, provider:, freezing: freezing({}))
     assert_equal({ latitude: 44.454, longitude: 6.038 }, asked)
     assert_equal place.name, Weather::Forecast.new("Gap", place:, cache: @cache).place
     assert_nil Weather::Forecast.new("Gap", cache: @cache).place
@@ -115,12 +145,16 @@ class Weather::ForecastTest < ActiveSupport::TestCase
 
   def build = Weather::Forecast.new("Marnaz", cache: @cache)
 
-  def fill
+  def freezing(levels)
+    Object.new.tap { |source| source.define_singleton_method(:fetch) { |**| levels || raise(Weather::FreezingLevel::Error, "down") } }
+  end
+
+  def fill(levels: {})
     steps = [ step(6, temperature: -2.2, wind: 10.0), step(12, symbol: "partlycloudy_day", wind: 18.0),
       step(15, symbol: "lightrainshowers_day", wind: 36.0, rain: 0.4), step(22, temperature: -9.0, wind: 90.0) ]
     provider = Object.new
     provider.define_singleton_method(:fetch) { |**| { updated_at: Time.current, steps: } }
-    build.refresh!(places: Places.new(Weather::PlaceFinder::Place.new("Marnaz, Haute-Savoie, France", 46.0, 6.5)), provider:)
+    build.refresh!(places: Places.new(Weather::PlaceFinder::Place.new("Marnaz, Haute-Savoie, France", 46.0, 6.5)), provider:, freezing: freezing(levels))
   end
 
   def step(hour, symbol: "cloudy", temperature: 5.8, wind: 5.0, rain: 0)

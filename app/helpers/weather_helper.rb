@@ -16,6 +16,10 @@ module WeatherHelper
     "#{outlook.temperatures.map { |value| value.to_s.sub("-", "−") }.join(" to ")} °C"
   end
 
+  def weather_freezing_level(outlook)
+    "#{outlook.freezing_levels.map { |value| number_with_delimiter(value) }.join(" to ")} m"
+  end
+
   def weather_rain(outlook)
     "#{number_with_precision(outlook.rain, precision: 1, strip_insignificant_zeros: true)} mm"
   end
