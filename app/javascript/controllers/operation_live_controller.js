@@ -28,7 +28,10 @@ export default class extends Controller {
     // A section opened by hand stays open through a refresh.
     this.element.addEventListener("turbo:before-morph-attribute", (event) => {
       const { attributeName } = /** @type {CustomEvent} */ (event).detail
-      if (attributeName === "open" && event.target instanceof HTMLDetailsElement) event.preventDefault()
+      if (attributeName !== "open") return
+      if (event.target instanceof HTMLDetailsElement) event.preventDefault()
+      // Dropping the attribute alone leaves the dialog modal, and the whole page inert behind it.
+      if (event.target instanceof HTMLDialogElement) event.target.close()
     }, { signal })
     document.addEventListener("visibilitychange", () => this.check(), { signal })
     this.timer = setInterval(() => this.check(), INTERVAL)

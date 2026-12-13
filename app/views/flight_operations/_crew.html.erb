@@ -80,6 +80,13 @@
               </label>
             <% end %>
           </div>
+          <% FlightOperationCrewMember.unnamed_accounts.each do |account| %>
+            <% if account == Current.user %>
+              <p class="crew-reassign">Your account is certified but has no name. <%= link_to "Add your first and last name", profile_path %> to join the crew.</p>
+            <% elsif Current.user.admin? %>
+              <p class="crew-reassign"><%= account.email_address %> is certified but has no name, and cannot be assigned until it is added.</p>
+            <% end %>
+          <% end %>
           <div class="flight-operation-foot">
             <% if Current.user.admin? %><%= link_to "Manage certifications", core_users_path, class: "flight-operation-link" %><% end %>
             <button class="button-primary exds-btn exds-btn--primary">Save the crew</button>

@@ -43,6 +43,12 @@ class FlightOperationCrewMember < ApplicationRecord
     SIGNERS.keys.index_with { |role| unique.select { |account| eligible?(account, role) } }
   end
 
+  # Crew is chosen and signs by name: certified accounts without one never appear in the list.
+  def self.unnamed_accounts
+    User.available_as_pilot.includes(:active_certifications).order(:email_address)
+      .select { |account| account.full_name.blank? && SIGNERS.keys.any? { |role| eligible?(account, role) } }
+  end
+
   private
 
   def assignment_changed?

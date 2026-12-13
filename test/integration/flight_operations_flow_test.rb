@@ -558,6 +558,19 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     assert_not @user.flights.new(flight_operation: operation, status: "preparation").valid?
   end
 
+  test "the crew editor explains why a certified account without a name is missing" do
+    campaign = create_operation
+    get flight_operation_path(campaign)
+    assert_select "#crew-editor p.crew-reassign", count: 0
+    @user.update_columns(first_name: nil, last_name: nil)
+    get flight_operation_path(campaign)
+    assert_select "#crew-editor p.crew-reassign", /Your account is certified but has no name/
+    assert_select "#crew-editor p.crew-reassign a[href=?]", profile_path
+    sign_in_as_admin users(:julien)
+    get flight_operation_path(campaign)
+    assert_select "#crew-editor p.crew-reassign", /#{@user.email_address} is certified but has no name/
+  end
+
   test "a campaign with flights can move and change time zone but keeps its wing" do
     campaign = create_operation
     flown = @user.flights.create!(flight_operation: campaign, status: "completed", started_at: Time.current)
