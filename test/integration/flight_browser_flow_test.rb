@@ -20,7 +20,7 @@ class FlightBrowserFlowTest < ActionDispatch::IntegrationTest
     @flight.signal_sessions.create!(user: @owner, status: "completed")
 
     get preview_flights_path(id: @flight.id, kind: "flight", folder: @folder.id), headers: { "Turbo-Frame" => "flight-preview" }
-    assert_select "summary[aria-label='Edit status'] .status-dot", text: "Waiting for recording"
+    assert_select "summary[aria-label='Edit recording'] .status-dot", text: "Waiting for recording"
     assert_select "form[data-turbo-frame='flight-browser'] select[name='flight[status]'] option[value='completed']", text: "Completed"
 
     patch flight_path(@flight), params: { flight: { status: "completed" }, return_to_browser: "1", folder: @folder.id }
@@ -28,10 +28,10 @@ class FlightBrowserFlowTest < ActionDispatch::IntegrationTest
     assert_predicate @flight.reload, :completed?
     follow_redirect!
     assert_select ".exds-browser-entry[data-entry=?]", "flight:#{@flight.id}", count: 1 do
-      assert_select ".status-dot", count: 0
+      assert_select ".status-dot", text: "Landed"
     end
-    assert_select "#flight-preview .status-dot", count: 0
-    assert_select "#flight-preview summary[aria-label='Edit status']", count: 0
+    assert_select "#flight-preview .status-dot", text: "Landed"
+    assert_select "#flight-preview summary[aria-label='Edit recording']", count: 0
   end
 
   test "a status edit does not complete a flight with a recording" do
@@ -131,7 +131,7 @@ class FlightBrowserFlowTest < ActionDispatch::IntegrationTest
     assert_select ".exds-browser-entries > .exds-browser-day[data-day-header]", text: "Fri 15 May 2026"
     assert_select ".exds-browser-entry[data-entry=?]", "flight:#{@flight.id}" do
       assert_select ".exds-browser-entry-link > *", 7
-      assert_select ".status-dot", count: 0
+      assert_select ".status-dot", text: "Landed"
       assert_select ".exds-browser-entry-time", text: "20:01"
       assert_select ".exds-browser-entry-copy strong", text: "Test flight"
       assert_select ".exds-browser-entry-link", text: /FLT-/, count: 0
@@ -144,7 +144,7 @@ class FlightBrowserFlowTest < ActionDispatch::IntegrationTest
     get flights_path(folder: @folder.id)
     assert_select ".exds-browser-entry[data-entry=?][data-day-at]", "flight:#{@flight.id}" do
       assert_select ".exds-browser-entry-link > *", 7
-      assert_select ".exds-browser-entry-meta .status-dot", text: "Preparation"
+      assert_select ".exds-browser-entry-meta .status-dot", text: "Planned"
       assert_select ".exds-browser-entry-time[title='Creation time'] time[data-local-time='clock'][datetime]", 1
       # A placeholder description names nothing and is not shown as one.
       assert_select ".exds-browser-entry-copy strong", count: 0

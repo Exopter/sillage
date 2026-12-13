@@ -8,7 +8,7 @@
           <strong><%= flight.title %></strong>
           <span><%= [flight.location.presence, duration(flight.duration_seconds), meters(flight.distance_m)].compact.join(" / ") %></span>
         </span>
-        <span class="status imported"><%= flight.status.titleize %></span>
+        <span class="status imported"><%= flight.operational_status.humanize %></span>
         <span class="row-chevron"><%= sillage_icon "chevron-right", size: 16 %></span>
       <% end %>
     <% end %>

@@ -66,12 +66,30 @@ module FlightOperationsHelper
     [ PREPARATION_TIMES.fetch(list), date&.strftime("%d/%m/%Y"), operation.time_zone ].compact.join(" · ")
   end
 
-  def test_flight_status(flight)
-    state = flight.state
-    return [ "Debriefed", "is-available" ] if flight.debriefed?
-    return [ "Debrief needed", "is-quarantined" ] if state.ended?
+  def resume_flight_phase(operation, flight, phases)
+    started = false
+    next_phase = nil
+    phases.each do |phase|
+      keys = phase["items"].pluck("id")
+      checked = keys & operation.checks_for(phase["key"], flight: flight).keys
+      if checked.any?
+        return phase if checked.size < keys.size
 
-    [ "Phase #{state.phase} · #{FlightProcedures::PHASES.dig(state.phase, "name")}", "is-live" ]
+        started = true
+      elsif started && keys.any?
+        next_phase ||= phase
+      end
+    end
+    next_phase
+  end
+
+  def test_flight_status(flight)
+    campaign_status(FlightProgress.for_test_flight(flight))
+  end
+
+  def campaign_status(status)
+    tone = { "ready" => "is-available", "in_flight" => "is-live", "debriefed" => "is-available" }
+    [ status.humanize, tone[status] ]
   end
 
   # Open, current, done, skipped or never flown.

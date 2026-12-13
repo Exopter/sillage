@@ -49,7 +49,7 @@ class FlysightImportFlowTest < ActionDispatch::IntegrationTest
     assert_select "link[rel='stylesheet'][href=?]", "#{cesium_base_url}Widgets/widgets.css"
     assert_select ".flight-replay-title span", text: /· #{Regexp.escape(flight.title)}\z/
     assert_select ".flight-replay-title", text: /FLT-\d{4}-\d{3}/, count: 0
-    assert_select "#details .flight-section-heading p", text: "Reference #{flight.code}", count: 1
+    assert_select "#details .flight-section-heading p", text: "Reference #{flight.code} · Landed", count: 1
     assert_select ".flight-recorded-at", count: 0
     assert_select ".flight-replay-header .mode-badge", text: "Private", count: 1
     assert_select ".flight-phase-button", count: 4

@@ -13,8 +13,20 @@ export default class extends Controller {
     // Turbo follows the link into this frame. Never show the previous flight while loading.
     code.textContent = link.dataset.code || ""
     frame.textContent = "Loading checklist…"
+    this.opening = true
     dialog.showModal()
     dialog.scrollTop = 0
+  }
+
+  resume() {
+    if (!this.opening) return
+    this.opening = false
+    const dialog = this.element.querySelector("#flight-checklist-dialog[open]")
+    const pending = dialog?.querySelector("details[open] [data-pending-check]")
+    if (!dialog || !pending) return
+    const bounds = dialog.getBoundingClientRect()
+    const offset = pending.getBoundingClientRect().top - bounds.top
+    if (offset > bounds.height / 2) dialog.scrollTop += offset - bounds.height / 3
   }
 
   /** @param {CustomEvent<{newFrame: HTMLElement}>} event */

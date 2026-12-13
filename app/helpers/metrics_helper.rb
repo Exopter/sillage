@@ -20,7 +20,13 @@ module MetricsHelper
   end
 
   def logbook_status(flight)
-    return [ "unknown", "Preparation" ] if flight.preparation?
+    status = flight.operational_status
+    tones = { "ready" => "ready", "in_flight" => "live", "landed" => "active", "debriefed" => "ready" }
+    [ tones.fetch(status, "unknown"), status.humanize ]
+  end
+
+  def recording_status(flight)
+    return if flight.preparation? || flight.cancelled?
     return if flight.completed? || flight.logged?
     return [ "live", "Live" ] if flight.live?
     # The debrief comes first: it is recorded on the spot, the recording is imported later.

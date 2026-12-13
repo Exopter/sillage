@@ -27,7 +27,7 @@
       <% suggestion = operation.suggested_value(item) unless check %>
       <% name = crew[owner] || (checklist.french? ? "Non attribué" : "Unassigned") %>
       <% metadata = "#{role} (#{name})" %>
-      <li class="flight-operation-line">
+      <li class="flight-operation-line" <%= "data-pending-check" unless check %>>
         <% if check %>
           <% skipped = check.skipped_reason.present? %>
           <% mark = tag.span(sillage_icon(skipped ? "x" : "check", size: 14), class: [ "flight-operation-tick", skipped ? "is-skipped" : "is-done" ]) %>

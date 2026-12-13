@@ -163,7 +163,7 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     flight = campaign.flights.sole
     assert_equal [ "preparation", "Zone", @wing, campaign.flight_folder ], [ flight.status, flight.location, flight.aircraft, flight.folder ]
     follow_redirect!
-    assert_select "#flights .workspace-status", text: "Preparation"
+    assert_select "#flights .workspace-status", text: "Planned"
     assert_select "#flights small", text: /11:23/
     checklist_path = checklist_flight_operation_path(campaign, flight_id: flight.id)
     assert_select "#flights a[href=?][aria-controls=flight-checklist-dialog][data-turbo-frame=flight-checklist] svg", checklist_path
@@ -305,13 +305,67 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
 
     operation = FlightOperation.find(operation.id)
     assert_empty operation.gates
+    prepared = @user.flights.create!(flight_operation: operation, status: "preparation")
+    operation.checklist.phase("flight_1")["items"].each do |item|
+      operation.checks.create!(flight: prepared, list: "flight_1", item_key: item["id"], day: Date.current,
+        recorded_by: @user, signer_name: @user.full_name, signed_at: Time.current)
+    end
+    assert_equal "ready", prepared.reload.operational_status
+    travel 1.day do
+      assert_equal "preparation", prepared.reload.operational_status
+    end
     assert_not operation.seat_mismatch?
     get flight_operation_path(operation)
     assert_response :success
-    assert_select ".flight-operation-next h2", "Ready for F1"
+    assert_select ".flight-operation-next h2", "Campaign prerequisites complete"
     assert_select ".campaign-overview #wing_release small", /Released by Olga Perez/
     assert_select "#wing-editor", count: 0
     assert_select ".flight-operation-notice", text: /Seat settings differ/, count: 0
+  end
+
+  test "campaign and logbook share checklist milestones and cancellation" do
+    campaign = create_operation
+    campaign.crew_members.create!(role: "pilot", name: @user.full_name)
+    flight = @user.flights.create!(flight_operation: campaign, status: "preparation")
+    assert_equal "planned", flight.operational_status
+    sign = lambda do |list, item|
+      campaign.checks.create!(flight:, list:, item_key: item["id"], day: Date.current, recorded_by: @user,
+        signer_name: @user.full_name, signed_at: Time.current)
+    end
+    phase = campaign.checklist.phase("flight_1")["items"]
+    sign.call("flight_1", phase.first)
+    assert_equal "preparation", flight.reload.operational_status
+    phase.drop(1).each { |item| sign.call("flight_1", item) }
+    assert_equal "preparation", flight.reload.operational_status
+    get checklist_flight_operation_path(campaign, flight_id: flight.id), headers: { "Turbo-Frame" => "flight-checklist" }
+    assert_select "#flight_2[open]"
+    sign.call("flight_2", campaign.checklist.phase("flight_2")["items"].first)
+    assert_equal "in_flight", flight.reload.operational_status
+    assert campaign.reload.checklist_update_blocked?
+    get flight_operation_path(campaign)
+    assert_select "#flights .workspace-status", text: "In flight"
+    get flights_path
+    assert_select ".exds-browser-entry[data-entry=?] .status-dot", "flight:#{flight.id}", text: "In flight"
+    patch flight_path(flight), params: { flight: { status: "cancelled" } }
+    assert_response :forbidden
+    sign.call("flight_7", campaign.checklist.phase("flight_7")["items"].first)
+    assert_equal "landed", flight.reload.operational_status
+    debrief = flight.flight_debriefs.create!(user: @user, uuid: SecureRandom.uuid, status: "recording")
+    assert_equal "landed", flight.reload.operational_status
+    debrief.update!(status: "uploaded")
+    assert_equal "debriefed", flight.reload.operational_status
+    assert_not campaign.reload.checklist_update_blocked?
+
+    other = @user.flights.create!(flight_operation: campaign, status: "preparation")
+    patch flight_path(other), params: { flight: { status: "cancelled" }, return_to_campaign: "1" }
+    assert_redirected_to flight_operation_path(campaign, anchor: "flights")
+    assert_equal "cancelled", other.reload.operational_status
+    assert_not other.recording_enabled?
+    assert_not other.update(status: "live")
+    get checklist_flight_operation_path(campaign, flight_id: other.id)
+    assert_select "#flight-checklist form", count: 0
+    post flight_operation_checks_path(campaign), params: { flight_id: other.id, list: "flight_1", item_key: phase.first["id"] }
+    assert_response :forbidden
   end
 
   test "optional names stay unlinked and the engineer owns parachute checks" do
@@ -620,6 +674,12 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     post path, params: values
     assert_equal "Carrier", operation.reload.checks_for("flight_1", flight: flights.first).values.sole.note
     assert_empty operation.checks_for("flight_1", flight: flights.last)
+    headers = { "Turbo-Frame" => "flight-checklist" }
+    get checklist_flight_operation_path(operation, flight_id: flights.first.id), headers: headers
+    assert_select "#flight-checklist details[open]", count: 1
+    assert_select "#flight_1[open] [data-pending-check]"
+    get checklist_flight_operation_path(operation, flight_id: flights.last.id), headers: headers
+    assert_select "#flight-checklist details[open]", count: 0
   end
 
   private

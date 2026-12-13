@@ -20,8 +20,8 @@
   </section>
 <% elsif gates.empty? %>
   <section class="workspace-panel flight-operation-next is-ready">
-    <div><span class="section-eyebrow">Before F<%= operation.next_number %></span><h2>Ready for F<%= operation.next_number %></h2><p>Everything is signed. Start the flight from the phone.</p></div>
-    <span class="workspace-status is-available"><%= sillage_icon "check", size: 14 %> Ready</span>
+    <div><span class="section-eyebrow">Campaign</span><h2>Campaign prerequisites complete</h2><p>Check each flight’s progress in its checklist.</p></div>
+    <%= link_to "View flights", "#flights", class: "button-secondary exds-btn exds-btn--secondary" %>
   </section>
 <% else %>
   <% title, detail, action, anchor = FlightOperationsHelper::GATES.fetch(gates.first) %>

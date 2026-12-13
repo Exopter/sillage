@@ -15,7 +15,7 @@ class FlightOperationChecksController < ApplicationController
 
     @operation.record do
       @flight&.reload
-      return head :forbidden if @flight && @flight.checklist_version_id != @operation.checklist_version_id
+      return head :forbidden if read_only_flight?
       return back(alert: "The checklist changed. Review it again.") unless params[:version_id].to_s == @operation.checklist_version_id.to_s
 
       phase = @operation.checklist.phase(list)
@@ -42,7 +42,7 @@ class FlightOperationChecksController < ApplicationController
     @operation.record do
       check = @operation.checks.in_force.find(params[:id])
       @flight = @operation.flights.visible_to(Current.user).find(check.flight_id) if check.flight_id
-      return head :forbidden if @flight && @flight.checklist_version_id != @operation.checklist_version_id
+      return head :forbidden if read_only_flight?
       return head :forbidden if @operation.closed? || check.recorded_by_id != Current.user.id
 
       check.update!(removed_at: Time.current)
@@ -51,6 +51,10 @@ class FlightOperationChecksController < ApplicationController
   end
 
   private
+
+  def read_only_flight?
+    @flight && (@flight.cancelled? || @flight.checklist_version_id != @operation.checklist_version_id)
+  end
 
   def set_operation
     @operation = FlightOperation.find(params[:flight_operation_id])

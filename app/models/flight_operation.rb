@@ -107,8 +107,16 @@ class FlightOperation < ApplicationRecord
     flight.checklist_version || (@baseline ||= ChecklistVersion.baseline)
   end
 
+  def checklist_flights_started
+    checks.in_force.where(list: %w[flight_2 flight_3 flight_7]).where.not(flight_id: nil).select(:flight_id)
+  end
+
   def checklist_update_blocked?
-    closed? || active_flight.present? || flights.exists?(status: "live")
+    return true if closed? || active_flight.present? || flights.exists?(status: "live")
+
+    flights.where(id: checklist_flights_started).where.missing(:test_flight).includes(:saved_debrief).any? do |flight|
+      flight.operational_status.in?(%w[in_flight landed])
+    end
   end
 
   def adopt_checklist!(target_id, expected_revision)
@@ -123,7 +131,7 @@ class FlightOperation < ApplicationRecord
       end
       raise ActiveRecord::RecordInvalid, self if errors.any?
 
-      prepared = flights.where(status: "preparation", started_at: nil)
+      prepared = flights.where(status: "preparation", started_at: nil).where.not(id: checklist_flights_started)
       checks.in_force.where(flight_id: [ nil ] + prepared.ids).update_all(removed_at: Time.current, updated_at: Time.current)
       prepared.update_all(checklist_version_id: latest.id, updated_at: Time.current)
       self.checklist_version = latest
@@ -184,6 +192,8 @@ class FlightOperation < ApplicationRecord
 
   def wing_in_use?
     return true if active_flight || aircraft.flights.exists?(status: "live")
+    return true if aircraft.flights.where(id: FlightOperationCheck.in_force.where(list: "flight_2").select(:flight_id))
+      .where.not(id: FlightOperationCheck.in_force.where(list: "flight_7").where.not(flight_id: nil).select(:flight_id)).exists?
 
     # An outstanding debrief belongs to its own campaign. Only a flight still
     # in progress can block a different campaign using the same aircraft.
@@ -219,6 +229,10 @@ class FlightOperation < ApplicationRecord
       return [ active.state.ended? ? "debrief" : "flight_in_progress" ]
     end
 
+    prerequisites(now)
+  end
+
+  def prerequisites(now = Time.current)
     { "crew" => crew_complete?,
       "procedures" => FlightProcedures::DOCUMENTS.keys.all? { |document| approval_of(document) },
       "phase_00" => list_complete?("phase_00"),

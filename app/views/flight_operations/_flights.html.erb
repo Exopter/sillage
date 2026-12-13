@@ -1,4 +1,4 @@
-<% other_flights = operation.flights.visible_to(Current.user).where.missing(:test_flight).includes(:pilot).order(flown_on: :desc, flown_at: :desc, id: :desc).to_a %>
+<% other_flights = operation.flights.visible_to(Current.user).where.missing(:test_flight).includes(:pilot, :saved_debrief, :test_flight, :checklist_version).order(flown_on: :desc, flown_at: :desc, id: :desc).to_a %>
 <section class="workspace-panel" id="flights" data-controller="flight-checklist">
   <div class="workspace-panel-header">
     <h2>Flights · <%= operation.test_flights.size + other_flights.size %></h2>
@@ -31,11 +31,12 @@
         <% end %></li>
       <% end %>
       <% other_flights.each do |flight| %>
+        <% label, tone = campaign_status(flight.operational_status) %>
         <li class="flight-operation-line">
           <span class="flight-operation-heading">
             <span class="workspace-actions">
               <strong><%= link_to flight.code, flight_path(flight) %></strong>
-              <span class="workspace-status <%= "is-live" if flight.live? %>"><%= flight.status.humanize %></span>
+              <span class="workspace-status <%= tone %>"><%= label %></span>
             </span>
             <small><%= flight.display_flown_on ? logbook_date(flight) : "Unscheduled" %><% if flight.pilot %> · <%= flight.pilot.full_name || flight.pilot.email_address %><% end %></small>
             <% if flight.display_description %><small><%= flight.display_description %></small><% end %>
@@ -57,7 +58,7 @@
         <h3 id="flight-checklist-title">Checklist · <span data-flight-checklist-code></span></h3>
         <button type="button" class="exds-iconbtn exds-iconbtn--ghost" aria-label="Close checklist" data-action="operation-live#closeDialog" autofocus><%= sillage_icon "x", size: 18 %></button>
       </div>
-      <%= turbo_frame_tag "flight-checklist", data: { action: "turbo:before-frame-render->flight-checklist#keepPhases turbo:frame-missing->flight-checklist#missing" } %>
+      <%= turbo_frame_tag "flight-checklist", data: { action: "turbo:frame-load->flight-checklist#resume turbo:before-frame-render->flight-checklist#keepPhases turbo:frame-missing->flight-checklist#missing" } %>
     </dialog>
   <% end %>
 </section>

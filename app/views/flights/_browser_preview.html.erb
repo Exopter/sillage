@@ -18,6 +18,10 @@
               <details class="exds-browser-preview-menu exds-comment-actions">
                 <summary class="exds-browser-icon-button" title="More actions" aria-label="More actions for <%= entry.label %>"><%= sillage_icon "ellipsis", size: 17 %></summary>
                 <div class="exds-comment-menu">
+                  <% if entry.cancellable_by?(Current.user) %>
+                    <%= button_to flight_path(entry, **browser_context), method: :patch, params: { flight: { status: "cancelled" } },
+                          form: { data: { turbo_frame: "_top", turbo_confirm: "Cancel #{entry.code}? Its checklist will be kept for reference." } } do %><%= sillage_icon "x", size: 16 %> Cancel flight<% end %>
+                  <% end %>
                   <%# The browser context brings the operator back to the same folder, filter and search. %>
                   <%= button_to flight_path(entry, **browser_context.except(:page), browser: 1), method: :delete,
                         form: { data: { turbo_frame: "_top", turbo_confirm: t("flights.show.confirm_delete", name: entry.label) } } do %><%= sillage_icon "trash", size: 16 %> Delete flight<% end %>
@@ -62,15 +66,19 @@
       <% flight_time = browser_duration(entry) %>
       <% if !flight || flight_time.present? || entry.sample_count.positive? || entry.sensor_sample_count.positive? %><div><dt><%= flight ? "Flight time" : "Duration" %></dt><dd><%= logbook_duration(flight_time) %></dd></div><% end %>
       <% state, label = flight ? logbook_status(entry) : recording_logbook_status(entry) %>
+      <% if flight %>
+        <div><dt>Status</dt><dd><span class="status-dot is-<%= state %>"><span></span><%= label %></span></dd></div>
+        <% state, label = recording_status(entry) %>
+      <% end %>
       <% editable_status = editable && label && entry.completable_without_recording? %>
       <% if editable_status %>
-        <div><dt>Status</dt><dd>
-          <%= render layout: "flights/inline_edit", locals: { flight: entry, label: "status", fields: ->(form) { form.select :status, [[label, "waiting_for_recording"], ["Completed", "completed"]], {}, aria: { label: "Status" }, data: { action: "change->inline-edit#submit" } } } do %>
+        <div><dt>Recording</dt><dd>
+          <%= render layout: "flights/inline_edit", locals: { flight: entry, label: "recording", fields: ->(form) { form.select :status, [[label, "waiting_for_recording"], ["Completed", "completed"]], {}, aria: { label: "Recording" }, data: { action: "change->inline-edit#submit" } } } do %>
             <span class="status-dot is-<%= state %>"><span></span><%= label %></span>
           <% end %>
         </dd></div>
       <% elsif label %>
-        <div><dt>Status</dt><dd><span class="status-dot is-<%= state %>"><span></span><%= label %></span></dd></div>
+        <div><dt><%= flight ? "Recording" : "Status" %></dt><dd><span class="status-dot is-<%= state %>"><span></span><%= label %></span></dd></div>
       <% end %>
     </dl>
     <% if flight %>

@@ -108,6 +108,7 @@ class FlightsController < ApplicationController
     attributes = flight_params
     prepare_manual_location(attributes, current_location: @flight.location)
     requested_status = attributes.delete(:status)
+    return cancel_flight if requested_status == "cancelled"
     video_upload = attributes.delete(:video_upload)
 
     if video_upload.present? && !video_upload?(video_upload)
@@ -226,6 +227,24 @@ class FlightsController < ApplicationController
 
   def disable_caching
     no_store
+  end
+
+  def cancel_flight
+    operation = @flight.flight_operation
+    Flight.transaction do
+      operation&.lock!
+      @flight.lock!
+      return head :forbidden unless @flight.cancellable_by?(Current.user)
+
+      @flight.update!(status: "cancelled")
+      operation&.increment!(:revision)
+    end
+    destination = if operation && params[:return_to_campaign] == "1" && can_manage_operations?
+      flight_operation_path(operation, anchor: "flights")
+    else
+      flights_path(**browser_return_parameters, selected: "flight:#{@flight.id}")
+    end
+    redirect_to destination, status: :see_other, notice: "#{@flight.code} cancelled."
   end
 
   def save_flight_changes(attributes, status: nil)

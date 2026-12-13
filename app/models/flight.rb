@@ -1,5 +1,7 @@
 class Flight < ApplicationRecord
-  STATUSES = %w[logged preparation live waiting_for_recording processing analysed review completed].freeze
+  STATUSES = FlightProgress::STATES
+  # Kept for recording, import and log entry compatibility. Use operational_status for flight progress.
+  RECORDING_STATUSES = %w[logged preparation live waiting_for_recording processing analysed review completed cancelled].freeze
   VIDEO_PROCESSING_STATUSES = %w[empty processing ready failed].freeze
   VIDEO_UPLOAD_EXTENSIONS = %w[.avi .m4v .mkv .mov .mp4 .webm].freeze
   LOCATION_SOURCES = %w[manual openstreetmap].freeze
@@ -38,6 +40,7 @@ class Flight < ApplicationRecord
   has_many :signal_sessions, dependent: :restrict_with_error
   has_many :operator_events, dependent: :delete_all
   has_many :flight_debriefs, dependent: :destroy
+  has_one :saved_debrief, -> { where.not(status: "recording").select(:id, :flight_id) }, class_name: "FlightDebrief"
   has_many :comments, class_name: "FlightComment", dependent: :destroy, inverse_of: :flight
   has_many :tunnel_videos, dependent: :destroy
   has_one :test_flight, dependent: :nullify
@@ -65,7 +68,8 @@ class Flight < ApplicationRecord
   validate :pilot_must_be_available, if: -> { new_record? || will_save_change_to_pilot_id? }
   validate :log_time_must_be_valid
   validates :code, uniqueness: true
-  validates :status, inclusion: { in: STATUSES }
+  validates :status, inclusion: { in: RECORDING_STATUSES }
+  validate :preserve_cancellation, if: :will_save_change_to_status?
   validates :visibility, inclusion: { in: VISIBILITIES }
   validates :video_processing_status, inclusion: { in: VIDEO_PROCESSING_STATUSES }
   validates :location_source, inclusion: { in: LOCATION_SOURCES }, allow_nil: true
@@ -143,8 +147,18 @@ class Flight < ApplicationRecord
     folder&.visibility || (visibility == "team" ? "public" : "private")
   end
 
-  STATUSES.each do |value|
+  RECORDING_STATUSES.each do |value|
     define_method("#{value}?") { status == value }
+  end
+
+  def operational_status
+    FlightProgress.new(self).status
+  end
+
+  def cancellable_by?(person)
+    preparation? && !started_at && !test_flight && !remote_start_requested_at && !flight_operation&.closed? &&
+      (person.admin? || person == (flight_operation&.pilot || pilot)) &&
+      operational_status.in?(%w[planned preparation ready])
   end
 
   def bounds
@@ -191,10 +205,12 @@ class Flight < ApplicationRecord
   # A flight in preparation, or one whose recording never produced data, lives in the flight log panel.
   # A logged flight is a flight like any other, entered after the fact: it has its own flight page.
   def logbook_view?
-    preparation? || ((review? || processing?) && !flight_import_id && sample_count.zero? && sensor_sample_count.zero?)
+    cancelled? || preparation? || ((review? || processing?) && !flight_import_id && sample_count.zero? && sensor_sample_count.zero?)
   end
 
   def recording_enabled?
+    return false if cancelled?
+
     fdr_id.present? || flight_import_id.present? || signal_sessions.exists? || imu_checks.exists?
   end
 
@@ -307,6 +323,10 @@ class Flight < ApplicationRecord
     unless @initial_comment_with_images.valid?
       errors.add(:initial_comment, @initial_comment_with_images.errors.full_messages.to_sentence)
     end
+  end
+
+  def preserve_cancellation
+    errors.add(:status, "cannot change after cancellation") if status_in_database == "cancelled"
   end
 
   def pin_campaign_checklist
