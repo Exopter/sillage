@@ -1,7 +1,7 @@
 # Test flight operations: prepared here, flown with the mobile app, followed and debriefed here.
 class FlightOperationsController < ApplicationController
   before_action :set_operation, except: %i[index new create]
-  before_action :require_open_operation, only: %i[edit update crew approve release plan]
+  before_action :require_open_operation, only: %i[edit update crew approve release]
 
   def index
     @operations = FlightOperation.includes(:aircraft, :test_flights).ordered
@@ -93,11 +93,6 @@ class FlightOperationsController < ApplicationController
       @operation.wing_releases.create!(uid: SecureRandom.uuid, signer_name: helpers.signature_name, released_at: Time.current,
         seat_setting: params[:seat_setting].to_s.squish, remarks: params[:remarks].to_s.strip, recorded_by: Current.user)
     end
-    redirect_to_operation
-  end
-
-  def plan
-    @operation.record { @operation.planned_items = Array(params[:items]).map(&:to_i).uniq.sort & FlightProcedures::PROGRAM.keys }
     redirect_to_operation
   end
 

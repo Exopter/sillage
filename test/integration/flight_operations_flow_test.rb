@@ -273,18 +273,18 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     assert_select ".sillage-room-nav a", text: "Ops", count: 0
   end
 
-  test "procedures, editing, planning, state and closing" do
+  test "procedures, campaign checklists, state and closing" do
     operation = create_operation
     get procedures_flight_operation_path(operation)
     assert_select ".flight-operation-emergency", count: 0
     [ flight_operations_path, new_flight_operation_path, edit_flight_operation_path(operation) ].each { |path| get path; assert_response :success }
-    patch plan_flight_operation_path(operation), params: { items: [ "", "2", "1", "999" ] }
-    assert_equal [ 1, 2 ], operation.reload.planned_items
+    get flight_operation_path(operation)
+    assert_select "#phase_00, #phase_0", count: 2
+    assert_select "#program, .flight-operation-program", count: 0
+    patch close_flight_operation_path(operation)
+    assert_predicate operation.reload, :closed?
     get state_flight_operation_path(operation, format: :json)
     assert_equal({ "revision" => 1, "day" => "2026-12-14" }, response.parsed_body)
-    patch close_flight_operation_path(operation)
-    patch plan_flight_operation_path(operation), params: { items: [ "3" ] }
-    assert_equal [ 1, 2 ], operation.reload.planned_items
     patch reopen_flight_operation_path(operation)
     assert_not operation.reload.closed?
   end

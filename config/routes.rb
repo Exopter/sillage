@@ -223,7 +223,6 @@ Rails.application.routes.draw do
       patch :crew
       post :approve
       post :release
-      patch :plan
       patch :close
       patch :reopen
     end

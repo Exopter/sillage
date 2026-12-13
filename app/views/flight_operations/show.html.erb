@@ -32,7 +32,6 @@
       <% ChecklistVersion::PREPARATION.each_key do |list| %>
         <%= render "list", operation: @operation, list:, editable: open, expanded: gates.first == list %>
       <% end %>
-      <%= render "program", operation: @operation, editable: open %>
     </div>
     <div>
       <%= render "flights", operation: @operation %>
