@@ -37,6 +37,23 @@ class Api::App::V1::FlightOperationsControllerTest < ActionDispatch::Integration
     assert_response :no_content
   end
 
+  test "an operator cannot upload a new checklist approval for another pilot" do
+    pilot = users(:member)
+    pilot.user_certifications.create!(code: "test_pilot", granted_by: users(:julien))
+    log = empty_log.merge("crew" => { "pilot" => pilot.full_name, "flightOperator" => @user.full_name },
+      "approvals" => full_log.fetch("approvals"))
+    write(log, base: 0)
+    assert_response :unprocessable_entity
+    log["approvals"].first["by"] = pilot.full_name
+    write(log, base: 0)
+    assert_response :unprocessable_entity
+    assert_empty @operation.procedure_approvals
+    @token = AppToken.issue!(user: pilot).token
+    write(log, base: 0)
+    assert_response :success
+    assert_equal pilot, @operation.reload.approval_of("Check-list").recorded_by
+  end
+
   test "a new flight syncs without emergency procedures or their approval" do
     log = full_log
     flight = log["flights"].first

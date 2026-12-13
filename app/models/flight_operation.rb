@@ -87,10 +87,6 @@ class FlightOperation < ApplicationRecord
     crew_members.find { |member| member.role == "pilot" }&.user
   end
 
-  def operator?(user)
-    signer?("flightOperator", user)
-  end
-
   def qualified_member(role)
     crew_members.find { |member| member.role == role && member.qualified? }
   end
@@ -135,7 +131,13 @@ class FlightOperation < ApplicationRecord
 
   def approval_of(document)
     current = documents.fetch(document)
-    procedure_approvals.find { |approval| approval.document == document && approval.version == current[:version] && approval.source_edited_on == current[:edited_on] }
+    pilot = qualified_member("pilot")
+    return unless pilot
+
+    procedure_approvals.find do |approval|
+      approval.recorded_by_id == pilot.user_id && approval.document == document &&
+        approval.version == current[:version] && approval.source_edited_on == current[:edited_on]
+    end
   end
 
   def wing

@@ -72,7 +72,7 @@ class FlightOperationsController < ApplicationController
     document = params.require(:document)
     current = @operation.documents.fetch(document) { raise ActiveRecord::RecordNotFound }
     @operation.record do
-      return head :forbidden unless @operation.operator?(Current.user)
+      return head :forbidden unless @operation.signer?("pilot", Current.user)
 
       unless @operation.approval_of(document)
         @operation.procedure_approvals.create!(document:, version: current[:version], source_edited_on: current[:edited_on],

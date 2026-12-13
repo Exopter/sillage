@@ -83,10 +83,11 @@ module FlightOperations
       approvals.each do |item|
         next if item["document"] == "Emergency procedures" # Older offline logs.
 
-        @operation.procedure_approvals.find_or_create_by!(document: item["document"], version: item["version"], source_edited_on: item["editedAt"]) do |approval|
-          verify_signature!("flightOperator", item)
-          approval.assign_attributes(signer_name: item["by"], approved_at: time(item["at"]), recorded_by: user)
-        end
+        # Other phones also send previously synced approvals. Only the pilot can add one.
+        identity = { document: item.fetch("document"), version: item.fetch("version"), source_edited_on: item.fetch("editedAt") }
+        next if @operation.procedure_approvals.exists?(**identity, signer_name: item.fetch("by"))
+
+        @operation.procedure_approvals.create!(**identity, signer_name: item["by"], approved_at: time(item["at"]), recorded_by: user)
       end
     end
 

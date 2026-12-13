@@ -139,13 +139,13 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     assert_empty other.reload.crew_members
     assert_match(/Engineer/, flash[:alert])
     @user.active_certifications.find_by!(code: "operator").revoke!(users(:julien))
+    @user.active_certifications.find_by!(code: "test_pilot").revoke!(users(:julien))
     post approve_flight_operation_path(operation), params: { document: "Check-list" }
     assert_response :forbidden
     post flight_operation_checks_path(operation), params: { list: "phase_00", item_key: "00.notam" }
     assert_response :forbidden
     assert_empty operation.procedure_approvals
     assert_empty operation.checks
-    @user.active_certifications.find_by!(code: "test_pilot").revoke!(users(:julien))
     get flight_operation_path(operation)
     assert_select "#crew [role=option]", count: 0
   end
@@ -197,12 +197,32 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     assert operation.reload.crew_complete?
   end
 
-  test "only the operator approves the procedures" do
+  test "only the assigned certified pilot approves the checklist" do
     operation = create_operation
-    operation.crew_members.create!(role: "chiefPilot", name: @user.full_name)
-    operation.crew_members.create!(role: "pilot", name: @user.full_name)
-    post approve_flight_operation_path(operation), params: { document: "Check-list" }
+    operator = operation.crew_members.create!(role: "flightOperator", name: @user.full_name)
+    path = approve_flight_operation_path(operation)
+    get flight_operation_path(operation)
+    assert_select "#procedures button", count: 0
+    post path, params: { document: "Check-list" }
+    assert_response :forbidden
     assert_empty operation.procedure_approvals
+
+    operator.destroy!
+    pilot = operation.crew_members.create!(role: "pilot", name: @user.full_name)
+    get flight_operation_path(operation)
+    assert_select "#procedures button", text: "Approve"
+    post path, params: { document: "Check-list" }
+    assert_equal @user, operation.reload.approval_of("Check-list").recorded_by
+
+    other = users(:member)
+    other.update!(role: "operator")
+    other.user_certifications.create!(code: "test_pilot", granted_by: users(:julien))
+    pilot.update!(name: other.full_name)
+    assert_nil operation.reload.approval_of("Check-list")
+    sign_in_as other
+    post path, params: { document: "Check-list" }
+    assert_equal other, operation.reload.approval_of("Check-list").recorded_by
+    assert_equal 2, operation.procedure_approvals.size
   end
 
   test "a signature can be taken back and signed again" do
