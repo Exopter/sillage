@@ -6,7 +6,27 @@
     <label class="is-wide"><span>Name</span><%= form.text_field :name, required: true, maxlength: 200, placeholder: "Exowing first flights", autofocus: operation.new_record? %></label>
     <label><span>First day</span><%= form.date_field :starts_on, required: true %></label>
     <label><span>Last day</span><%= form.date_field :ends_on, required: true %></label>
-    <label><span>Location</span><%= form.text_field :location, required: true, maxlength: 200, placeholder: "Drop zone" %></label>
+    <div class="campaign-location" data-controller="place-search" data-place-search-url-value="<%= places_flight_operations_path %>" data-action="focusout->place-search#leave">
+      <div class="exds-browser-autocomplete">
+        <%= form.label :location do %><span>Location</span><% end %>
+        <%= form.text_field :location, required: true, maxlength: 200, placeholder: "Town or airfield", autocomplete: "off", spellcheck: false, role: "combobox",
+              aria: { autocomplete: "list", expanded: "false", controls: "campaign-location-results", describedby: "campaign-location-help" },
+              data: { place_search_target: "input", action: "input->place-search#search keydown->place-search#navigate" } %>
+        <div id="campaign-location-results" class="exds-browser-autocomplete-results" role="listbox" aria-label="Places" data-place-search-target="results" hidden></div>
+      </div>
+      <% %i[place_name latitude longitude].each do |field| %><%= form.hidden_field field, data: { place_search_target: "field", field: } %><% end %>
+      <p id="campaign-location-help" class="campaign-location-help">
+        <span data-place-search-target="linked" <%= "hidden" unless operation.place %>><%= sillage_icon "cloud-sun", size: 14 %> <span>Weather linked to <b data-place-search-target="place"><%= operation.place_name %></b></span></span>
+        <span data-place-search-target="hint" <%= "hidden" if operation.place %>>Pick a suggestion to link the weather.</span>
+      </p>
+      <span class="sr-only" role="status" data-place-search-target="status"></span>
+      <template data-place-search-target="template">
+        <button type="button" class="exds-browser-autocomplete-option campaign-location-option" role="option" aria-selected="false" tabindex="-1">
+          <span data-kind="airfield"><%= sillage_icon "plane", size: 16 %></span><span data-kind="town"><%= sillage_icon "map", size: 16 %></span>
+          <span class="campaign-location-name"><strong></strong><small></small></span>
+        </button>
+      </template>
+    </div>
     <label><span>Mothership</span><%= form.text_field :mothership, required: true, maxlength: 200, placeholder: "Carrier name or registration" %></label>
     <% wings = Aircraft.active.with_exowing.or(Aircraft.where(id: operation.aircraft_id)).ordered %>
     <label class="is-wide"><span>Wing · Hangar aircraft</span><%= form.collection_select :aircraft_id, wings, :id, :display_name, { prompt: "Select an Exowing" }, disabled: linked, required: true %></label>

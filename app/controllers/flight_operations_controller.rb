@@ -1,6 +1,7 @@
 # Test flight operations: prepared here, flown with the mobile app, followed and debriefed here.
 class FlightOperationsController < ApplicationController
-  before_action :set_operation, except: %i[index new create]
+  before_action :set_operation, except: %i[index new create places]
+  rate_limit to: 120, within: 1.minute, only: :places, by: -> { Current.user&.id || request.remote_ip }
   before_action :require_open_operation, only: %i[edit update crew approve release prepare]
 
   def index
@@ -10,6 +11,14 @@ class FlightOperationsController < ApplicationController
 
   def new
     @operation = FlightOperation.new(starts_on: Date.current, ends_on: Date.current + 4, aircraft: (Aircraft.active.with_exowing.first if Aircraft.active.with_exowing.one?))
+  end
+
+  # Suggestions for the campaign location.
+  def places
+    render json: { places: Weather::PlaceSearch.new.call(params[:q]) }
+  rescue Weather::PlaceSearch::Error => error
+    Rails.logger.warn(error.message)
+    render json: { places: [] }, status: :bad_gateway
   end
 
   def create
@@ -26,6 +35,7 @@ class FlightOperationsController < ApplicationController
       latest = ChecklistVersion.published.first
       @available_checklist = latest if latest && latest.id != @operation.checklist_version_id
     end
+    @operation.request_forecast
     no_store
   end
 
@@ -67,7 +77,8 @@ class FlightOperationsController < ApplicationController
   # What open pages compare to know that someone else changed the operation.
   def state
     no_store
-    render json: { revision: @operation.revision, day: @operation.today.iso8601, wing: @operation.wing_revision }
+    @operation.request_forecast
+    render json: { revision: @operation.revision, day: @operation.today.iso8601, wing: @operation.wing_revision, weather: @operation.forecast.version }
   end
 
   def procedures; end
@@ -168,6 +179,6 @@ class FlightOperationsController < ApplicationController
   end
 
   def operation_params
-    params.require(:flight_operation).permit(:name, :starts_on, :ends_on, :location, :time_zone, :aircraft_id, :mothership)
+    params.require(:flight_operation).permit(:name, :starts_on, :ends_on, :location, :place_name, :latitude, :longitude, :time_zone, :aircraft_id, :mothership)
   end
 end

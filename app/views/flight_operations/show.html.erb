@@ -6,7 +6,7 @@
 <% open = !@operation.closed? %>
 <% gates = @operation.gates %>
 <section class="flight-operation" data-controller="operation-live" data-operation-live-url-value="<%= state_flight_operation_path(@operation, format: :json) %>"
-  data-operation-live-revision-value="<%= @operation.revision %>" data-operation-live-wing-value="<%= @operation.wing_revision %>" data-operation-live-day-value="<%= @operation.today.iso8601 %>">
+  data-operation-live-revision-value="<%= @operation.revision %>" data-operation-live-wing-value="<%= @operation.wing_revision %>" data-operation-live-day-value="<%= @operation.today.iso8601 %>" data-operation-live-weather-value="<%= @operation.forecast.version %>">
   <%= link_to "Campaigns", flight_operations_path, class: "exds-back-link" %>
   <header class="exds-page-header">
     <div>

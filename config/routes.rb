@@ -217,6 +217,7 @@ Rails.application.routes.draw do
     delete :discard
   end
   resources :flight_operations, path: "operations" do
+    get :places, on: :collection
     member do
       get :state
       get :procedures

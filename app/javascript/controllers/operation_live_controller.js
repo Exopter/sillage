@@ -3,7 +3,7 @@ import { Turbo } from "@hotwired/turbo-rails"
 
 const INTERVAL = 3000
 
-/** @typedef {{ urlValue: string, revisionValue: number, dayValue: string, wingValue: string }} Values */
+/** @typedef {{ urlValue: string, revisionValue: number, dayValue: string, wingValue: string, weatherValue: string }} Values */
 
 /**
  * Keeps an operation page in step with the phones. The page is refreshed in place when the
@@ -11,7 +11,7 @@ const INTERVAL = 3000
  * @extends {Controller<HTMLElement>}
  */
 export default class extends Controller {
-  static values = { url: String, revision: Number, day: String, wing: String }
+  static values = { url: String, revision: Number, day: String, wing: String, weather: String }
 
   connect() {
     this.dirty = new Set()
@@ -99,8 +99,8 @@ export default class extends Controller {
     try {
       const response = await fetch(page.urlValue, { headers: { Accept: "application/json" } })
       if (!response.ok) return
-      const { revision, day, wing } = await response.json()
-      if (revision === page.revisionValue && day === page.dayValue && wing === page.wingValue) return
+      const { revision, day, wing, weather } = await response.json()
+      if (revision === page.revisionValue && day === page.dayValue && wing === page.wingValue && weather === page.weatherValue) return
       // Typing may have started while the answer was on its way.
       if (!this.isBusy() && this.element.isConnected) Turbo.visit(location.href, { action: "replace" })
     } catch {

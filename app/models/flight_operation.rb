@@ -25,6 +25,12 @@ class FlightOperation < ApplicationRecord
   validates :name, :location, :starts_on, :ends_on, presence: true
   validates :name, :location, :pilot_seat_setting, length: { maximum: 200 }
   validates :time_zone, inclusion: { in: ->(_) { ActiveSupport::TimeZone::MAPPING.values } }
+  # The place picked among the suggestions: all three or none.
+  normalizes :place_name, with: ->(value) { value.to_s.squish.presence }
+  validates :place_name, length: { maximum: 300 }
+  validates :latitude, numericality: { in: -90..90 }, allow_nil: true
+  validates :longitude, numericality: { in: -180..180 }, allow_nil: true
+  before_validation :unlink_renamed_place
   validates :ends_on, comparison: { greater_than_or_equal_to: :starts_on }, if: -> { starts_on && ends_on }
   validate :planned_items_must_be_in_program
 
@@ -57,6 +63,23 @@ class FlightOperation < ApplicationRecord
 
   def closed?
     closed_at.present?
+  end
+
+  def place
+    Weather::PlaceFinder::Place.new(name: place_name, latitude:, longitude:) if place_name && latitude && longitude
+  end
+
+  # The forecast where the campaign flies: the linked place, or else the best match for the typed name.
+  def forecast
+    @forecast ||= Weather::Forecast.new(location, place:)
+  end
+
+  # Asked when a planned flight is close enough to be forecast, and answered by a job.
+  def request_forecast
+    return if closed? || !forecast.stale?
+
+    days = today..(today + Weather::Forecast::HORIZON_DAYS)
+    forecast.request_refresh if flights.exists?(status: "preparation", started_at: nil, flown_on: days)
   end
 
   def zone
@@ -259,6 +282,12 @@ class FlightOperation < ApplicationRecord
   end
 
   private
+
+  # A name typed over the previous one must not keep the weather of another place.
+  def unlink_renamed_place
+    renamed = persisted? && will_save_change_to_location? && %w[place_name latitude longitude].none? { |key| will_save_change_to_attribute?(key) }
+    assign_attributes(place_name: nil, latitude: nil, longitude: nil) if renamed || !(place_name && latitude && longitude)
+  end
 
   def planning?
     new_record? || %w[aircraft_id starts_on ends_on location mothership time_zone].any? { |key| will_save_change_to_attribute?(key) }

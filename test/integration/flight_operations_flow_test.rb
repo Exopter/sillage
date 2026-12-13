@@ -542,7 +542,7 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     patch close_flight_operation_path(operation)
     assert_predicate operation.reload, :closed?
     get state_flight_operation_path(operation, format: :json)
-    assert_equal({ "revision" => 1, "day" => "2026-12-14", "wing" => operation.wing_revision }, response.parsed_body)
+    assert_equal({ "revision" => 1, "day" => "2026-12-14", "wing" => operation.wing_revision, "weather" => "" }, response.parsed_body)
     patch reopen_flight_operation_path(operation)
     assert_not operation.reload.closed?
   end

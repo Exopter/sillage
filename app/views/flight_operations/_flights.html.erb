@@ -44,9 +44,11 @@
                 data: { turbo_frame: "flight-checklist", action: "flight-checklist#open", code: flight.code } do %>
             <%= sillage_icon "list-checks", size: 14 %> Checklist
           <% end %>
+          <%= render "flight_operations/flight_weather", flight: flight %>
         </li>
       <% end %>
     </ul>
+    <%= render "weather_source", operation: operation if other_flights.any? { |flight| forecastable?(flight) } %>
   <% else %>
     <p class="workspace-muted">No linked flights yet.</p>
   <% end %>

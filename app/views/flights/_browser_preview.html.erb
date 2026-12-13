@@ -83,6 +83,7 @@
       <% end %>
     </dl>
     <% if flight %>
+      <%= render "flight_operations/flight_weather", flight: entry, credit: true %>
       <% if can_access_signal? && entry.live? && (live_session = entry.signal_sessions.where(status: %w[live syncing]).first) %>
         <%= link_to "Join live session", signal_path(session: live_session.uuid, join: 1), class: "exds-btn exds-btn--primary", data: { turbo_frame: "_top" } %>
       <% end %>

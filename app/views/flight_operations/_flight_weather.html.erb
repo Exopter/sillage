@@ -1,0 +1,23 @@
+<%# locals: (flight:, credit: false) %>
+<%# The sky expected for a planned flight. Values stay neutral: no flight limit is judged here. %>
+<% if forecastable?(flight) %>
+  <% operation = flight.flight_operation %>
+  <% outlook = Weather::Outlook.for(flight, operation.forecast, operation.zone) %>
+  <% if outlook %>
+    <div class="flight-weather" role="group" aria-label="Forecast for <%= flight.code %>">
+      <span class="flight-weather-icon"><%= sillage_icon outlook.icon, size: 24, stroke_width: 1.75 %></span>
+      <span class="flight-weather-sky"><strong><%= outlook.label %></strong><small><%= outlook.time ? "Forecast at #{l(outlook.time, format: "%H:%M")}" : "Forecast, 07:00 to 19:00" %></small></span>
+      <dl>
+        <div><dt>Temp.</dt><dd><%= weather_temperature(outlook) %></dd></div>
+        <div><dt><%= outlook.time ? "Wind" : "Max wind" %></dt><dd>
+          <% if outlook.wind_from %><span class="flight-weather-arrow" style="--wind-heading: <%= (outlook.wind_from + 180).round % 360 %>deg"><%= sillage_icon "wind-arrow", size: 12 %></span><% end %>
+          <%= outlook.wind %> km/h<% if outlook.wind_point %> <abbr title="Wind from <%= outlook.wind_point %>"><%= outlook.wind_point %></abbr><% end %></dd></div>
+        <% if outlook.cloud %><div><dt>Cloud</dt><dd><%= outlook.cloud %> %</dd></div><% end %>
+        <div><dt>Precip.</dt><dd><%= weather_rain(outlook) %></dd></div>
+      </dl>
+    </div>
+    <%= render "flight_operations/weather_source", operation: operation if credit %>
+  <% elsif (day = forecast_opens_on(flight)) %>
+    <p class="flight-weather-later"><%= sillage_icon "cloud-sun", size: 14 %> Forecast from <%= l(day, format: "%a %-d %b") %></p>
+  <% end %>
+<% end %>
