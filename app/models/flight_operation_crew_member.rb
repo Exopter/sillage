@@ -5,7 +5,7 @@ class FlightOperationCrewMember < ApplicationRecord
   REQUIREMENTS = {
     "pilot" => %w[test_pilot],
     "flightOperator" => %w[operator],
-    "maintenance" => %w[exowing_engineer parachute_verificator exowing_verificator]
+    "maintenance" => %w[exowing_engineer exowing_verificator]
   }.freeze
   OPTIONAL = { "heliPilot" => "Helicopter pilot", "groundOperator" => "Ground operator" }.freeze
   ROLES = SIGNERS.merge(OPTIONAL).freeze

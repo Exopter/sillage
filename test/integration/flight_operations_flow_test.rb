@@ -217,7 +217,7 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     assert_select "#crew-signature-warning", count: 0
     assert_select "#crew button[aria-describedby][type=button].workspace-help-trigger", count: 3
     assert_select "#crew [role=tooltip][popover=manual]", count: 3
-    assert_select "#crew_maintenance_help span", count: 3
+    assert_select "#crew_maintenance_help span", count: 2
     assert_select "#crew_pilot_help span", "Test Pilot"
     assert_select "#crew_flightOperator_help span", "Operator"
     assert_select "#crew datalist, #crew input[list]", count: 0

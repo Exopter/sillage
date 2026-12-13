@@ -7,7 +7,7 @@ class Api::App::V1::FlightOperationsControllerTest < ActionDispatch::Integration
     engineer = users(:member)
     engineer.update!(role: "operator")
     %w[operator test_pilot].each { |code| @user.user_certifications.create!(code:, granted_by: users(:julien)) }
-    %w[exowing_engineer parachute_verificator exowing_verificator].each do |code|
+    %w[exowing_engineer exowing_verificator].each do |code|
       engineer.user_certifications.create!(code:, granted_by: users(:julien))
     end
     @token = AppToken.issue!(user: @user).token
@@ -178,7 +178,7 @@ class Api::App::V1::FlightOperationsControllerTest < ActionDispatch::Integration
     assert_empty @operation.reload.crew_members
     write(full_log, base: 0)
     assert_response :success
-    users(:member).active_certifications.find_by!(code: "parachute_verificator").revoke!(users(:julien))
+    users(:member).active_certifications.find_by!(code: "exowing_verificator").revoke!(users(:julien))
     write(full_log, base: 1)
     assert_response :success
     fresh = full_log
