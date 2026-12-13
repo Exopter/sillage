@@ -299,7 +299,15 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     assert_select "#wing-service form[data-turbo-confirm]", count: 1
     FlightProcedures::DOCUMENTS.each_key { |document| post approve_flight_operation_path(operation), params: { document: } }
     %w[phase_00 phase_0].each do |list|
-      operation.checklist.phase(list)["items"].each { |item| post flight_operation_checks_path(operation), params: { list:, day: ("2026-12-14" if list == "phase_0"), item_key: item["id"], note: "Seen" } }
+      get flight_operation_path(operation)
+      assert_select "#phase_00[open], #phase_0[open]", count: 0
+      operation.checklist.phase(list)["items"].each_with_index do |item, index|
+        post flight_operation_checks_path(operation), params: { list:, day: ("2026-12-14" if list == "phase_0"), item_key: item["id"], note: "Seen" }
+        next unless index.zero?
+
+        get flight_operation_path(operation)
+        assert_select "##{list}[open]"
+      end
     end
     post release_flight_operation_path(operation), params: { assembly_id: wing.id, wing_revision: wing.cache_key_with_version, seat_setting: "4", remarks: "" }
 

@@ -6,7 +6,7 @@
 <% crew = operation.crew_names %>
 <% checks = operation.checks_for(list, day, flight:) %>
 <% done = items.count { |item| checks.key?(item["id"]) } %>
-<details class="workspace-panel flight-operation-section" id="<%= list %>" <%= "open" if expanded %>>
+<details class="workspace-panel flight-operation-section" id="<%= list %>" <%= "open" if expanded && (flight || done.positive?) %>>
   <summary>
     <span class="flight-operation-tick <%= "is-done" if items.any? && done == items.size %>"><%= sillage_icon "check", size: 14 if items.any? && done == items.size %></span>
     <span class="flight-operation-heading"><strong><%= checklist.title(phase) %></strong><small><%= flight ? (phase["scope"] || "Per flight") : operation_list_note(operation, list, day) %></small></span>
