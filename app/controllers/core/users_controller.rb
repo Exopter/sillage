@@ -25,7 +25,7 @@ module Core
     def update
       if demoting_last_active_admin?
         redirect_to edit_core_user_path(@user), alert: "At least one active admin is required."
-      elsif @user.update(role: requested_role, **requested_profile)
+      elsif save_account
         redirect_to core_users_path, notice: "User updated."
       else
         flash.now[:alert] = @user.errors.full_messages.to_sentence
@@ -68,6 +68,28 @@ module Core
 
     def set_user
       @user = User.find(params[:id])
+    end
+
+    def save_account
+      if params[:user].key?(:certification_codes)
+        codes = params[:user][:certification_codes]
+        raise ActionController::BadRequest unless codes.is_a?(Array) && (codes - UserCertification::CATALOG.keys - [ "" ]).empty?
+
+        @selected_codes = codes.compact_blank.uniq
+      end
+
+      @user.with_lock do
+        @user.update!(role: requested_role, **requested_profile)
+        if @selected_codes
+          active = @user.active_certifications.index_by(&:code)
+          (active.keys - @selected_codes).each { |code| active.fetch(code).revoke!(Current.user) }
+          (@selected_codes - active.keys).each { |code| @user.user_certifications.create!(code:, granted_by: Current.user) }
+        end
+      end
+      true
+    rescue ActiveRecord::RecordInvalid => error
+      @user.errors.add(:base, error.message) unless error.record == @user
+      false
     end
 
     def requested_email_address

@@ -54,6 +54,43 @@ class Core::UsersControllerTest < ActionDispatch::IntegrationTest
     assert_equal "operator", User.find_by!(email_address: "new.operator@exopter.com").role
   end
 
+  test "the account dropdown saves multiple certifications and preserves unchanged grants" do
+    admin = users(:julien)
+    sign_in_as admin
+    user = users(:operator)
+    get edit_core_user_path(user)
+    assert_select "section[aria-labelledby=core-user-account] details input[type=checkbox]", count: 4
+    assert_select "header a[href=?]", core_user_certifications_path(user), count: 0
+
+    save = ->(codes) { patch core_user_path(user), params: { user: { role: "user", certification_codes: [ "", *codes ] } } }
+    save.call(%w[test_pilot exowing_engineer])
+    assert_redirected_to core_users_path
+    get edit_core_user_path(user)
+    assert_select "details input[checked]", count: 2
+    pilot = user.active_certifications.find_by!(code: "test_pilot")
+    save.call(%w[exowing_engineer parachute_verificator])
+    assert_equal admin, pilot.reload.revoked_by
+    assert_equal 3, user.user_certifications.count
+    save.call(%w[unknown])
+    assert_response :bad_request
+    assert_equal 2, user.active_certifications.count
+    save.call([])
+    assert_empty user.active_certifications.reload
+  end
+
+  test "account validation and admin access protect the certification selection" do
+    user = users(:operator)
+    patch_data = { user: { role: "user", certification_codes: [ "test_pilot" ] } }
+    sign_in_as user
+    patch core_user_path(user), params: patch_data
+    assert_response :forbidden
+    sign_in_as users(:julien)
+    patch core_user_path(user), params: { user: patch_data[:user].merge(membership_tier: "unknown") }
+    assert_response :unprocessable_entity
+    assert_select "#certification_test_pilot[checked]"
+    assert_empty user.active_certifications
+  end
+
   test "assigns the Operator role to an existing user" do
     sign_in_as users(:julien)
     user = users(:operator)
