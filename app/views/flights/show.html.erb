@@ -409,7 +409,7 @@
           <div>
             <span class="flight-section-kicker">Flight record</span>
             <h2><%= t("flights.show.details") %></h2>
-            <p>Reference <%= @flight.code %> · <%= @flight.operational_status.humanize %></p>
+            <p>Reference <%= @flight.code %> · <%= flight_progress_badge(@flight, :details) %></p>
           </div>
         </div>
         <% if can_manage_flight?(@flight) %>

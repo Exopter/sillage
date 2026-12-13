@@ -317,6 +317,7 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     assert_not operation.seat_mismatch?
     get flight_operation_path(operation)
     assert_response :success
+    assert_select "#campaign_progress_flight_#{prepared.id}", /Sign the first check in phase 2/
     assert_select ".flight-operation-next h2", "Campaign prerequisites complete"
     assert_select ".campaign-overview #wing_release small", /Released by Olga Perez/
     assert_select "#wing-editor", count: 0
@@ -335,17 +336,27 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     phase = campaign.checklist.phase("flight_1")["items"]
     sign.call("flight_1", phase.first)
     assert_equal "preparation", flight.reload.operational_status
+    get flight_operation_path(campaign)
+    assert_select "#flights .workspace-status[aria-describedby=?]", "campaign_progress_flight_#{flight.id}", text: "Preparation"
+    assert_select "#campaign_progress_flight_#{flight.id}[role=tooltip]", /Phase 1 · #{phase.size - 1} checks left/
+    assert_select "#campaign_progress_flight_#{flight.id}", /Phase 0 · \d+ checks left today/
+    assert_select "#campaign_progress_flight_#{flight.id}", /Pilot approval for/
+    assert_select "#campaign_progress_flight_#{flight.id}", /Engineer must release the wing/
     phase.drop(1).each { |item| sign.call("flight_1", item) }
     assert_equal "preparation", flight.reload.operational_status
     get checklist_flight_operation_path(campaign, flight_id: flight.id), headers: { "Turbo-Frame" => "flight-checklist" }
     assert_select "#flight_2[open]"
+    assert_select "#checklist_progress_flight_#{flight.id}", /Assign qualified crew \(Operator, Engineer\)/
+    assert_select "#checklist_progress_flight_#{flight.id}", text: /Phase 1 ·/, count: 0
     sign.call("flight_2", campaign.checklist.phase("flight_2")["items"].first)
     assert_equal "in_flight", flight.reload.operational_status
     assert campaign.reload.checklist_update_blocked?
     get flight_operation_path(campaign)
     assert_select "#flights .workspace-status", text: "In flight"
+    assert_select "#campaign_progress_flight_#{flight.id}", /Sign the first check in phase 7/
     get flights_path
     assert_select ".exds-browser-entry[data-entry=?] .status-dot", "flight:#{flight.id}", text: "In flight"
+    assert_select "#row_progress_flight_#{flight.id}", /Sign the first check in phase 7/
     patch flight_path(flight), params: { flight: { status: "cancelled" } }
     assert_response :forbidden
     sign.call("flight_7", campaign.checklist.phase("flight_7")["items"].first)

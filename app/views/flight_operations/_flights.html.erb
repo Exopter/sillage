@@ -23,20 +23,18 @@
   <% if operation.test_flights.any? || other_flights.any? %>
     <ul class="flight-operation-lines">
       <% operation.test_flights.sort_by(&:started_at).reverse_each do |flight| %>
-        <% label, tone = test_flight_status(flight) %>
         <li><%= link_to flight_operation_test_flight_path(operation, flight), class: "flight-operation-line flight-operation-link" do %>
           <span class="flight-operation-heading"><strong><%= flight.title %></strong><small><%= l(flight.started_at.in_time_zone(operation.zone), format: "%a %-d %b, %H:%M") %> · <%= flight.crew["pilot"] %></small></span>
-          <span class="workspace-status <%= tone %>"><%= label %></span>
+          <%= flight_progress_badge(flight, :campaign) %>
           <%= sillage_icon "chevron-right", size: 16 %>
         <% end %></li>
       <% end %>
       <% other_flights.each do |flight| %>
-        <% label, tone = campaign_status(flight.operational_status) %>
         <li class="flight-operation-line">
           <span class="flight-operation-heading">
             <span class="workspace-actions">
               <strong><%= link_to flight.code, flight_path(flight) %></strong>
-              <span class="workspace-status <%= tone %>"><%= label %></span>
+              <%= flight_progress_badge(flight, :campaign) %>
             </span>
             <small><%= flight.display_flown_on ? logbook_date(flight) : "Unscheduled" %><% if flight.pilot %> · <%= flight.pilot.full_name || flight.pilot.email_address %><% end %></small>
             <% if flight.display_description %><small><%= flight.display_description %></small><% end %>

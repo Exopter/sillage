@@ -4,7 +4,6 @@
   <meta name="turbo-refresh-scroll" content="preserve">
 <% end %>
 <% state = @test_flight.state %>
-<% label, tone = test_flight_status(@test_flight) %>
 <section class="flight-operation" data-controller="operation-live" data-operation-live-url-value="<%= state_flight_operation_path(@operation, format: :json) %>"
   data-operation-live-revision-value="<%= @operation.revision %>" data-operation-live-wing-value="<%= @operation.wing_revision %>" data-operation-live-day-value="<%= @operation.today.iso8601 %>">
   <%= link_to @operation.name, flight_operation_path(@operation), class: "exds-back-link" %>
@@ -12,7 +11,7 @@
     <div><h1><%= @test_flight.title %></h1>
       <p><%= l(@test_flight.started_at.in_time_zone(@operation.zone), format: "%A %-d %B, %H:%M") %> · <%= @test_flight.crew["pilot"] %></p></div>
     <div class="workspace-actions">
-      <span class="workspace-status <%= tone %>"><%= label %></span>
+      <%= flight_progress_badge(@test_flight, :campaign) %>
       <% if @test_flight.flight&.visible_to?(Current.user) %><%= link_to "Checklist", checklist_flight_operation_path(@operation, flight_id: @test_flight.flight_id), class: "button-secondary exds-btn exds-btn--secondary" %><%= link_to "Open #{@test_flight.flight.code} in Flights", flight_path(@test_flight.flight), class: "button-secondary exds-btn exds-btn--secondary" %><% end %>
     </div>
   </header>

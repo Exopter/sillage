@@ -83,15 +83,6 @@ module FlightOperationsHelper
     next_phase
   end
 
-  def test_flight_status(flight)
-    campaign_status(FlightProgress.for_test_flight(flight))
-  end
-
-  def campaign_status(status)
-    tone = { "ready" => "is-available", "in_flight" => "is-live", "debriefed" => "is-available" }
-    [ status.humanize, tone[status] ]
-  end
-
   # Open, current, done, skipped or never flown.
   def test_flight_phase_state(state, number)
     return "is-current" if number == state.phase

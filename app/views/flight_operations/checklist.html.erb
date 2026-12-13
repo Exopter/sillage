@@ -10,8 +10,7 @@
   <%= turbo_frame_tag "flight-checklist", target: ("_top" unless turbo_frame_request?) do %>
     <% if turbo_frame_request? && flash[:alert] %><p class="workspace-errors" role="alert"><%= flash[:alert] %></p><% end %>
     <div class="workspace-dialog-section workspace-actions">
-      <% label, tone = campaign_status(@flight.operational_status) %>
-      <span class="workspace-status <%= tone %>" role="status"><%= label %></span>
+      <%= flight_progress_badge(@flight, :checklist) %>
       <% if turbo_frame_request? %>
         <small class="workspace-muted"><%= [checklist.label, @operation.location, @operation.aircraft&.registration].compact_blank.join(" · ") %></small>
       <% end %>

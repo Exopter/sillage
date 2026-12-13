@@ -19,12 +19,6 @@ module MetricsHelper
     logbook_value(value.present? ? duration(value) : nil)
   end
 
-  def logbook_status(flight)
-    status = flight.operational_status
-    tones = { "ready" => "ready", "in_flight" => "live", "landed" => "active", "debriefed" => "ready" }
-    [ tones.fetch(status, "unknown"), status.humanize ]
-  end
-
   def recording_status(flight)
     return if flight.preparation? || flight.cancelled?
     return if flight.completed? || flight.logged?

@@ -65,10 +65,11 @@
       <%# A flight with a recording but no flight time shows the gap rather than the length of the recording. %>
       <% flight_time = browser_duration(entry) %>
       <% if !flight || flight_time.present? || entry.sample_count.positive? || entry.sensor_sample_count.positive? %><div><dt><%= flight ? "Flight time" : "Duration" %></dt><dd><%= logbook_duration(flight_time) %></dd></div><% end %>
-      <% state, label = flight ? logbook_status(entry) : recording_logbook_status(entry) %>
       <% if flight %>
-        <div><dt>Status</dt><dd><span class="status-dot is-<%= state %>"><span></span><%= label %></span></dd></div>
+        <div><dt>Status</dt><dd><%= flight_progress_badge(entry, :preview) %></dd></div>
         <% state, label = recording_status(entry) %>
+      <% else %>
+        <% state, label = recording_logbook_status(entry) %>
       <% end %>
       <% editable_status = editable && label && entry.completable_without_recording? %>
       <% if editable_status %>
