@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_13_201000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_13_210000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -376,6 +376,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_201000) do
     t.check_constraint "activity_classification::text = ANY (ARRAY['moving'::character varying::text, 'stationary'::character varying::text, 'technical'::character varying::text, 'needs_review'::character varying::text])", name: "flight_imports_activity_classification"
   end
 
+  create_table "flight_notifications", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.bigint "flight_operation_id", null: false
+    t.string "key", null: false
+    t.string "title", null: false
+    t.string "body", null: false
+    t.string "path"
+    t.datetime "expires_at", null: false
+    t.datetime "sent_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["flight_operation_id"], name: "index_flight_notifications_on_flight_operation_id"
+    t.index ["user_id", "flight_operation_id", "key"], name: "index_flight_notifications_once", unique: true
+  end
+
   create_table "flight_operation_checks", force: :cascade do |t|
     t.bigint "flight_operation_id", null: false
     t.string "list", null: false
@@ -640,6 +655,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_201000) do
     t.index ["function_id"], name: "index_parts_on_function_id"
     t.index ["internal_number"], name: "index_parts_on_internal_number", unique: true
     t.index ["manufacturer", "serial_number"], name: "index_parts_on_manufacturer_and_serial_number", unique: true, where: "((serial_number IS NOT NULL) AND ((serial_number)::text <> ''::text))"
+  end
+
+  create_table "push_devices", force: :cascade do |t|
+    t.bigint "app_token_id", null: false
+    t.string "token", null: false
+    t.string "platform", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["app_token_id"], name: "index_push_devices_on_app_token_id", unique: true
+    t.index ["token"], name: "index_push_devices_on_token", unique: true
   end
 
   create_table "recorder_claims", force: :cascade do |t|
@@ -1155,6 +1180,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_201000) do
   add_foreign_key "flight_imports", "aircraft"
   add_foreign_key "flight_imports", "flights", column: "target_flight_id"
   add_foreign_key "flight_imports", "users"
+  add_foreign_key "flight_notifications", "flight_operations", on_delete: :cascade
+  add_foreign_key "flight_notifications", "users", on_delete: :cascade
   add_foreign_key "flight_operation_checks", "checklist_versions"
   add_foreign_key "flight_operation_checks", "flight_operations"
   add_foreign_key "flight_operation_checks", "flights", on_delete: :cascade
@@ -1190,6 +1217,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_201000) do
   add_foreign_key "part_installations", "assemblies"
   add_foreign_key "part_installations", "parts"
   add_foreign_key "parts", "functions"
+  add_foreign_key "push_devices", "app_tokens", on_delete: :cascade
   add_foreign_key "recorder_claims", "embedded_controllers"
   add_foreign_key "recorder_claims", "recorder_ownerships"
   add_foreign_key "recorder_claims", "users"

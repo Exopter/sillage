@@ -119,6 +119,7 @@ Rails.application.routes.draw do
         end
         resource :two_factor_session, only: :create, path: "two-factor-session"
         delete "tokens/current", to: "tokens#destroy", as: :current_token
+        resource :push_device, only: :update, path: "push-device"
         resource :account, only: %i[show destroy] do
           get :avatar
         end

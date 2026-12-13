@@ -1,6 +1,7 @@
 # Bearer token of the Exopter mobile app. Only the SHA-256 of the token is stored.
 class AppToken < ApplicationRecord
   belongs_to :user
+  has_one :push_device, dependent: :delete
 
   # Refreshing last_used_at more often than this would write on every request.
   USE_RECORD_INTERVAL = 1.hour

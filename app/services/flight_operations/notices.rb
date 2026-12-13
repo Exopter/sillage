@@ -1,0 +1,279 @@
+module FlightOperations
+  # What each person of a campaign should hear now, read from its state. Nothing is sent from
+  # boarding to the end of Taxi, and no notice says that a flight may go: the crew decides.
+  class Notices
+    Notice = Data.define(:key, :user, :title, :body, :path, :lasts)
+
+    # The names the app gives to both lists, whatever the language of the checklist.
+    LISTS = { "phase_00" => "Pre-ops", "phase_0" => "Daily" }.freeze
+    EVE_HOUR = 18
+    # How long before the planned time someone is reminded of what is theirs.
+    LEAD = 3.hours
+    HORIZON = 24.hours
+    EXPIRY_WARNING = 2.hours
+    # Time to breathe after the last Taxi signature.
+    RETURN_PAUSE = 5.minutes
+    RETURN_WINDOW = 2.hours
+    # The next flight is often planned after the debrief: the day is over once none was.
+    DAY_PAUSE = 2.hours
+    DAY_WINDOW = 6.hours
+    # A Taxi list nobody finished must not silence the campaign for good.
+    SILENCE_LIMIT = 6.hours
+
+    def initialize(operation, now: Time.current)
+      @operation, @now = operation, now
+    end
+
+    def publish!
+      notices = due
+      reachable = User.where(id: notices.map { |notice| notice.user.id }).joins(app_tokens: :push_device).distinct.ids
+      notices.each do |notice|
+        next unless reachable.include?(notice.user.id) && notice.user.active_for_authentication?
+
+        record = FlightNotification.create_or_find_by!(user: notice.user, flight_operation: @operation, key: notice.key) do |entry|
+          entry.assign_attributes(title: notice.title, body: notice.body, path: notice.path, expires_at: @now + notice.lasts)
+        end
+        PushNotificationJob.perform_later(record) if record.previously_new_record?
+      end
+    end
+
+    def due?(notification)
+      due.any? { |notice| notice.key == notification.key && notice.user.id == notification.user_id }
+    end
+
+    def due
+      return [] if @operation.closed? || quiet?
+
+      [ *eve, *approval, *daily, *wing, *expiring_release, *all_met, *welcome_back, *day_complete ].compact
+    end
+
+    # From the first boarding signature to the last Taxi one, the phones of the crew are in the air.
+    def quiet?
+      active = @operation.active_flight
+      return true if active && !active.state.ended? && active.started_at > @now - SILENCE_LIMIT
+
+      flights.any? do |flight|
+        next if flight.cancelled? || flight.saved_debrief
+
+        signed = checks_of(flight)
+        signed.any? && signed.map(&:signed_at).max > @now - SILENCE_LIMIT && boarded?(flight) && !all_marked?(flight, "flight_7")
+      end
+    end
+
+    private
+
+    # The evening before: the first flight, its weather, and what is left for each one.
+    def eve
+      return if @now.in_time_zone(zone).hour < EVE_HOUR
+
+      planned = upcoming.select { |flight| flight.flown_on == today + 1 }
+      return if planned.empty?
+
+      first = planned.first
+      title = [ [ "Tomorrow", clock(first) ].compact.join(", "), @operation.location ].join(" · ")
+      signers.map do |role, user|
+        left = items_left("phase_00", role)
+        body = [ ("#{planned.size} flights planned." if planned.many?), weather(first), left_for_you("phase_00", left) ].compact
+        body << "Your crew is expecting you." if body.empty?
+        notice("eve/#{today + 1}", user, title, body.join(" "), ("/ops/phase/phase_00" if left.positive?), lasts: 6.hours)
+      end
+    end
+
+    def approval
+      return unless soon? && gates.include?("procedures") && (pilot = signers["pilot"])
+
+      notice("approval/#{@operation.checklist.label}/#{@operation.checklist.revision}", pilot, "Checklist #{@operation.checklist.label} is yours to approve",
+        "Review it before #{name_of(next_flight)}.", "/ops/action/approve")
+    end
+
+    # Signed for the calendar day of the campaign: reminded on that day only.
+    def daily
+      return unless lead? && next_flight.flown_on == today && gates.include?("phase_0")
+
+      signers.filter_map do |role, user|
+        left = items_left("phase_0", role)
+        next if left.zero?
+
+        notice("daily/#{today}", user, "#{left} #{LISTS["phase_0"]} #{"check".pluralize(left)} #{left == 1 ? "is" : "are"} yours",
+          "Sign before #{name_of(next_flight)}.", "/ops/phase/phase_0")
+      end
+    end
+
+    def wing
+      installed = @operation.wing
+      engineer = signers["maintenance"]
+      return unless soon? && engineer && installed&.releasable? && gates.include?("wing_release")
+
+      back = installed.wing_returns.order(returned_at: :desc, id: :desc).first
+      back = nil if back && (back.flight&.flight_operation_id != @operation.id || installed.wing_releases.exists?(released_at: back.returned_at..))
+      return unless back || lead?
+
+      title = back ? "The wing is back with you" : "The wing is waiting for you"
+      body = [ ("#{back.flight_code} is down." if back), "#{name_of(next_flight).upcase_first} needs your release." ].compact.join(" ")
+      notice("wing/#{back ? "return-#{back.id}" : "flight-#{next_flight.id}"}", engineer, title, body, "/ops/action/release")
+    end
+
+    # The server accepts a new release only once the current one is over.
+    def expiring_release
+      release = @operation.current_release(@now)
+      engineer = signers["maintenance"]
+      departure = next_flight && departure_of(next_flight)
+      return unless release && engineer && soon? && departure && departure > release.expires_at && release.expires_at - @now <= EXPIRY_WARNING
+
+      time = release.expires_at.in_time_zone(zone).strftime("%H:%M")
+      notice("expiry/#{release.id}", engineer, "Wing release expires at #{time}",
+        "#{name_of(next_flight).upcase_first} needs a new one, which you can sign from #{time}.", nil)
+    end
+
+    # The person whose signature completed the list already knows.
+    def all_met
+      return unless next_flight&.flown_on == today && gates.empty?
+
+      signers.values.uniq.reject { |user| user.id == last_signer_id }.map do |user|
+        notice("met/#{next_flight.id}", user, "#{name_of(next_flight).delete_prefix("the ").upcase_first}: 5 of 5 prerequisites met",
+          "Crew, checklist, #{LISTS["phase_00"]}, #{LISTS["phase_0"]} and wing release are in place.", "/ops/flight/#{next_flight.id}")
+      end
+    end
+
+    # Only after a Taxi list signed in full: a skipped item is for people to talk about first.
+    def welcome_back
+      flights.filter_map do |flight|
+        next unless flight.pilot == signers["pilot"] && all_signed?(flight, "flight_7") && flight.operational_status == "landed"
+        next if flight.flight_debriefs.any?
+
+        ended = checks_of(flight).select { |check| check.list == "flight_7" }.map(&:signed_at).max
+        next unless ended.between?(@now - RETURN_WINDOW, @now - RETURN_PAUSE)
+
+        notice("return/#{flight.id}", flight.pilot, "Welcome back", "Whenever you're ready, record your debrief while it's fresh.",
+          "/ops/action/debrief?flight=#{flight.id}", lasts: RETURN_WINDOW)
+      end
+    end
+
+    # A flight can end after midnight: the day is the one it was planned for.
+    def day_complete
+      [ today - 1, today ].flat_map do |day|
+        flown = flights.select { |flight| flight.flown_on == day && !flight.cancelled? }
+        next if flown.empty? || flown.any? { |flight| !flight.saved_debrief || !all_signed?(flight, "flight_7") }
+
+        ended = flown.map { |flight| flight.flight_debriefs.map(&:created_at).max }.max
+        next unless ended.between?(@now - DAY_WINDOW, @now - DAY_PAUSE)
+
+        body = [ flown.one? ? "The debrief is in." : "All debriefs are in.", following(day) ].compact.join(" ")
+        title = "Day #{(day - @operation.starts_on).to_i + 1} complete · #{flown.size} #{"flight".pluralize(flown.size)}"
+        (signers.values + @operation.team).uniq.map { |user| notice("day/#{day}", user, title, body, nil, lasts: DAY_WINDOW) }
+      end
+    end
+
+    def following(day)
+      return if day >= @operation.ends_on
+
+      flight = upcoming.find { |entry| entry.flown_on > day }
+      return unless flight
+
+      [ "Next flight #{flight.flown_on.strftime("%a %-d %b")}", clock(flight) ].compact.join(", ") + "."
+    end
+
+    def notice(key, user, title, body, path, lasts: 30.minutes)
+      Notice.new(key:, user:, title:, body:, path:, lasts:)
+    end
+
+    def zone = @operation.zone
+    def today = @operation.today(@now)
+    def gates = @gates ||= @operation.gates(@now)
+
+    def signers
+      @signers ||= FlightOperationCrewMember::SIGNERS.keys.filter_map { |role| (member = @operation.qualified_member(role)) && [ role, member.user ] }.to_h
+    end
+
+    def flights
+      @flights ||= @operation.flights.where.missing(:test_flight).includes(:saved_debrief, :flight_debriefs, :pilot, :checklist_version).to_a
+    end
+
+    # Planned and still on the ground, in order. One without a time comes last in its day.
+    def upcoming
+      @upcoming ||= flights.select do |flight|
+        flight.flown_on && flight.flown_on >= today - 1 && flight.started_at.nil? && flight.operational_status.in?(%w[planned preparation ready]) &&
+          ((departure = departure_of(flight)) ? departure > @now - LEAD : flight.flown_on >= today)
+      end.sort_by { |flight| [ flight.flown_on, departure_of(flight) || zone.local(flight.flown_on.year, flight.flown_on.month, flight.flown_on.day).end_of_day, flight.id ] }
+    end
+
+    def next_flight = upcoming.first
+
+    def departure_of(flight)
+      day, time = flight.flown_on, flight.flown_at
+      zone.local(day.year, day.month, day.day, time.hour, time.min) if day && time
+    end
+
+    def soon?
+      return false unless next_flight
+
+      (departure = departure_of(next_flight)) ? departure <= @now + HORIZON : next_flight.flown_on == today
+    end
+
+    def lead?
+      (departure = next_flight && departure_of(next_flight)) ? departure <= @now + LEAD : false
+    end
+
+    def clock(flight) = flight.flown_at&.strftime("%H:%M")
+
+    def name_of(flight)
+      case flight.flown_on
+      when today then [ "the", clock(flight) || "next", "flight" ].join(" ")
+      when today + 1 then [ "tomorrow's", clock(flight), "flight" ].compact.join(" ")
+      else "the next flight"
+      end
+    end
+
+    def items_left(list, role)
+      signed = @operation.checks_for(list, @operation.day_for(list, @now)).keys
+      @operation.checklist.phase(list)["items"].count { |item| FlightOperationCrewMember.owner(item["owner"]) == role && signed.exclude?(item["id"]) }
+    end
+
+    def left_for_you(list, left)
+      "#{left} #{LISTS[list]} #{"check".pluralize(left)} left for you." if left.positive?
+    end
+
+    # MET Norway asks to be credited wherever its data shows.
+    def weather(flight)
+      outlook = Weather::Outlook.for(flight, @operation.forecast, zone)
+      "#{outlook.label}, wind #{[ outlook.wind, "km/h", outlook.wind_point ].compact.join(" ")} (MET Norway)." if outlook
+    end
+
+    def last_signer_id
+      signatures = @operation.checks.select { |check| check.removed_at.nil? && check.list.in?(%w[phase_00 phase_0]) }.map { |check| [ check.signed_at, check.recorded_by_id ] }
+      signatures += @operation.procedure_approvals.map { |entry| [ entry.approved_at, entry.recorded_by_id ] }
+      release = @operation.current_release(@now)
+      signatures << [ release.released_at, release.recorded_by_id ] if release
+      signatures.max_by(&:first)&.last
+    end
+
+    def checks_of(flight)
+      @checks_by_flight ||= @operation.checks.select { |check| check.flight_id && check.removed_at.nil? }.group_by(&:flight_id)
+      @checks_by_flight.fetch(flight.id, [])
+    end
+
+    def phase_of(flight, key)
+      @operation.checklist_for(flight).phases.find { |phase| phase["key"] == key }
+    end
+
+    def all_marked?(flight, key, signed_only: false)
+      items = phase_of(flight, key)&.fetch("items").to_a.pluck("id")
+      marks = checks_of(flight).select { |check| check.list == key && !(signed_only && check.skipped_reason.present?) }.map(&:item_key)
+      items.any? && (items - marks).empty?
+    end
+
+    def all_signed?(flight, key) = all_marked?(flight, key, signed_only: true)
+
+    # Boarding is the last section of Park. A list without sections counts once complete.
+    def boarded?(flight)
+      return true if checks_of(flight).any? { |check| check.list.in?(%w[flight_2 flight_3 flight_7]) }
+
+      park = phase_of(flight, "flight_1")
+      groups = park ? ChecklistLayout.new(park).groups : []
+      return all_marked?(flight, "flight_1") unless groups.many?
+
+      boarding = groups.last[1].pluck("id")
+      checks_of(flight).any? { |check| check.list == "flight_1" && check.item_key.in?(boarding) }
+    end
+  end
+end

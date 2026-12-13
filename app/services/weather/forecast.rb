@@ -2,7 +2,7 @@ module Weather
   # The forecast kept for one location. Pages only read the cache; a job fills it.
   class Forecast
     HORIZON_DAYS = 9
-    FRESH_FOR = 1.hour
+    FRESH_FOR = 30.minutes
     KEPT_FOR = 12.hours
     RETRY_AFTER = 5.minutes
 

@@ -357,9 +357,25 @@ matched once by a migration when a single place fits their location; `bin/rails 
 and the altitude of the 0 °C isotherm from the NOAA GFS model (public domain, every
 three hours, through the Unidata THREDDS server, no key). Without it the rest of the
 forecast is still shown. Pages
-only read `Rails.cache`: an open campaign page asks for a refresh after an hour
-and updates in place. Forecasts reach nine days ahead and exclude gusts and
+only read `Rails.cache`. `CampaignForecastsJob` runs every five minutes and asks
+again for any forecast older than 30 minutes, with no page open; an open campaign
+page updates in place. Forecasts reach nine days ahead and exclude gusts and
 winds aloft.
+
+## Flight notifications
+
+`CampaignNoticesJob` runs every minute, day and night. `FlightOperations::Notices`
+reads the state of each open campaign and lists what each person should hear now;
+`flight_notifications` keeps one row per person and key, so nothing is sent twice.
+`PushNotificationJob` checks that the notice still holds, then sends it through the
+Expo push service to the phones registered with `PUT /api/app/v1/push-device`.
+Nothing is sent from the first boarding signature to the last Taxi one, or for six
+hours after the last signature when the Taxi list stays open. Sillage only knows the
+signatures it received: a phone without network delays both ends of that silence.
+Notices are not a safety system and never say that a flight may go.
+
+Delivery needs an APNs key and FCM V1 credentials in the Expo project.
+`EXPO_ACCESS_TOKEN` is only needed if enhanced push security is enabled there.
 
 
 ## Tunnel media synchronization

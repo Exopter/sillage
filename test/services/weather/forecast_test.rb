@@ -19,7 +19,7 @@ class Weather::ForecastTest < ActiveSupport::TestCase
     fill
     assert_equal "Marnaz, Haute-Savoie, France", build.place
     assert_not build.stale?
-    travel 61.minutes
+    travel Weather::Forecast::FRESH_FOR + 1.minute
     assert_predicate build, :stale?
     assert_enqueued_jobs(1) { build.request_refresh }
   end

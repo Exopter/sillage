@@ -16,6 +16,13 @@ production:
   publish_debriefs_heard_without_audio:
     class: FlightDebriefLiveOnlyJob
     schedule: every 5 minutes
+  # A forecast is asked again once it is older than Weather::Forecast::FRESH_FOR.
+  refresh_campaign_forecasts:
+    class: CampaignForecastsJob
+    schedule: every 5 minutes
+  notify_campaign_crews:
+    class: CampaignNoticesJob
+    schedule: every minute
   clean_abandoned_video_uploads:
     class: VideoUploadCleanupJob
     schedule: every hour at minute 40

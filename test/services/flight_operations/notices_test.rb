@@ -1,0 +1,247 @@
+require "test_helper"
+require Rails.root.join("db/seeds/exowing_checklist")
+
+class FlightOperations::NoticesTest < ActiveSupport::TestCase
+  include ActiveJob::TestHelper
+
+  setup do
+    @zone = ActiveSupport::TimeZone["Africa/Casablanca"]
+    travel_to at(14, 12)
+    @previous_cache, Rails.cache = Rails.cache, ActiveSupport::Cache::MemoryStore.new
+    @pilot, @operator, @follower = users(:julien), users(:operator), users(:member)
+    @engineer = User.create!(email_address: "engineer@example.com", password: "password123456", role: "operator",
+      first_name: "Eli", last_name: "Engineer", invitation_accepted_at: Time.current)
+    @pilot.update!(first_name: "Field", last_name: "Pilot")
+    @operator.update!(role: "operator", first_name: "Field", last_name: "Operator")
+    { @pilot => %w[test_pilot], @operator => %w[operator], @engineer => %w[exowing_engineer exowing_verificator] }.each do |user, codes|
+      codes.each { |code| user.user_certifications.create!(code:, granted_by: @pilot) }
+    end
+    @wing = Assembly.create!(name: "Wing", assembly_type: "Exowing", serviceability_state: "in_maintenance")
+    aircraft(:exowing).installations.create!(installable: @wing, installed_at: 1.day.ago)
+    version = ChecklistVersion.create!(phases: ExowingChecklist.phases("v07"), version_label: "V0.7", published_at: Time.current)
+    @campaign = FlightOperation.create!(name: "First flights", location: "Beni Mellal", time_zone: "Africa/Casablanca", aircraft: aircraft(:exowing),
+      starts_on: "2026-12-14", ends_on: "2026-12-20", mothership: "Carrier", created_by: @pilot, checklist_version: version)
+    { "pilot" => @pilot, "flightOperator" => @operator, "maintenance" => @engineer }.each { |role, user| @campaign.crew_members.create!(role:, name: user.full_name) }
+    @campaign.team << @follower
+  end
+
+  teardown { Rails.cache = @previous_cache }
+
+  test "the evening before names the flight, its weather and what is left" do
+    plan(15, "09:20")
+    plan(15, "14:00")
+    step = { at: at(15, 9).utc, hours: 1, symbol: "clearsky_day", temperature: 12.0, wind: 12.2, wind_from: 45, cloud: 0, rain: 0 }
+    @campaign.forecast.refresh!(places: Struct.new(:place) { def find(_) = place }.new(Weather::PlaceFinder::Place.new(name: "Beni Mellal", latitude: 32.3, longitude: -6.3)),
+      provider: Struct.new(:step) { def fetch(**) = { updated_at: Time.current, steps: [ step ] } }.new(step), freezing: Struct.new(:levels) { def fetch(**) = levels }.new({}))
+    assert_empty titles(at(14, 17, 59), only: "eve/")
+
+    notices = due(at(14, 18)).select { |notice| notice.key.start_with?("eve/") }
+    assert_equal [ @pilot, @operator, @engineer ].to_set, notices.map(&:user).to_set
+    mine = notices.find { |notice| notice.user == @pilot }
+    count = @campaign.checklist.phase("phase_00")["items"].size
+    assert_equal "Tomorrow, 09:20 · Beni Mellal", mine.title
+    assert_equal "2 flights planned. Clear sky, wind 12 km/h NE (MET Norway). #{count} Pre-ops checks left for you.", mine.body
+    assert_equal "/ops/phase/phase_00", mine.path
+    theirs = notices.find { |notice| notice.user == @engineer }
+    assert_equal "2 flights planned. Clear sky, wind 12 km/h NE (MET Norway).", theirs.body
+    assert_nil theirs.path
+  end
+
+  test "everyone is reminded of what is theirs, at any hour" do
+    plan(15, "04:30")
+    assert_empty titles(at(15, 1, 29), except: "approval")
+    notices = due(at(15, 1, 31))
+    assert_equal [ [ @pilot, "Checklist V0.7 is yours to approve" ], [ @pilot, "#{@campaign.checklist.phase("phase_0")["items"].size} Daily checks are yours" ],
+      [ @engineer, "The wing is waiting for you" ] ], notices.map { |notice| [ notice.user, notice.title ] }
+    assert_equal "Review it before the 04:30 flight.", notices.first.body
+    assert_equal "The 04:30 flight needs your release.", notices.last.body
+  end
+
+  test "all met is told to the others once the last signature is in, and never says ready" do
+    flight = plan(15, "09:20")
+    travel_to at(15, 8)
+    prepare_everything
+    notices = due(Time.current)
+    assert_equal [ @pilot, @operator ], notices.map(&:user)
+    assert_equal "09:20 flight: 5 of 5 prerequisites met", notices.first.title
+    assert_equal "/ops/flight/#{flight.id}", notices.first.path
+    assert notices.none? { |notice| "#{notice.title} #{notice.body}".match?(/ready|clear to|\bgo\b/i) }
+  end
+
+  test "a release that ends before the flight is told in time" do
+    travel_to at(14, 14)
+    prepare_everything
+    plan(15, "16:20")
+    assert_empty titles(at(15, 11, 59), only: "expiry")
+    notice = due(at(15, 12, 1)).find { |entry| entry.key.start_with?("expiry") }
+    assert_equal @engineer, notice.user
+    assert_equal "Wing release expires at 14:00", notice.title
+    assert_equal "The 16:20 flight needs a new one, which you can sign from 14:00.", notice.body
+  end
+
+  test "nothing is sent from boarding to the end of Taxi, then each one gets what follows" do
+    flight = plan(15, "09:20")
+    plan(15, "12:00")
+    travel_to at(15, 9)
+    prepare_everything
+    park = @campaign.checklist.phase("flight_1")["items"]
+    boarding = ChecklistLayout.new(@campaign.checklist.phase("flight_1")).groups.last[1]
+    sign("flight_1", park - boarding, flight:)
+    assert_not quiet?
+    sign("flight_1", boarding.first(1), flight:)
+    assert_predicate self, :quiet?
+    assert_empty due(Time.current)
+    sign("flight_1", boarding.drop(1), flight:)
+    sign("flight_2", @campaign.checklist.phase("flight_2")["items"], flight:)
+    travel_to at(15, 10)
+    taxi = @campaign.checklist.phase("flight_7")["items"]
+    sign("flight_7", taxi.drop(1), flight:)
+    assert_empty due(Time.current)
+    sign("flight_7", taxi.first(1), flight:)
+
+    wing = due(Time.current).sole
+    assert_equal [ @engineer, "The wing is back with you", "#{flight.code} is down. The 12:00 flight needs your release." ], [ wing.user, wing.title, wing.body ]
+    assert_empty titles(Time.current + 4.minutes, only: "return/")
+    back = due(Time.current + 5.minutes).find { |notice| notice.key.start_with?("return/") }
+    assert_equal [ @pilot, "Welcome back", "/ops/action/debrief?flight=#{flight.id}" ], [ back.user, back.title, back.path ]
+    flight.flight_debriefs.create!(user: @pilot, uuid: SecureRandom.uuid, status: "recording")
+    assert_empty titles(Time.current + 5.minutes, only: "return/")
+  end
+
+  test "a skipped Taxi check ends the silence but sends no greeting and no summary" do
+    flight = fly(plan(14, "12:00"), skip: true)
+    assert_not quiet?
+    assert_empty titles(Time.current + 10.minutes, only: "return/")
+    debrief(flight)
+    assert_empty titles(Time.current + 3.hours, only: "day/")
+  end
+
+  test "an unfinished Taxi list does not silence the campaign for good" do
+    flight = plan(14, "12:00")
+    sign("flight_2", @campaign.checklist.phase("flight_2")["items"], flight:)
+    assert_predicate self, :quiet?
+    travel 6.hours
+    assert_not quiet?
+  end
+
+  test "the day is told to the crew and the team once nothing more was planned" do
+    debrief(fly(plan(14, "12:00")))
+    assert_empty titles(Time.current + 119.minutes, only: "day/")
+    plan(16, "08:00")
+    notices = due(Time.current + 121.minutes).select { |notice| notice.key.start_with?("day/") }
+    assert_equal [ @pilot, @operator, @engineer, @follower ].to_set, notices.map(&:user).to_set
+    assert_equal [ "Day 1 complete · 1 flight" ], notices.map(&:title).uniq
+    assert_equal "The debrief is in. Next flight Wed 16 Dec, 08:00.", notices.first.body
+    plan(14, "18:00")
+    assert_empty titles(Time.current + 121.minutes, only: "day/")
+  end
+
+  test "a notice is sent once, to people with a phone, and dropped when it no longer holds" do
+    flight = plan(15, "09:20")
+    travel_to at(15, 8)
+    assert_no_difference("FlightNotification.count") { CampaignNoticesJob.perform_now }
+    phone(@engineer)
+    assert_enqueued_jobs(1, only: PushNotificationJob) { 2.times { CampaignNoticesJob.perform_now } }
+    notification = FlightNotification.sole
+    assert_equal @engineer, notification.user
+    flight.update!(status: "cancelled")
+    PushNotificationJob.perform_now(notification)
+    assert_equal 0, FlightNotification.count
+  end
+
+  test "the push carries its campaign and page, and an unreachable phone is forgotten" do
+    plan(15, "09:20")
+    travel_to at(15, 8)
+    [ phone(@engineer, "one"), phone(@engineer, "two") ]
+    CampaignNoticesJob.perform_now
+    sent = nil
+    answer = [ { "status" => "ok", "id" => "receipt-1" }, { "status" => "error", "details" => { "error" => "DeviceNotRegistered" } } ]
+    expo_answers(->(action, payload) { (sent = payload) && answer }) { PushNotificationJob.perform_now(FlightNotification.sole) }
+    assert_equal 2, sent.size
+    assert_equal({ campaign: @campaign.id, path: "/ops/action/release" }, sent.first[:data])
+    assert_operator sent.first[:ttl], :<=, 30.minutes.to_i
+    assert_predicate FlightNotification.sole.sent_at, :present?
+    assert_equal 1, PushDevice.count
+    expo_answers(->(_action, _payload) { { "receipt-1" => { "status" => "error", "details" => { "error" => "DeviceNotRegistered" } } } }) do
+      PushReceiptsJob.perform_now({ "receipt-1" => PushDevice.sole.token })
+    end
+    assert_equal 0, PushDevice.count
+  end
+
+  test "a refused push is reported, not counted as sent, and not repeated" do
+    plan(15, "09:20")
+    travel_to at(15, 8)
+    phone(@engineer)
+    CampaignNoticesJob.perform_now
+    assert_error_reported(PushNotifications::Expo::Rejected) do
+      expo_answers(->(_action, _payload) { [ { "status" => "error", "details" => { "error" => "InvalidCredentials" } } ] }) { PushNotificationJob.perform_now(FlightNotification.sole) }
+    end
+    assert_nil FlightNotification.sole.sent_at
+    assert_equal 1, PushDevice.count
+    assert_no_enqueued_jobs(only: PushNotificationJob) { CampaignNoticesJob.perform_now }
+  end
+
+  test "forecasts are refreshed with no page open, for flights close enough" do
+    plan(14, "15:00")
+    assert_enqueued_jobs(1, only: WeatherForecastJob) { CampaignForecastsJob.perform_now }
+    @campaign.update!(closed_at: Time.current)
+    Rails.cache.clear
+    assert_no_enqueued_jobs(only: WeatherForecastJob) { CampaignForecastsJob.perform_now }
+  end
+
+  private
+
+  def at(day, hour, minute = 0) = @zone.local(2026, 12, day, hour, minute)
+  def notices(now) = FlightOperations::Notices.new(FlightOperation.find(@campaign.id), now:)
+  def due(now) = notices(now).due
+  def quiet? = notices(Time.current).quiet?
+
+  def titles(now, only: "", except: nil)
+    due(now).select { |notice| notice.key.start_with?(only) && !(except && notice.key.start_with?(except)) }.map(&:title)
+  end
+
+  def plan(day, time)
+    @pilot.flights.create!(flight_operation: @campaign, status: "preparation", flown_on: "2026-12-#{day}", flown_at: time)
+  end
+
+  def sign(list, items, flight: nil, by: @pilot, reason: nil)
+    day = flight ? flight.flown_on : @campaign.day_for(list)
+    items.each do |item|
+      @campaign.checks.create!(list:, day:, item_key: item["id"], signer_name: by.full_name, recorded_by: by, flight:, signed_at: Time.current, skipped_reason: reason)
+    end
+  end
+
+  # The engineer signs last.
+  def prepare_everything
+    document = @campaign.documents.fetch("Check-list")
+    @campaign.procedure_approvals.create!(document: "Check-list", version: document[:version], source_edited_on: document[:edited_on],
+      signer_name: @pilot.full_name, approved_at: 2.minutes.ago, recorded_by: @pilot)
+    travel(-1.minute) { %w[phase_00 phase_0].each { |list| sign(list, @campaign.checklist.phase(list)["items"]) } }
+    @campaign.wing_releases.create!(assembly: @wing, uid: SecureRandom.uuid, signer_name: @engineer.full_name, released_at: Time.current, recorded_by: @engineer)
+  end
+
+  def fly(flight, skip: false)
+    sign("flight_2", @campaign.checklist.phase("flight_2")["items"], flight:)
+    taxi = @campaign.checklist.phase("flight_7")["items"]
+    sign("flight_7", taxi.drop(1), flight:)
+    sign("flight_7", taxi.first(1), flight:, reason: ("Damaged cover" if skip))
+    flight
+  end
+
+  def debrief(flight)
+    flight.flight_debriefs.create!(user: @pilot, uuid: SecureRandom.uuid, status: "published", summary: "Good")
+  end
+
+  def phone(user, name = "phone")
+    PushDevice.register!(app_token: AppToken.issue!(user:), token: "ExponentPushToken[#{name}]", platform: "ios")
+  end
+
+  def expo_answers(answer)
+    original = PushNotifications::Expo.instance_method(:post)
+    PushNotifications::Expo.define_method(:post) { |action, payload| answer.call(action, payload) }
+    yield
+  ensure
+    PushNotifications::Expo.define_method(:post, original)
+    PushNotifications::Expo.send(:private, :post)
+  end
+end
