@@ -50,11 +50,11 @@
       <% unless flight %><div><dt>Aircraft</dt><dd><%= logbook_value(entry.aircraft&.registration) %></dd></div><% end %>
       <div><dt>Date</dt><dd>
         <% if editable %>
-          <%= render layout: "flights/inline_edit", locals: { flight: entry, label: "date", save: true, fields: ->(form) { safe_join([ form.date_field(:flown_on, value: entry.display_flown_on, required: true, aria: { label: "Date" }), form.time_field(:flown_at, aria: { label: "Time (optional)" }) ]) } } do %><%= logbook_date(entry) %><% end %>
+          <%= render layout: "flights/inline_edit", locals: { flight: entry, label: "date", save: true, fields: ->(form) { safe_join([ form.date_field(:flown_on, min: entry.flight_operation&.starts_on, max: entry.flight_operation&.ends_on, value: entry.display_flown_on, required: true, aria: { label: "Date" }), form.time_field(:flown_at, aria: { label: "Time (optional)" }) ]) } } do %><%= logbook_date(entry) %><% end %>
         <% else %><%= logbook_date(entry) %><% end %>
       </dd></div>
       <% if flight %><div><dt>Location</dt><dd>
-        <% if editable %>
+        <% if editable && !entry.flight_operation_id %>
           <%= render layout: "flights/inline_edit", locals: { flight: entry, label: "location", save: true, fields: ->(form) { form.text_field :location, required: !entry.preparation? && entry.sky?, autocomplete: "off", aria: { label: "Location" }, placeholder: "Airfield, drop zone or operating location" } } do %><%= entry.display_location %><% end %>
         <% else %><%= entry.display_location %><% end %>
       </dd></div><% end %>

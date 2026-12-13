@@ -412,13 +412,22 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     assert_not @user.flights.new(aircraft: @wing, status: "preparation").valid?
     get new_flight_path(intent: "prepare", flight_operation_id: operation.id)
     assert_select "select[name='flight[flight_operation_id]'] option[selected][value=?]", operation.id
+    assert_select "#flight_flight_operation_id option[selected][data-first='2026-12-14'][data-last='2026-12-18'][data-default-date='2026-12-14']"
+    assert_select "#flight_location[disabled][value='Drop zone']"
+    assert_select "#flight_flown_on[min='2026-12-14'][max='2026-12-18']"
+    assert_not @user.flights.new(flight_operation: operation, status: "preparation", flown_at: "12:30").valid?
+    assert_not @user.flights.new(flight_operation: operation, status: "preparation", flown_on: "invalid").valid?
     post flights_path, params: { intent: "prepare", flight: { flight_operation_id: operation.id, aircraft_id: aircraft(:pilatus).id, location: "Elsewhere", flown_on: "2026-12-15" } }
     flight = operation.reload.flights.sole
     get flight_operations_path
     assert_select ".flight-operation-card-foot", /1 flight/
     assert_equal @wing, flight.aircraft
     assert_equal "Drop zone", flight.location
-    assert_not flight.update(flown_on: "2026-12-19")
+    assert flight.update(flown_on: operation.starts_on, flown_at: "00:00")
+    assert flight.update(flown_on: operation.ends_on, flown_at: "23:59")
+    assert_not flight.update(flown_on: operation.ends_on, flown_at: "24:00")
+    assert_not flight.update(flown_on: operation.starts_on.yesterday, flown_at: "23:59")
+    assert_not flight.update(flown_on: "2026-12-19", flown_at: "00:00")
     assert_not flight.reload.update(flight_operation: nil, aircraft: nil)
     assert_not operation.update(ends_on: "2026-12-14")
     assert_not operation.reload.update(location: "Elsewhere")

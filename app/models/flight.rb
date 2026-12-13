@@ -337,8 +337,17 @@ class Flight < ApplicationRecord
         end
       end
       date = flown_on || (flight_operation.today(started_at) if started_at)
-      if date && !date.between?(flight_operation.starts_on, flight_operation.ends_on)
+      if flown_on_before_type_cast.present? && !flown_on
+        errors.add(:flown_on, "is invalid")
+      elsif flown_at && !date
+        errors.add(:flown_on, "is required when a campaign flight has a time")
+      elsif date && !date.between?(flight_operation.starts_on, flight_operation.ends_on)
         errors.add(:flown_on, "must fall within the operation dates")
+      elsif flown_at && date
+        local = Time.utc(date.year, date.month, date.day, flown_at.hour, flown_at.min, flown_at.sec)
+        if flown_at_before_type_cast.to_s.start_with?("24:") || flight_operation.zone.tzinfo.periods_for_local(local).empty?
+          errors.add(:flown_at, "must be a valid local time in the campaign time zone")
+        end
       end
     elsif flight_operation_id || (aircraft_id && (new_record? || will_save_change_to_aircraft_id?) && Aircraft.with_exowing.exists?(aircraft_id))
       errors.add(:flight_operation, "is required for an Exowing flight")

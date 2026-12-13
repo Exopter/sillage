@@ -2,7 +2,9 @@
   <% folders = flight.new_record? ? @form_folders.index_by(&:flight_operation_id) : {} %>
   <% choices = @operations.map do |operation|
     [ [operation.name, operation.aircraft&.registration].compact_blank.join(" · "), operation.id,
-      { data: { folder: folders[operation.id]&.id, aircraft: operation.aircraft_id, location: operation.location, mothership: operation.mothership, first: operation.starts_on, last: operation.ends_on, pilot: operation.pilot&.id } } ]
+      { data: { folder: folders[operation.id]&.id, aircraft: operation.aircraft_id, location: operation.location, mothership: operation.mothership, pilot: operation.pilot&.id,
+                first: operation.starts_on.iso8601, last: operation.ends_on.iso8601, zone: operation.time_zone,
+                default_date: operation.today.clamp(operation.starts_on, operation.ends_on).iso8601 } } ]
   end %>
   <div class="exds-browser-field is-wide">
     <%= form.label :flight_operation_id, "Campaign · Required for Exowing" %>
