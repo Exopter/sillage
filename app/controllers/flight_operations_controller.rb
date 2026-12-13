@@ -58,11 +58,10 @@ class FlightOperationsController < ApplicationController
   def edit; end
 
   def update
-    if @operation.update(operation_params)
-      redirect_to flight_operation_path(@operation), notice: "Campaign updated."
-    else
-      render :edit, status: :unprocessable_entity
-    end
+    @operation.record { @operation.update!(operation_params) }
+    redirect_to flight_operation_path(@operation), notice: "Campaign updated."
+  rescue ActiveRecord::RecordInvalid
+    render :edit, status: :unprocessable_entity
   end
 
   # What open pages compare to know that someone else changed the operation.

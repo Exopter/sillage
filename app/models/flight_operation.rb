@@ -6,6 +6,7 @@ class FlightOperation < ApplicationRecord
   after_create :sync_campaign_folder!, if: :created_by_id?
   after_update :sync_campaign_folder!, if: -> { saved_change_to_name? && flight_folder.present? }
   has_many :flights, dependent: :restrict_with_error
+  after_update :move_unflown_flights!, if: :saved_change_to_location?
   validate { errors.add(:checklist_version, "must be published") if checklist_version&.draft? }
   before_create { self.checklist_version ||= ChecklistVersion.published.first }
   normalizes :mothership, with: ->(value) { value.to_s.squish }
@@ -109,6 +110,11 @@ class FlightOperation < ApplicationRecord
 
   def checklist_flights_started
     checks.signed.where(list: %w[flight_2 flight_3 flight_7]).where.not(flight_id: nil).select(:flight_id)
+  end
+
+  # Prepared here and still on the ground: these follow a change of location.
+  def unflown_flights
+    flights.where(status: "preparation", started_at: nil).where.missing(:test_flight).where.not(id: checklist_flights_started)
   end
 
   def checklist_update_blocked?
@@ -264,12 +270,15 @@ class FlightOperation < ApplicationRecord
     end
     return if new_record? || !flights.exists?
 
-    if will_save_change_to_aircraft_id? || will_save_change_to_location? || will_save_change_to_time_zone?
-      errors.add(:base, "The wing, time zone and location are fixed once a flight is linked")
-    end
+    errors.add(:aircraft, "is fixed once a flight is linked") if will_save_change_to_aircraft_id?
     if starts_on && ends_on && flights.where.not(flown_on: starts_on..ends_on).exists?
       errors.add(:base, "The operation must cover all linked flight dates")
     end
+  end
+
+  # Flights that left keep the place they were flown from.
+  def move_unflown_flights!
+    unflown_flights.update_all(location:, location_source: nil, updated_at: Time.current)
   end
 
   def planned_items_must_be_in_program

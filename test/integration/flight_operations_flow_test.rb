@@ -554,9 +554,34 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     assert_not flight.update(flown_on: "2026-12-19", flown_at: "00:00")
     assert_not flight.reload.update(flight_operation: nil, aircraft: nil)
     assert_not operation.update(ends_on: "2026-12-14")
-    assert_not operation.reload.update(location: "Elsewhere")
     operation.reload.update!(closed_at: Time.current)
     assert_not @user.flights.new(flight_operation: operation, status: "preparation").valid?
+  end
+
+  test "a campaign with flights can move and change time zone but keeps its wing" do
+    campaign = create_operation
+    flown = @user.flights.create!(flight_operation: campaign, status: "completed", started_at: Time.current)
+    planned = @user.flights.create!(flight_operation: campaign, status: "preparation", flown_on: "2026-12-15", flown_at: "10:30")
+    started_at = flown.started_at
+    get edit_flight_operation_path(campaign)
+    assert_select "#flight_operation_location:not([readonly]):not([disabled])"
+    assert_select "#flight_operation_time_zone:not([disabled])"
+    assert_select "#flight_operation_aircraft_id[disabled]"
+
+    assert_difference -> { campaign.reload.revision } do
+      patch flight_operation_path(campaign), params: { flight_operation: { location: "Elsewhere", time_zone: "Europe/London" } }
+    end
+    assert_redirected_to flight_operation_path(campaign)
+    assert_equal [ "Elsewhere", "Europe/London" ], [ campaign.location, campaign.time_zone ]
+    assert_equal "Elsewhere", planned.reload.location
+    assert_equal "10:30", planned.flown_at.strftime("%H:%M")
+    flown.reload.update!(description: "Edited after the move")
+    assert_equal [ "Drop zone", started_at ], [ flown.reload.location, flown.started_at ]
+    assert_equal "Elsewhere", @user.flights.create!(flight_operation: campaign, status: "preparation").location
+
+    patch flight_operation_path(campaign), params: { flight_operation: { aircraft_id: aircraft(:pilatus).id } }
+    assert_response :unprocessable_entity
+    assert_equal @wing, campaign.reload.aircraft
   end
 
   test "phase navigation precedes the selected checklist and keeps the compact picker in sync" do

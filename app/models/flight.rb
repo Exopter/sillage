@@ -347,7 +347,9 @@ class Flight < ApplicationRecord
     return unless flight_operation
 
     self.aircraft = flight_operation.aircraft
-    self.location = flight_operation.location
+    # The campaign can move: a saved flight keeps its own location.
+    linked = persisted? && !will_save_change_to_flight_operation_id?
+    self.location = (location_in_database.presence if linked) || flight_operation.location
     self.location_source = nil
     if new_record? || will_save_change_to_flight_operation_id? || will_save_change_to_pilot_id?
       self.pilot = flight_operation.pilot || pilot

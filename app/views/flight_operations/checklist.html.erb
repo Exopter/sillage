@@ -4,7 +4,7 @@
 <section class="flight-operation is-reading">
   <%= link_to @operation.name, flight_operation_path(@operation), class: "exds-back-link" %>
   <header class="exds-page-header">
-    <div><h1><%= @flight.code %> · Checklist</h1><p><%= [ @operation.location, @operation.aircraft&.registration, @operation.mothership, checklist.label ].compact.join(" · ") %></p></div>
+    <div><h1><%= @flight.code %> · Checklist</h1><p><%= [ @flight.location, @operation.aircraft&.registration, @operation.mothership, checklist.label ].compact.join(" · ") %></p></div>
     <%= link_to "Open flight", flight_path(@flight), class: "button-secondary exds-btn exds-btn--secondary" %>
   </header>
   <%= turbo_frame_tag "flight-checklist", target: ("_top" unless turbo_frame_request?) do %>
@@ -12,7 +12,7 @@
     <div class="workspace-dialog-section workspace-actions">
       <%= flight_progress_badge(@flight, :checklist) %>
       <% if turbo_frame_request? %>
-        <small class="workspace-muted"><%= [checklist.label, @operation.location, @operation.aircraft&.registration].compact_blank.join(" · ") %></small>
+        <small class="workspace-muted"><%= [checklist.label, @flight.location, @operation.aircraft&.registration].compact_blank.join(" · ") %></small>
       <% end %>
       <% if @flight.cancellable_by?(Current.user) && !historical %>
         <%= button_to "Cancel flight", flight_path(@flight), method: :patch, class: "exds-btn exds-btn--ghost exds-btn--sm",

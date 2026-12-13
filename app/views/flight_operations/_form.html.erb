@@ -1,17 +1,17 @@
 <%= form_with model: operation, class: "workspace-form" do |form| %>
   <% if operation.errors.any? %><div class="workspace-errors" role="alert"><%= operation.errors.full_messages.to_sentence %></div><% end %>
   <% linked = operation.persisted? && operation.flights.exists? %>
-  <% if linked %><p class="workspace-muted">Linked flights use this wing, location and time zone. These fields are locked.</p><% end %>
+  <% if linked %><p class="workspace-muted">The wing is locked once a flight is linked. A new location applies to flights that have not left yet.</p><% end %>
   <div class="workspace-form-grid">
     <label class="is-wide"><span>Name</span><%= form.text_field :name, required: true, maxlength: 200, placeholder: "Exowing first flights", autofocus: operation.new_record? %></label>
     <label><span>First day</span><%= form.date_field :starts_on, required: true %></label>
     <label><span>Last day</span><%= form.date_field :ends_on, required: true %></label>
-    <label><span>Location</span><%= form.text_field :location, readonly: linked, required: true, maxlength: 200, placeholder: "Drop zone" %></label>
+    <label><span>Location</span><%= form.text_field :location, required: true, maxlength: 200, placeholder: "Drop zone" %></label>
     <label><span>Mothership</span><%= form.text_field :mothership, required: true, maxlength: 200, placeholder: "Carrier name or registration" %></label>
     <% wings = Aircraft.active.with_exowing.or(Aircraft.where(id: operation.aircraft_id)).ordered %>
     <label class="is-wide"><span>Wing · Hangar aircraft</span><%= form.collection_select :aircraft_id, wings, :id, :display_name, { prompt: "Select an Exowing" }, disabled: linked, required: true %></label>
     <% if wings.empty? %><p class="workspace-muted is-wide">Install an Exowing on an active aircraft in <%= link_to "Hangar", hangar_aircraft_index_path %> first.</p><% end %>
-    <label class="is-wide"><span>Time zone</span><%= form.select :time_zone, ActiveSupport::TimeZone.all.map { |zone| [ zone.to_s, zone.tzinfo.name ] }.uniq(&:last), {}, disabled: linked %></label>
+    <label class="is-wide"><span>Time zone</span><%= form.select :time_zone, ActiveSupport::TimeZone.all.map { |zone| [ zone.to_s, zone.tzinfo.name ] }.uniq(&:last) %></label>
   </div>
   <p class="workspace-muted">Checklist · <%= operation.persisted? ? operation.checklist.label : ChecklistVersion.current.label %></p>
   <div class="workspace-actions">
