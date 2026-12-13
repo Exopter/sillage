@@ -5,7 +5,7 @@ class FlightOperationsController < ApplicationController
   before_action :require_open_operation, only: %i[edit update crew team approve release prepare]
 
   def index
-    @operations = FlightOperation.visible_to(Current.user).includes(:aircraft, :test_flights, :crew_members, team: :avatar_attachment).ordered
+    @operations = FlightOperation.visible_to(Current.user).includes(:aircraft, :test_flights, :crew_members, :checks, :procedure_approvals, team: :avatar_attachment).ordered
     @linked_counts = Flight.visible_to(Current.user).or(Flight.where(flight_operation_id: FlightOperation.followed_by(Current.user).select(:id))).where.not(flight_operation_id: nil).where.missing(:test_flight).group(:flight_operation_id).count
   end
 

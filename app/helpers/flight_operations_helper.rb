@@ -8,6 +8,47 @@ module FlightOperationsHelper
   }.freeze
   MOMENTS = { 4 => "Pilot out", 5 => "RSE out", 6 => "Under canopy", 7 => "Landed" }.freeze
 
+  # Where the campaign stands in its dates, and whether that reads as running.
+  def operation_status(operation)
+    return [ "Closed", nil ] if operation.closed?
+
+    today, first, last = operation.today, operation.starts_on, operation.ends_on
+    return [ "Open · Ended #{l(last, format: "%-d %b")}", nil ] if today > last
+    return [ "Open · Day #{(today - first).to_i + 1} of #{(last - first).to_i + 1}", "is-available" ] if today >= first
+
+    days = (first - today).to_i
+    [ "Starts #{days == 1 ? "tomorrow" : "in #{days} days"}", nil ]
+  end
+
+  # The five prerequisites of a flight, in the order to deal with them.
+  def operation_readiness(operation, pending = operation.prerequisites)
+    crew = FlightOperationCrewMember::SIGNERS.keys.count { |role| operation.qualified_member(role) }
+    approval = operation.approval_of("Check-list")
+    release = operation.current_release
+    signed = ->(list) { "#{operation.checks_for(list).size} / #{operation.checklist.phase(list)["items"].size} signed" }
+    steps = [
+      [ "crew", "Crew", "#{crew} of #{FlightOperationCrewMember::SIGNERS.size} roles qualified", nil ],
+      [ "procedures", "Checklist #{operation.documents.fetch("Check-list")[:version]}",
+        approval ? "Approved" : "Not approved",
+        approval ? operation_signature(operation, approval.signer_name, approval.approved_at) : operation.qualified_member("pilot")&.name ],
+      [ "phase_00", "Pre-ops", signed.("phase_00"), "Once before the campaign" ],
+      [ "phase_0", "Daily", signed.("phase_0"), "Every day · #{l(operation.today, format: "%a %-d %b")}" ],
+      [ "wing_release", "Wing release", release ? "Released" : operation.wing ? "Not released" : "No Exowing installed",
+        release ? operation_signature(operation, release.signer_name, release.released_at) : "Before every flight" ]
+    ]
+    steps.map { |key, label, detail, note| { key:, label:, detail:, note:, done: pending.exclude?(key), current: pending.first == key } }
+  end
+
+  # The one line a campaign card says about what comes next.
+  def operation_next_step(gates)
+    case gates.first
+    when nil then "Ready to fly"
+    when "flight_in_progress" then "Flight in progress"
+    when "debrief" then "Debrief pending"
+    else "Next: #{GATES.fetch(gates.first).first.downcase_first}"
+    end
+  end
+
   # The crew who must act before this gate opens, unless the current user can.
   def gate_waiting_for(operation, gate)
     roles = case gate

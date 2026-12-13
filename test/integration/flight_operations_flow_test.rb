@@ -211,6 +211,10 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     operation = create_operation
     get flight_operation_path(operation)
     assert_select ".campaign-overview > #crew + #wing_release + #procedures", count: 1
+    assert_select ".campaign-facts dt", text: "Checklist"
+    assert_select ".campaign-rail li", count: 5
+    assert_select ".campaign-rail li.is-current[aria-current=step] a[href='#crew'] strong", "Crew"
+    assert_select ".campaign-rail + .flight-operation-next h2", "Name the crew"
     assert_select "#wing_release h2", "Exowing"
     assert_select "#crew [aria-controls=crew-editor]", count: 1
     assert_select "#crew-editor form", count: 1
@@ -289,7 +293,7 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     assert_predicate operation.reload, :crew_complete?
     assert_empty operation.pilot_seat_setting
     get flight_operation_path(operation)
-    assert_select "#crew .crew-header button[aria-describedby=crew-signature-warning] svg", count: 1
+    assert_select "#crew .crew-title button[aria-describedby=crew-signature-warning] svg", count: 1
     assert_select "#crew-signature-warning[role=tooltip][popover=manual]", /One person signs both checks/
     assert_select ".flight-operation-notice", text: /One person signs both checks/, count: 0
     wing = operation.wing
@@ -327,6 +331,8 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "#campaign_progress_flight_#{prepared.id}", /Sign the first check in Ascent/
     assert_select ".flight-operation-next h2", "Campaign prerequisites complete"
+    assert_select ".campaign-rail li.is-done", count: 5
+    assert_select ".campaign-readiness-head strong", "5 of 5 prerequisites met"
     assert_select ".campaign-overview #wing_release small", /Released by\s+OP\s*Olga Perez/
     assert_select "#wing-editor", count: 0
     assert_select ".flight-operation-notice", text: /Seat settings differ/, count: 0
@@ -477,6 +483,8 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     get flight_operation_path(operation)
     assert_equal "procedures", operation.reload.gates.first
     assert_select ".flight-operation-next button[disabled]", /Waiting for\s+DR\s*Dan Roy/
+    assert_select ".campaign-rail li.is-done a[href='#crew']"
+    assert_select ".campaign-rail li.is-current a[href='#procedures'] small", "Dan Roy"
     assert_select ".flight-operation-next a", count: 0
 
     operation.crew_members.find_by!(role: "pilot").update!(name: @user.full_name)
@@ -563,6 +571,8 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     flight = operation.reload.flights.sole
     get flight_operations_path
     assert_select ".flight-operation-card-foot", /1 flight/
+    assert_select ".campaign-group", /\A(Open now|Upcoming) · 1\z/
+    assert_select ".flight-operation-card .campaign-segments span", count: 5
     assert_equal @wing, flight.aircraft
     assert_equal "Drop zone", flight.location
     assert flight.update(flown_on: operation.starts_on, flown_at: "00:00")

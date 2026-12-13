@@ -10,9 +10,18 @@
   <summary>
     <span class="flight-operation-tick <%= "is-done" if items.any? && done == items.size %>"><%= sillage_icon "check", size: 14 if items.any? && done == items.size %></span>
     <span class="flight-operation-heading"><strong><%= checklist.title(phase) %></strong><small><%= flight ? (phase["scope"] || "Per flight") : operation_list_note(operation, list, day) %></small></span>
-    <span class="flight-operation-count"><%= done %> / <%= items.size %></span>
+    <span class="flight-operation-progress">
+      <span class="flight-operation-count"><%= done %> / <%= items.size %></span>
+      <progress value="<%= done %>" max="<%= [ items.size, 1 ].max %>" aria-label="<%= done %> of <%= items.size %> signed"></progress>
+    </span>
     <%= sillage_icon "chevron-down", size: 16, class_name: "flight-operation-chevron" %>
   </summary>
+  <% if editable && done.positive? && done < items.size %>
+    <label class="flight-operation-filter">
+      <input type="checkbox" id="<%= [ list, flight&.id, "filter" ].compact.join("-") %>" data-turbo-permanent checked>
+      <span>Show only the <%= items.size - done %> left to sign</span>
+    </label>
+  <% end %>
   <ul class="flight-operation-lines">
     <% if items.empty? %><li class="flight-operation-line">No items configured for this phase.</li><% end %>
     <% ChecklistLayout.new(phase).rows.each do |item| %>

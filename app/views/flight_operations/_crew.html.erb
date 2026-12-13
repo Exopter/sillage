@@ -1,7 +1,7 @@
 <section id="crew">
   <% names = operation.crew_names %>
   <% qualified = FlightOperationCrewMember::SIGNERS.keys.select { |role| operation.qualified_member(role) } %>
-  <div class="workspace-panel-header crew-header">
+  <div class="workspace-panel-header">
     <div class="crew-title">
       <h2>Crew</h2>
       <% if operation.lacks_second_person? %>
@@ -15,8 +15,8 @@
       <% end %>
     </div>
     <% if editable %>
-      <button type="button" class="exds-iconbtn exds-iconbtn--ghost" aria-label="Edit crew" title="Edit crew"
-              aria-haspopup="dialog" aria-controls="crew-editor" data-action="operation-live#openDialog"><%= sillage_icon "pencil", size: 16 %></button>
+      <button type="button" class="button-secondary exds-btn exds-btn--secondary exds-btn--sm"
+              aria-haspopup="dialog" aria-controls="crew-editor" data-action="operation-live#openDialog">Edit crew</button>
     <% end %>
   </div>
   <dl class="campaign-roster">
