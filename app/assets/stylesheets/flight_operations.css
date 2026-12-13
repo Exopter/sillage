@@ -543,7 +543,7 @@ details[open] > summary > .flight-operation-chevron { transform: rotate(180deg);
 .campaign-overview #procedures .checklist-approval { flex-wrap: wrap; }
 .campaign-overview #procedures .checklist-reader-link { flex-basis: 10rem; }
 .flight-operation-crew .workspace-form-grid { align-items: end; }
-.flight-operation-crew .exds-browser-autocomplete:first-child { grid-column: 1 / -1; }
+.flight-operation-crew .exds-browser-autocomplete:is(:first-child, :nth-child(4)) { grid-column: 1 / -1; }
 .flight-operation-crew .crew-role { display: flex; align-items: center; gap: var(--sp-1); margin-bottom: var(--sp-1); }
 .flight-operation-crew .workspace-help-trigger { display: grid; place-items: center; width: 24px; height: 24px; color: var(--text-muted); }
 .flight-operation-crew .workspace-help-trigger:is(:hover, :focus-visible) { color: var(--text-strong); }

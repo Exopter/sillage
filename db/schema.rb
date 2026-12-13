@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_13_211000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_13_220000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -138,6 +138,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_211000) do
     t.bigint "part_id"
     t.datetime "updated_at", null: false
     t.jsonb "firmware_update", default: {}, null: false
+    t.bigint "display_pass_generation", default: 1, null: false
+    t.jsonb "display_pass_holders", default: [], null: false
     t.index ["device_id"], name: "index_embedded_controllers_on_device_id", unique: true, where: "((device_id IS NOT NULL) AND ((device_id)::text <> ''::text))"
     t.index ["part_id"], name: "index_embedded_controllers_on_part_id", unique: true
   end

@@ -12,7 +12,8 @@ module FlightOperations
     end
 
     def roles
-      FlightOperationCrewMember::SIGNERS.keys.select { |role| @operation.signer?(role, @user) }
+      @operation.crew_members.select { |member| member.user_id == @user.id && member.active_holder? }.map(&:role)
+        .sort_by { |role| FlightOperationCrewMember::ROLES.keys.index(role) }
     end
 
     def readable?
@@ -35,6 +36,7 @@ module FlightOperations
         roles:, actor: @user.full_name, crew: @operation.crew_names, team: team_names, people: people_payload, pilotId: @operation.pilot&.id,
         revision: @operation.revision, version: version.label, day: @operation.today, zone: @operation.time_zone,
         aircraft: @operation.aircraft&.registration, mothership: @operation.mothership, gates: @operation.gates,
+        displayPass: DisplayAccess.new(@operation, @user).id,
         approval: @operation.approval_of("Check-list")&.signer_name,
         wing: wing && { name: wing.name, revision: @operation.wing_revision, release: release&.signer_name,
           expires: release&.expires_at, blockers:,
@@ -47,6 +49,13 @@ module FlightOperations
             marks: marks_for(flight) }
         end
       )
+    end
+
+    # Fetched apart from the campaign: the phone keeps this one in its secure storage.
+    def display_pass
+      raise Forbidden unless readable?
+
+      DisplayAccess.new(@operation, @user).pass
     end
 
     # The photo of someone this campaign cites, and of no one else.

@@ -221,13 +221,13 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     assert_select "#crew [aria-controls=crew-editor]", count: 1
     assert_select "#crew-editor form", count: 1
     assert_select "#crew-signature-warning", count: 0
-    assert_select "#crew button[aria-describedby][type=button].workspace-help-trigger", count: 3
-    assert_select "#crew [role=tooltip][popover=manual]", count: 3
+    assert_select "#crew button[aria-describedby][type=button].workspace-help-trigger", count: 4
+    assert_select "#crew [role=tooltip][popover=manual]", count: 4
     assert_select "#crew_maintenance_help span", count: 2
     assert_select "#crew_pilot_help span", "Test Pilot"
     assert_select "#crew_flightOperator_help span", "Operator"
     assert_select "#crew datalist, #crew input[list]", count: 0
-    assert_select "#crew input[role=combobox][autocomplete=off]", count: 3
+    assert_select "#crew input[role=combobox][autocomplete=off]", count: 4
     assert_select "#crew_pilot_options [role=option][value='Olga Perez']", count: 1
     assert_select "#pilot_seat_setting, #crew_chiefPilot, #crew_rigger, #crew_heliPilot[role], #crew_groundOperator[role]", count: 0
 
@@ -278,7 +278,8 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     assert_empty operation.procedure_approvals
     assert_empty operation.checks
     get flight_operation_path(operation)
-    assert_select "#crew [role=option]", count: 0
+    assert_select "#crew_pilot_options [role=option], #crew_flightOperator_options [role=option], #crew_maintenance_options [role=option]", count: 0
+    assert_select "#crew_onboardSystems_options [role=option]", count: 1
   end
 
   test "an operation is prepared from the web until the flight is ready" do
@@ -395,7 +396,7 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     assert_response :forbidden
   end
 
-  test "optional names stay unlinked and the engineer owns parachute checks" do
+  test "optional names follow an account when one has that name and the engineer owns parachute checks" do
     operation = create_operation
     other = users(:julien)
     other.update!(first_name: "Sam", last_name: "Smith")
@@ -403,7 +404,8 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     patch crew_flight_operation_path(operation), params: { crew: { pilot: @user.full_name, flightOperator: other.full_name, maintenance: @user.full_name,
       heliPilot: @user.full_name, groundOperator: "Visitor", chiefPilot: "Ignored", rigger: "Ignored" } }
     assert_equal 5, operation.crew_members.count
-    assert_nil operation.crew_members.find_by!(role: "heliPilot").user
+    assert_equal @user, operation.crew_members.find_by!(role: "heliPilot").user
+    assert_nil operation.crew_members.find_by!(role: "groundOperator").user
     assert_equal "Visitor", operation.crew_names["groundOperator"]
     assert operation.owns_item?({ "owner" => "rigger" }, @user)
     assert_not operation.owns_item?({ "owner" => "chiefPilot" }, @user)
@@ -412,6 +414,34 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     patch crew_flight_operation_path(operation), params: { crew: { heliPilot: "", groundOperator: "" } }
     assert_equal 3, operation.crew_members.count
     assert operation.reload.crew_complete?
+  end
+
+  test "the onboard systems engineer is certified, optional and signs nothing" do
+    operation = create_operation
+    signers = FlightOperationCrewMember::SIGNERS.keys.index_with { @user.full_name }
+    patch crew_flight_operation_path(operation), params: { crew: signers }
+    assert operation.reload.crew_complete?
+
+    patch crew_flight_operation_path(operation), params: { crew: { onboardSystems: "Visitor" } }
+    assert_match(/Onboard systems engineer/, flash[:alert])
+    assert_nil operation.reload.crew_names["onboardSystems"]
+
+    patch crew_flight_operation_path(operation), params: { crew: { onboardSystems: @user.full_name } }
+    assert_equal @user, operation.reload.qualified_member("onboardSystems").user
+    get flight_operation_path(operation)
+    assert_select "#crew .campaign-roster dt", text: "Onboard systems engineer"
+    assert_select "#crew-title", "Crew · 3 of 3 qualified"
+    assert_select "#crew_onboardSystems_help span", "Onboard Systems Engineer"
+    get flight_operations_path
+    assert_response :success
+
+    @user.active_certifications.find_by!(code: "onboard_systems_engineer").revoke!(users(:julien))
+    assert_nil operation.reload.qualified_member("onboardSystems")
+    assert operation.crew_complete?
+    get flight_operation_path(operation)
+    assert_select "#crew .campaign-roster .crew-reassign", count: 1
+    patch crew_flight_operation_path(operation), params: { crew: { onboardSystems: "" } }
+    assert_nil operation.reload.crew_names["onboardSystems"]
   end
 
   test "only the assigned certified pilot approves the checklist" do

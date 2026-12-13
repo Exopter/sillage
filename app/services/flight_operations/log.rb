@@ -16,7 +16,7 @@ module FlightOperations
     def as_json(*)
       {
         "format" => FORMAT,
-        "crew" => @operation.crew_names,
+        "crew" => @operation.crew_names.slice(*FlightOperationCrewMember::LOG_ROLES.keys),
         "pilotSeatSetting" => @operation.pilot_seat_setting,
         "approvals" => @operation.procedure_approvals.select { |approval| @operation.documents.key?(approval.document) }.sort_by(&:id).map do |approval|
           { "document" => approval.document, "version" => approval.version, "editedAt" => approval.source_edited_on,
@@ -66,7 +66,7 @@ module FlightOperations
 
     def apply_crew(crew)
       names = crew.slice(*FlightOperationCrewMember::LOG_ROLES.keys).transform_values { |name| name.to_s.squish }.compact_blank
-      @operation.crew_members.where.not(role: names.keys).destroy_all
+      @operation.crew_members.where(role: FlightOperationCrewMember::LOG_ROLES.keys - names.keys).destroy_all
       names.each { |role, name| @operation.crew_members.find_or_initialize_by(role:).update!(name:) }
     end
 

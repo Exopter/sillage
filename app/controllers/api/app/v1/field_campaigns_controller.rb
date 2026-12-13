@@ -36,6 +36,13 @@ module Api
           show
         end
 
+        def display_pass
+          pass = @campaign.display_pass
+          return render_error(:not_found, "no_display", "No linked Display on this aircraft.") unless pass
+
+          render json: pass
+        end
+
         # A new photo is a new attachment: the phone can keep this one, and show it offline.
         def avatar
           expires_in 1.month

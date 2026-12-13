@@ -134,6 +134,7 @@ Rails.application.routes.draw do
         resources :flight_operations, only: %i[index show update], path: "flight-operations"
         resources :field_campaigns, only: %i[index show update], path: "field-campaigns" do
           get "avatars/:avatar_id", action: :avatar, as: :avatar, on: :member
+          get "display-pass", action: :display_pass, as: :display_pass, on: :member
         end
         get "firmware/image", to: "firmware_releases#download", as: :firmware_image
         get "firmware/latest", to: "firmware_releases#latest", as: :latest_firmware

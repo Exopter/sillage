@@ -78,6 +78,15 @@ class Api::App::V1::FlightOperationsControllerTest < ActionDispatch::Integration
     assert_equal 1, response.parsed_body["revision"], "an unchanged log is not a new revision"
   end
 
+  test "a log neither carries nor erases the onboard systems engineer" do
+    @user.user_certifications.create!(code: "onboard_systems_engineer", granted_by: users(:julien))
+    @operation.crew_members.create!(role: "onboardSystems", name: @user.full_name)
+    write(full_log, base: 0)
+    assert_response :success
+    assert_not response.parsed_body["log"]["crew"].key?("onboardSystems")
+    assert_equal @user, @operation.reload.qualified_member("onboardSystems").user
+  end
+
   test "a write on an old revision changes nothing and returns the current log" do
     write(full_log, base: 0)
     write(empty_log, base: 0)

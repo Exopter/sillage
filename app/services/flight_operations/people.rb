@@ -35,7 +35,7 @@ module FlightOperations
       (crew.map(&:user_id) + @operations.flat_map { |operation| operation.team.map(&:id) } + signed).compact.uniq
     end
 
-    # Helicopter pilots and ground operators are typed in, even when they have an account.
+    # Helicopter pilots and ground operators may have no account, or share their name with another one.
     def unlinked_names
       crew.reject(&:user_id).map { |member| member.name.downcase }.uniq
     end

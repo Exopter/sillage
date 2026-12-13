@@ -11,12 +11,12 @@ class Core::CertificationsControllerTest < ActionDispatch::IntegrationTest
     sign_in_as_admin @admin
     get @path
     assert_response :success
-    assert_select "button[aria-label^='Grant ']", count: 5
+    assert_select "button[aria-label^='Grant ']", count: 6
     assert_equal %w[admin operator user], User::ROLES
-    assert_equal [ "Parachute Verificator", "Test Pilot", "Operator", "Exowing Verificator", "Exowing Engineer" ], UserCertification::CATALOG.values
+    assert_equal [ "Parachute Verificator", "Test Pilot", "Operator", "Exowing Verificator", "Exowing Engineer", "Onboard Systems Engineer" ], UserCertification::CATALOG.values
     UserCertification::CATALOG.each_key { |code| post @path, params: { code: } }
     post @path, params: { code: "test_pilot" }
-    assert_equal 5, @member.user_certifications.count
+    assert_equal 6, @member.user_certifications.count
     assert @member.certified?(:test_pilot)
     assert_not @member.reload.operations_access?
     assert_equal "user", @member.role
@@ -28,8 +28,8 @@ class Core::CertificationsControllerTest < ActionDispatch::IntegrationTest
     assert_equal @admin, grant.reload.revoked_by
     assert_not @member.reload.certified?(:test_pilot)
     post @path, params: { code: "test_pilot" }
-    assert_equal 6, @member.user_certifications.count
-    assert_equal 5, @member.active_certifications.count
+    assert_equal 7, @member.user_certifications.count
+    assert_equal 6, @member.active_certifications.count
     get @path
     assert_includes response.body, "Revoked by"
     post @path, params: { code: "chief_pilot" }

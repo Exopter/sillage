@@ -92,8 +92,8 @@ class FlightOperationsController < ApplicationController
 
         member = @operation.crew_members.find_or_initialize_by(role:)
         member.update!(name:)
-        if FlightOperationCrewMember::SIGNERS.key?(role) && !member.qualified?
-          member.errors.add(:base, "Reassign the #{FlightOperationCrewMember::SIGNERS.fetch(role)} role.")
+        if FlightOperationCrewMember::CERTIFIED.key?(role) && !member.qualified?
+          member.errors.add(:base, "Reassign the #{FlightOperationCrewMember::CERTIFIED.fetch(role)} role.")
           raise ActiveRecord::RecordInvalid, member
         end
       end

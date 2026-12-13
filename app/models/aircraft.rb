@@ -31,6 +31,13 @@ class Aircraft < ApplicationRecord
     Assembly.where(assembly_type: "ExoFDR").joins(:installations).merge(installations.active.recent).first
   end
 
+  # The board of the onboard Display, anywhere in the assemblies the aircraft carries.
+  def installed_display
+    roots = Assembly.where(id: installations.active.where(installable_type: "Assembly").select(:installable_id))
+    ids = roots.flat_map { |root| [ root.id, *root.descendant_ids ] }
+    Assembly.where(id: ids, assembly_type: "ExoFDR", fdr_component_type: "DISPLAY").order(id: :desc).filter_map(&:embedded_controller).first
+  end
+
   def display_name
     [ name, registration ].compact_blank.join(" · ")
   end

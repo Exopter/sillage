@@ -5,11 +5,18 @@ class FlightOperationCrewMember < ApplicationRecord
   REQUIREMENTS = {
     "pilot" => %w[test_pilot],
     "flightOperator" => %w[operator],
-    "maintenance" => %w[exowing_engineer exowing_verificator]
+    "maintenance" => %w[exowing_engineer exowing_verificator],
+    "onboardSystems" => %w[onboard_systems_engineer]
   }.freeze
+  # Certified accounts that sign nothing and never hold back a campaign.
+  SPECIALISTS = { "onboardSystems" => "Onboard systems engineer" }.freeze
+  CERTIFIED = SIGNERS.merge(SPECIALISTS).freeze
+  # Typed names. An account is not required, but one with that name follows the campaign and opens the Display.
   OPTIONAL = { "heliPilot" => "Helicopter pilot", "groundOperator" => "Ground operator" }.freeze
-  ROLES = SIGNERS.merge(OPTIONAL).freeze
-  LOG_ROLES = ROLES.merge("chiefPilot" => "Chief pilot", "rigger" => "Parachute check").freeze
+  ROLES = CERTIFIED.merge(OPTIONAL).freeze
+  # What the offline log of the app carries. Specialists stay out: an older app would erase them.
+  LOG_ROLES = SIGNERS.merge(OPTIONAL).merge("chiefPilot" => "Chief pilot", "rigger" => "Parachute check").freeze
+  ALL_ROLES = ROLES.merge(LOG_ROLES).freeze
   LEGACY_OWNERS = { "chiefPilot" => "flightOperator", "rigger" => "maintenance" }.freeze
 
   def self.owner(role)
@@ -23,16 +30,21 @@ class FlightOperationCrewMember < ApplicationRecord
   before_validation :link_user, if: -> { will_save_change_to_name? || will_save_change_to_role? }
   validate :eligible_assignment, if: :assignment_changed?
 
-  validates :role, inclusion: { in: LOG_ROLES.keys }, uniqueness: { scope: :flight_operation_id }
+  validates :role, inclusion: { in: ALL_ROLES.keys }, uniqueness: { scope: :flight_operation_id }
   validates :name, presence: true, length: { maximum: 100 }
 
   def self.eligible?(account, role)
     account&.active_for_authentication? && account.operations_access? &&
-      REQUIREMENTS.fetch(role).all? { |code| account.certified?(code) }
+      REQUIREMENTS.fetch(role, []).all? { |code| account.certified?(code) }
   end
 
   def qualified?
-    SIGNERS.key?(role) && self.class.eligible?(user, role)
+    CERTIFIED.key?(role) && self.class.eligible?(user, role)
+  end
+
+  # The role is held by an account that may use it now.
+  def active_holder?
+    ROLES.key?(role) && self.class.eligible?(user, role)
   end
 
   def self.suggested_accounts
@@ -40,29 +52,27 @@ class FlightOperationCrewMember < ApplicationRecord
     unique = accounts.group_by { |account| account.full_name&.downcase }.filter_map do |name, matches|
       matches.first if name.present? && name.length <= 100 && matches.one?
     end
-    SIGNERS.keys.index_with { |role| unique.select { |account| eligible?(account, role) } }
+    CERTIFIED.keys.index_with { |role| unique.select { |account| eligible?(account, role) } }
   end
 
   # Crew is chosen and signs by name: certified accounts without one never appear in the list.
   def self.unnamed_accounts
     User.available_as_pilot.includes(:active_certifications).order(:email_address)
-      .select { |account| account.full_name.blank? && SIGNERS.keys.any? { |role| eligible?(account, role) } }
+      .select { |account| account.full_name.blank? && CERTIFIED.keys.any? { |role| eligible?(account, role) } }
   end
 
   private
 
   def assignment_changed?
-    SIGNERS.key?(role) && (will_save_change_to_user_id? || will_save_change_to_name? || will_save_change_to_role?)
+    CERTIFIED.key?(role) && (will_save_change_to_user_id? || will_save_change_to_name? || will_save_change_to_role?)
   end
 
   def eligible_assignment
-    errors.add(:base, "Select a certified account for #{SIGNERS.fetch(role)}.") unless qualified?
+    errors.add(:base, "Select a certified account for #{CERTIFIED.fetch(role)}.") unless qualified?
   end
 
   # The name is what gets signed; the account follows when exactly one person has that name.
   def link_user
-    return self.user = nil if OPTIONAL.key?(role)
-
     matches = User.available_as_pilot.where("lower(concat_ws(' ', first_name, last_name)) = ?", name.downcase).limit(2).to_a
     self.user = matches.one? ? matches.first : nil
   end

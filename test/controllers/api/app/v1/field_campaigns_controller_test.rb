@@ -92,6 +92,25 @@ class Api::App::V1::FieldCampaignsControllerTest < ActionDispatch::IntegrationTe
     assert_response :forbidden
   end
 
+  test "the onboard systems engineer reads the campaign and signs nothing" do
+    engineer = users(:member)
+    engineer.update!(role: "operator", first_name: "Systems", last_name: "Engineer")
+    grant = engineer.user_certifications.create!(code: "onboard_systems_engineer", granted_by: @pilot)
+    @campaign.crew_members.create!(role: "onboardSystems", name: engineer.full_name)
+    get api_app_v1_field_campaigns_path, headers: auth(engineer)
+    assert_equal [ @campaign.id ], response.parsed_body["campaigns"].pluck("id")
+    get @path, headers: auth(engineer)
+    assert_response :success
+    assert_equal [ "onboardSystems" ], response.parsed_body["roles"]
+    assert_equal engineer.full_name, response.parsed_body["crew"]["onboardSystems"]
+    assert_empty response.parsed_body["phases"].flat_map { |phase| phase["items"] }.filter_map { |entry| entry["signer"] }
+    submit(engineer, kind: "checks", changes: [ item("flight_1") ])
+    assert_response :forbidden
+    grant.revoke!(@pilot)
+    get @path, headers: auth(engineer)
+    assert_response :forbidden
+  end
+
   test "delegation is enforced server side and skips never advance the flight" do
     submit(@operator, kind: "approve")
     assert_response :forbidden

@@ -26,7 +26,7 @@
             <% end %>
             <span class="flight-operation-card-foot">
               <span><%= operation.closed? ? "Records kept" : operation_next_step(gates) %></span>
-              <% people = operation.crew_members.sort_by { |member| FlightOperationCrewMember::LOG_ROLES.keys.index(member.role) }.map { |member| PeopleHelper::Person.new(member.name, directory.find(member.name, id: member.user_id)) } +
+              <% people = operation.crew_members.sort_by { |member| FlightOperationCrewMember::ALL_ROLES.keys.index(member.role) }.map { |member| PeopleHelper::Person.new(member.name, directory.find(member.name, id: member.user_id)) } +
                    operation.team.map { |member| person_for(member) } %>
               <%= people_stack(people) if people.any? %>
               <span><%= pluralize(operation.test_flights.size + @linked_counts.fetch(operation.id, 0), "flight") %></span>

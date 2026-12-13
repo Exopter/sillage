@@ -4,7 +4,8 @@ class UserCertification < ApplicationRecord
     "test_pilot" => "Test Pilot",
     "operator" => "Operator",
     "exowing_verificator" => "Exowing Verificator",
-    "exowing_engineer" => "Exowing Engineer"
+    "exowing_engineer" => "Exowing Engineer",
+    "onboard_systems_engineer" => "Onboard Systems Engineer"
   }.freeze
 
   belongs_to :user
