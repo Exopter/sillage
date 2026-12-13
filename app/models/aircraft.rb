@@ -10,6 +10,10 @@ class Aircraft < ApplicationRecord
   validates :registration, uniqueness: true
 
   scope :active, -> { where(active: true) }
+  scope :with_exowing, -> {
+    where(id: Installation.active.where(installable_type: "Assembly",
+      installable_id: Assembly.where(assembly_type: "Exowing").select(:id)).select(:aircraft_id))
+  }
   scope :ordered, -> { order(:registration) }
 
   # The ExoFDR an aircraft carries is the recorder of its flights; the latest installation wins.

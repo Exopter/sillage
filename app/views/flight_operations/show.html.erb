@@ -11,7 +11,7 @@
   <header class="exds-page-header">
     <div>
       <h1><%= @operation.name %></h1>
-      <p><%= [ operation_dates(@operation), @operation.location, @operation.aircraft&.display_name ].compact.join(" · ") %></p>
+      <p><%= [ operation_dates(@operation), @operation.location, @operation.aircraft&.display_name, ("Mothership · #{@operation.mothership}" if @operation.mothership.present?), @operation.checklist.label ].compact.join(" · ") %></p>
     </div>
     <div class="workspace-actions">
       <%= link_to "Check-lists", procedures_flight_operation_path(@operation), class: "button-secondary exds-btn exds-btn--secondary" %>

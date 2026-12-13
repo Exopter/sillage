@@ -4,6 +4,13 @@ class FlightOperation < ApplicationRecord
   EQUIPMENT_TOMORROW_HOUR = 17
 
   belongs_to :aircraft, optional: true
+  belongs_to :checklist_version, optional: true
+  has_many :flights, dependent: :restrict_with_error
+  before_create { self.checklist_version ||= ChecklistVersion.last }
+  normalizes :mothership, with: ->(value) { value.to_s.squish }
+  validates :mothership, length: { maximum: 200 }
+  validates :mothership, :aircraft, presence: true, if: :planning?
+  validate :validate_plan, if: :planning?
   belongs_to :created_by, class_name: "User", optional: true
   has_many :crew_members, class_name: "FlightOperationCrewMember", dependent: :destroy, inverse_of: :flight_operation
   has_many :checks, class_name: "FlightOperationCheck", dependent: :destroy, inverse_of: :flight_operation
@@ -75,16 +82,47 @@ class FlightOperation < ApplicationRecord
     user.present? && crew_members.any? { |member| member.role == "chiefPilot" && member.user_id == user.id }
   end
 
-  def checks_for(list, day = day_for(list))
-    checks.select { |check| check.list == list && check.day == day && check.removed_at.nil? }.index_by(&:item_key)
+  def checklist
+    checklist_version || (@baseline ||= ChecklistVersion.baseline)
+  end
+
+  def owns_item?(item, user)
+    crew_members.any? { |member| member.role == item["owner"] && member.user_id == user.id }
+  end
+
+  def suggested_value(item)
+    return unless item["mode"] == "supervised"
+
+    case item["source"]
+    when "aircraft" then aircraft&.registration
+    when "fdr" then aircraft&.installed_fdr&.display_name
+    when "pilot" then crew_names["pilot"]
+    when "location" then location
+    when "mothership" then mothership
+    when "pilot_seat_setting" then pilot_seat_setting
+    when "starts_on" then starts_on.iso8601
+    when "ends_on" then ends_on.iso8601
+    end
+  end
+
+  def checks_for(list, day = day_for(list), flight: nil)
+    checks.select do |check|
+      check.list == list && check.flight_id == flight&.id && (flight || check.day == day) && check.removed_at.nil?
+    end.index_by(&:item_key)
   end
 
   def list_complete?(list, day = day_for(list))
-    (FlightProcedures::LISTS.fetch(list).pluck("id") - checks_for(list, day).keys).empty?
+    (checklist.phase(list)["items"].pluck("id") - checks_for(list, day).keys).empty?
+  end
+
+  def documents
+    return FlightProcedures::DOCUMENTS unless checklist_version
+
+    FlightProcedures::DOCUMENTS.merge("Check-list" => { version: checklist.label, edited_on: checklist.created_at.to_date.iso8601 })
   end
 
   def approval_of(document)
-    current = FlightProcedures::DOCUMENTS.fetch(document)
+    current = documents.fetch(document)
     procedure_approvals.find { |approval| approval.document == document && approval.version == current[:version] && approval.source_edited_on == current[:edited_on] }
   end
 
@@ -125,6 +163,10 @@ class FlightOperation < ApplicationRecord
       "wing_release" => current_release(now).present? }.reject { |_, done| done }.keys
   end
 
+  def flight_count(user)
+    test_flights.size + flights.visible_to(user).where.not(id: test_flights.where.not(flight_id: nil).select(:flight_id)).count
+  end
+
   def next_number
     test_flights.map(&:number).max.to_i + 1
   end
@@ -134,6 +176,24 @@ class FlightOperation < ApplicationRecord
   end
 
   private
+
+  def planning?
+    new_record? || %w[aircraft_id starts_on ends_on location mothership time_zone].any? { |key| will_save_change_to_attribute?(key) }
+  end
+
+  def validate_plan
+    if (new_record? || will_save_change_to_aircraft_id?) && aircraft && !Aircraft.active.with_exowing.exists?(aircraft.id)
+      errors.add(:aircraft, "must have an Exowing installed in Hangar")
+    end
+    return if new_record? || !flights.exists?
+
+    if will_save_change_to_aircraft_id? || will_save_change_to_location? || will_save_change_to_time_zone?
+      errors.add(:base, "The wing, time zone and location are fixed once a flight is linked")
+    end
+    if starts_on && ends_on && flights.where.not(flown_on: starts_on..ends_on).exists?
+      errors.add(:base, "The operation must cover all linked flight dates")
+    end
+  end
 
   def planned_items_must_be_in_program
     errors.add(:planned_items, "must be part of the test program") unless (planned_items - FlightProcedures::PROGRAM.keys).empty?

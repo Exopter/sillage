@@ -6,7 +6,8 @@ class Api::App::V1::FlightOperationsControllerTest < ActionDispatch::Integration
     @user.update!(role: "operator", first_name: "Olga", last_name: "Perez")
     @token = AppToken.issue!(user: @user).token
     @aircraft = Aircraft.create!(registration: "F-TEST", name: "Test helicopter")
-    @operation = FlightOperation.create!(name: "First flights", starts_on: "2026-12-14", ends_on: "2026-12-18", location: "Drop zone", aircraft: @aircraft)
+    @aircraft.installations.create!(installable: Assembly.create!(name: "Wing", assembly_type: "Exowing"), installed_at: Time.current)
+    @operation = FlightOperation.create!(name: "First flights", starts_on: "2026-12-14", ends_on: "2026-12-18", location: "Drop zone", mothership: "Carrier", aircraft: @aircraft)
     @start = Time.zone.local(2026, 12, 14, 9).to_i * 1000
   end
 
@@ -20,7 +21,7 @@ class Api::App::V1::FlightOperationsControllerTest < ActionDispatch::Integration
   end
 
   test "lists open operations only" do
-    FlightOperation.create!(name: "Done", starts_on: "2026-11-01", ends_on: "2026-11-02", location: "There", closed_at: Time.current)
+    FlightOperation.create!(name: "Done", starts_on: "2026-11-01", ends_on: "2026-11-02", location: "There", aircraft: @aircraft, mothership: "Carrier", closed_at: Time.current)
     get api_app_v1_flight_operations_path, headers: headers
     assert_equal [ "First flights" ], response.parsed_body["operations"].pluck("name")
   end

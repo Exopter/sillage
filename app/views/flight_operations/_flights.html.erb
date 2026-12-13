@@ -1,6 +1,10 @@
+<% other_flights = operation.flights.visible_to(Current.user).where.missing(:test_flight).order(flown_on: :desc).to_a %>
 <section class="workspace-panel" id="flights">
-  <div class="workspace-panel-header"><h2>Flights</h2><span><%= operation.test_flights.size %></span></div>
-  <% if operation.test_flights.any? %>
+  <div class="workspace-panel-header"><h2>Flights</h2><span><%= operation.test_flights.size + other_flights.size %></span></div>
+  <% if !operation.closed? && operation.aircraft %>
+    <%= link_to "Prepare flight", new_flight_path(intent: "prepare", flight_operation_id: operation.id), class: "button-secondary exds-btn exds-btn--secondary" %>
+  <% end %>
+  <% if operation.test_flights.any? || other_flights.any? %>
     <ul class="flight-operation-lines">
       <% operation.test_flights.sort_by(&:started_at).reverse_each do |flight| %>
         <% label, tone = test_flight_status(flight) %>
@@ -10,8 +14,14 @@
           <%= sillage_icon "chevron-right", size: 16 %>
         <% end %></li>
       <% end %>
+      <% other_flights.each do |flight| %>
+        <li class="flight-operation-line">
+          <span class="flight-operation-heading"><strong><%= link_to flight.code, flight_path(flight) %></strong><small><%= [flight.flown_on, flight.description].compact_blank.join(" · ") %></small></span>
+          <%= link_to "Checklist", checklist_flight_operation_path(operation, flight_id: flight.id), class: "button-secondary exds-btn exds-btn--secondary" %>
+        </li>
+      <% end %>
     </ul>
   <% else %>
-    <p class="workspace-muted">Flights started from the phone appear here live.</p>
+    <p class="workspace-muted">No linked flights yet.</p>
   <% end %>
 </section>

@@ -210,10 +210,12 @@ Rails.application.routes.draw do
   end
   resources :attachments, only: :show
 
+  resource :checklist_configuration, path: "operations/configuration", only: %i[show update]
   resources :flight_operations, path: "operations" do
     member do
       get :state
       get :procedures
+      get :checklist
       patch :crew
       post :approve
       post :release

@@ -413,7 +413,8 @@
           </div>
         </div>
         <% if can_manage_flight?(@flight) %>
-          <%= form_with model: @flight, class: "details-form" do |form| %>
+          <%= form_with model: @flight, class: "details-form", data: { controller: "flight-operation", flight_operation_wings_value: @wing_ids } do |form| %>
+            <%= render "flights/operation_field", form:, flight: @flight %>
             <% if can_manage_operations? %>
               <%= form.label :pilot_id, "Pilot *" %>
               <%= form.collection_select :pilot_id, @pilots, :id, ->(pilot) { pilot.full_name || pilot.email_address }, { prompt: "Select a pilot" }, required: true %>

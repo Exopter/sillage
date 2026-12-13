@@ -1,0 +1,36 @@
+<% editing_item = params[:item].present? %>
+<% new_entry = (editing_item ? params[:item] : @phase["key"]) == "new" %>
+<% entry = editing_item ? (@item || {}) : @phase %>
+<% back = checklist_configuration_path(phase: (@phase["key"] unless @phase["key"] == "new")) %>
+<section class="workspace-panel">
+  <div class="workspace-panel-header"><h2><%= new_entry ? "New" : "Edit" %> <%= editing_item ? "item · #{@version.title(@phase)}" : "phase" %></h2></div>
+  <%= form_with url: checklist_configuration_path, method: :patch, class: "workspace-form", data: { controller: "checklist-editor" } do |form| %>
+    <%= hidden_field_tag :revision, @version.id.to_s %>
+    <%= hidden_field_tag :phase, @phase["key"] %>
+    <%= hidden_field_tag :item, params[:item] if editing_item %>
+    <%= hidden_field_tag :edit, 1 unless editing_item %>
+    <div class="workspace-form-grid">
+      <% if editing_item %>
+        <label class="is-wide"><span>Item</span><%= form.text_field :title, value: params[:title] || entry["title"], required: true, maxlength: 200 %></label>
+        <label class="is-wide"><span>Instructions</span><%= form.text_area :detail, value: params[:detail] || entry["detail"], rows: 3, maxlength: 2000 %></label>
+        <label><span>Owner</span><%= form.select :owner, FlightOperationCrewMember::ROLES.invert, selected: params[:owner] || entry["owner"] %></label>
+        <label><span>Position</span><%= form.number_field :position, value: params[:position] || (@phase["items"].index(entry) || @phase["items"].size) + 1, min: 1, max: @phase["items"].size + (new_entry ? 1 : 0), required: true %></label>
+        <label><span>Validation</span><%= form.select :mode, [["Manual", "manual"], ["Supervised", "supervised"]], { selected: params[:mode] || entry["mode"] }, data: { action: "change->checklist-editor#refresh" } %></label>
+        <label><span>Supervised source</span><%= form.select :source, ChecklistVersion::SOURCES.invert, include_blank: "None", selected: params[:source] || entry["source"] %></label>
+        <p class="workspace-muted is-wide">Supervised items use the selected operation value. The owner checks it before signing.</p>
+      <% else %>
+        <% unless @phase["key"] == "equipment" %>
+          <label><span>Phase number</span><%= form.text_field :number, value: params[:number] || entry["number"], required: true, maxlength: 3, inputmode: "numeric", readonly: ChecklistVersion::PREPARATION.key?(@phase["key"]) %></label>
+        <% end %>
+        <label><span>Name</span><%= form.text_field :name, value: params[:name] || entry["name"], required: true, maxlength: 100 %></label>
+      <% end %>
+    </div>
+    <div class="workspace-actions">
+      <% if !new_entry && (editing_item || !@version.built_in?(@phase)) %>
+        <%= form.button "Remove", name: "remove", value: "1", formnovalidate: true, class: "button-secondary exds-btn exds-btn--secondary", data: { turbo_confirm: "Remove this entry from future operations?" } %>
+      <% end %>
+      <%= link_to "Cancel", back, class: "button-secondary exds-btn exds-btn--secondary" %>
+      <%= form.submit "Save", class: "button-primary exds-btn exds-btn--primary" %>
+    </div>
+  <% end %>
+</section>

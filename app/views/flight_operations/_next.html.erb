@@ -2,7 +2,7 @@
 <% active = operation.active_flight %>
 <% if operation.closed? %>
   <section class="workspace-panel flight-operation-next">
-    <div><span class="section-eyebrow">Closed</span><h2><%= pluralize(operation.test_flights.size, "flight") %> flown</h2><p>The records stay here. Reopen the operation to add to them.</p></div>
+    <div><span class="section-eyebrow">Closed</span><h2><%= pluralize(operation.flight_count(Current.user), "flight") %> linked</h2><p>The records stay here. Reopen the operation to add to them.</p></div>
   </section>
 <% elsif active %>
   <% state = active.state %>

@@ -1,5 +1,5 @@
 <% preparation = flight.preparation? && !@logging_preparation %>
-<%= form_with model: flight, class: "exds-browser-form", data: { turbo_frame: "flight-browser" } do |form| %>
+<%= form_with model: flight, class: "exds-browser-form", data: { turbo_frame: "flight-browser", controller: "flight-operation", flight_operation_wings_value: @wing_ids } do |form| %>
   <%= hidden_field_tag :intent, preparation ? "prepare" : "log", id: nil %>
   <%= hidden_field_tag :return_to_browser, "1", id: nil %>
   <% browser_context.each do |key, value| %><%= hidden_field_tag key, value, id: nil %><% end %>
@@ -13,6 +13,7 @@
       <%= form.select :environment, [["Sky", "sky"], ["Tunnel", "tunnel"]], {}, required: true, aria: { describedby: "flight-mode-help" } %>
       <small id="flight-mode-help" class="exds-browser-autocomplete-help">Tunnel flights have no GPS track. Their location is Inclined Slovenia unless another one is entered.</small>
     </label>
+    <%= render "flights/operation_field", form:, flight: %>
     <% if can_manage_operations? %>
       <label class="exds-browser-field is-wide">
         <span>Pilot *</span>

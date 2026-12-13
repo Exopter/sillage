@@ -23,6 +23,7 @@ class Flight < ApplicationRecord
   belongs_to :pilot, class_name: "User", inverse_of: :piloted_flights
   belongs_to :flight_import, optional: true, inverse_of: :flights
   belongs_to :aircraft, optional: true
+  belongs_to :flight_operation, optional: true
   belongs_to :fdr, class_name: "Assembly", optional: true
 
   # Preserve existing descriptions and compatibility with recording producers.
@@ -43,6 +44,8 @@ class Flight < ApplicationRecord
 
   before_validation :assign_code
   before_validation :assign_default_pilot, on: :create
+  before_validation :apply_operation
+  validate :validate_operation
   before_validation :assign_tunnel_location
   before_validation :deduce_fdr_from_aircraft
   after_create :create_initial_comment
@@ -299,6 +302,37 @@ class Flight < ApplicationRecord
     @initial_comment_with_images.assign_images(uploads: initial_comment_images)
     unless @initial_comment_with_images.valid?
       errors.add(:initial_comment, @initial_comment_with_images.errors.full_messages.to_sentence)
+    end
+  end
+
+  def apply_operation
+    return unless flight_operation
+
+    self.aircraft = flight_operation.aircraft
+    self.location = flight_operation.location
+    self.location_source = nil
+    if new_record? || will_save_change_to_flight_operation_id? || will_save_change_to_pilot_id?
+      self.pilot = flight_operation.pilot || pilot
+    end
+  end
+
+  def validate_operation
+    if flight_operation_id_in_database && will_save_change_to_flight_operation_id?
+      errors.add(:flight_operation, "cannot be changed once linked")
+    end
+    if flight_operation
+      if new_record? || will_save_change_to_flight_operation_id?
+        errors.add(:flight_operation, "is closed") if flight_operation.closed?
+        unless Aircraft.active.with_exowing.exists?(flight_operation.aircraft_id)
+          errors.add(:flight_operation, "requires an active wing in Hangar")
+        end
+      end
+      date = flown_on || (flight_operation.today(started_at) if started_at)
+      if date && !date.between?(flight_operation.starts_on, flight_operation.ends_on)
+        errors.add(:flown_on, "must fall within the operation dates")
+      end
+    elsif flight_operation_id || (aircraft_id && (new_record? || will_save_change_to_aircraft_id?) && Aircraft.with_exowing.exists?(aircraft_id))
+      errors.add(:flight_operation, "is required for an Exowing flight")
     end
   end
 

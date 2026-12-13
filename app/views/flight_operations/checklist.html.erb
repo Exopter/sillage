@@ -1,0 +1,13 @@
+<% content_for :title, "#{@flight.code} · Checklist" %>
+<section class="flight-operation is-reading">
+  <%= link_to @operation.name, flight_operation_path(@operation), class: "exds-back-link" %>
+  <header class="exds-page-header">
+    <div><h1><%= @flight.code %> · Checklist</h1><p><%= [ @operation.location, @operation.aircraft&.registration, @operation.mothership, @operation.checklist.label ].compact.join(" · ") %></p></div>
+    <%= link_to "Open flight", flight_path(@flight), class: "button-secondary exds-btn exds-btn--secondary" %>
+  </header>
+  <% phases = @operation.checklist.flight_phases %>
+  <% pending = phases.find { |phase| @operation.checks_for(phase["key"], flight: @flight).size < phase["items"].size } %>
+  <% phases.each do |phase| %>
+    <%= render "list", operation: @operation, list: phase["key"], editable: !@operation.closed?, expanded: pending == phase, flight: @flight %>
+  <% end %>
+</section>

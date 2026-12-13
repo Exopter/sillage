@@ -1,5 +1,6 @@
 <section class="workspace-panel" id="crew">
   <div class="workspace-panel-header"><h2>Crew</h2><span><%= operation.crew_complete? ? "Complete" : "Names needed" %></span></div>
+  <p class="workspace-muted">Choose an exact, unique account name for each checklist owner. Only that account can sign.</p>
   <%= form_with url: crew_flight_operation_path(operation), method: :patch, class: "workspace-form" do %>
     <% names = operation.crew_names %>
     <datalist id="flight_operation_people">

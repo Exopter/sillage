@@ -1,26 +1,47 @@
-# Signs, or takes back, one line of a preparation list.
 class FlightOperationChecksController < ApplicationController
   before_action :set_operation
 
   def create
     list = params.require(:list)
-    item = FlightProcedures::LISTS.fetch(list) { raise ActiveRecord::RecordNotFound }.find { |entry| entry["id"] == params.require(:item_key) }
+    phase = @operation.checklist.phase(list)
+    item = phase["items"].find { |entry| entry["id"] == params.require(:item_key) }
     raise ActiveRecord::RecordNotFound unless item
 
-    # The day shown on the page is the one signed, even past midnight.
-    day = Date.iso8601(params[:day]) if list != "phase_00"
+    if ChecklistVersion::PREPARATION.key?(list)
+      day = Date.iso8601(params.require(:day)) unless list == "phase_00"
+    else
+      @flight = @operation.flights.visible_to(Current.user).find(params.require(:flight_id))
+      day = @flight.flown_on || @operation.starts_on
+    end
+
     @operation.record do
-      unless @operation.checks.in_force.exists?(list:, day:, item_key: item["id"])
-        @operation.checks.create!(list:, day:, item_key: item["id"], note: params[:note].to_s.strip.presence,
-          signer_name: helpers.signature_name, signed_at: Time.current, recorded_by: Current.user)
+      return head :forbidden if @operation.closed? || !@operation.owns_item?(item, Current.user)
+
+      note = params[:note].to_s.strip.presence
+      return back(alert: "Notes must be 1,000 characters or fewer.") if note && note.length > 1_000
+      if item["mode"] == "supervised"
+        suggested = @operation.suggested_value(item).presence
+        return back(alert: "The source is missing or changed. Review the value again.") unless suggested && note == suggested
+      end
+      identity = { list:, item_key: item["id"], flight: @flight }
+      identity[:day] = day unless @flight
+      unless @operation.checks.in_force.exists?(identity)
+        @operation.checks.create!(**identity.merge(day:), note:, signer_name: helpers.signature_name, signed_at: Time.current, recorded_by: Current.user)
       end
     end
     back
+  rescue Date::Error
+    head :bad_request
   end
 
   def destroy
-    check = @operation.checks.in_force.find(params[:id])
-    @operation.record { check.update!(removed_at: Time.current) }
+    @operation.record do
+      check = @operation.checks.in_force.find(params[:id])
+      @flight = @operation.flights.visible_to(Current.user).find(check.flight_id) if check.flight_id
+      return head :forbidden if @operation.closed? || check.recorded_by_id != Current.user.id
+
+      check.update!(removed_at: Time.current)
+    end
     back
   end
 
@@ -28,10 +49,11 @@ class FlightOperationChecksController < ApplicationController
 
   def set_operation
     @operation = FlightOperation.find(params[:flight_operation_id])
-    redirect_to flight_operation_path(@operation), status: :see_other, alert: "This operation is closed." if @operation.closed?
+    back(alert: "This operation is closed.") if @operation.closed?
   end
 
-  def back
-    redirect_to flight_operation_path(@operation), status: :see_other
+  def back(**flash)
+    path = @flight ? checklist_flight_operation_path(@operation, flight_id: @flight.id) : flight_operation_path(@operation)
+    redirect_to path, status: :see_other, **flash
   end
 end

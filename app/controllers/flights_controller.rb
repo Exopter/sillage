@@ -34,6 +34,11 @@ class FlightsController < ApplicationController
     status = params[:intent] == "prepare" ? "preparation" : "logged"
     @flight = Current.user.flights.new(pilot: Current.user, status:, flown_on: (Date.current if status == "logged"),
       environment: params[:environment].presence_in(Flight::ENVIRONMENTS) || Current.user.flights.order(:id).last&.environment || "sky")
+    if can_manage_operations? && params[:flight_operation_id].present?
+      operation = FlightOperation.open.find(params[:flight_operation_id])
+      @flight.assign_attributes(flight_operation: operation, aircraft: operation.aircraft, location: operation.location,
+        pilot: operation.pilot || Current.user, flown_on: operation.today.clamp(operation.starts_on, operation.ends_on), environment: "sky")
+    end
     load_browser(panel: "new")
     @flight.folder = @folder if @folder&.contributable_by?(Current.user)
     load_form_options
@@ -247,6 +252,7 @@ class FlightsController < ApplicationController
       :folder_id,
       :location,
       :aircraft_id,
+      :flight_operation_id,
       :environment,
       :tunnel_glide_ratio,
       :initial_comment,
@@ -258,7 +264,7 @@ class FlightsController < ApplicationController
       :video_exit_offset_seconds,
       initial_comment_images: []
     )
-    can_manage_operations? ? attributes : attributes.except(:pilot_id)
+    can_manage_operations? ? attributes : attributes.except(:pilot_id, :flight_operation_id)
   end
 
   def load_form_options
@@ -275,6 +281,15 @@ class FlightsController < ApplicationController
     end
     available_aircraft = Aircraft.active
     available_aircraft = available_aircraft.or(Aircraft.where(id: @flight.aircraft_id)) if @flight&.aircraft_id
+    @operations = if can_manage_operations?
+      available = FlightOperation.open.where(aircraft_id: Aircraft.active.with_exowing.select(:id))
+      available = available.or(FlightOperation.where(id: @flight.flight_operation_id)) if @flight&.flight_operation_id
+      available.includes(:aircraft, crew_members: :user).ordered
+    else
+      FlightOperation.none
+    end
+    @wing_ids = Aircraft.with_exowing.ids
+    available_aircraft = available_aircraft.where.not(id: @wing_ids - [ @flight&.aircraft_id ]) unless can_manage_operations?
     @aircraft = available_aircraft.ordered
     @installed_fdr_names = Aircraft.installed_fdr_names
   end

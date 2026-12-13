@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_12_220000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_13_093000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -93,6 +93,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_220000) do
     t.string "identifiable_type", null: false
     t.datetime "updated_at", null: false
     t.index ["identifiable_type", "identifiable_id"], name: "index_asset_identifiers_on_identifiable", unique: true
+  end
+
+  create_table "checklist_versions", force: :cascade do |t|
+    t.jsonb "phases", null: false
+    t.bigint "author_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["author_id"], name: "index_checklist_versions_on_author_id"
   end
 
   create_table "device_activities", force: :cascade do |t|
@@ -372,7 +380,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_220000) do
     t.datetime "removed_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
-    t.index ["flight_operation_id", "list", "day", "item_key"], name: "index_operation_checks_in_force", unique: true, where: "(removed_at IS NULL)", nulls_not_distinct: true
+    t.bigint "flight_id"
+    t.index ["flight_id"], name: "index_flight_operation_checks_on_flight_id"
+    t.index ["flight_operation_id", "flight_id", "list", "day", "item_key"], name: "index_operation_checks_in_force", unique: true, where: "(removed_at IS NULL)", nulls_not_distinct: true
     t.index ["recorded_by_id"], name: "index_flight_operation_checks_on_recorded_by_id"
     t.check_constraint "(list::text = 'phase_00'::text) = (day IS NULL)", name: "flight_operation_checks_day"
   end
@@ -402,7 +412,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_220000) do
     t.bigint "created_by_id"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.bigint "checklist_version_id"
+    t.string "mothership"
     t.index ["aircraft_id"], name: "index_flight_operations_on_aircraft_id"
+    t.index ["checklist_version_id"], name: "index_flight_operations_on_checklist_version_id"
     t.index ["created_by_id"], name: "index_flight_operations_on_created_by_id"
     t.check_constraint "ends_on >= starts_on", name: "flight_operations_dates"
   end
@@ -462,12 +475,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_220000) do
     t.datetime "remote_start_requested_at"
     t.string "environment", default: "sky", null: false
     t.decimal "tunnel_glide_ratio", precision: 4, scale: 2
+    t.bigint "flight_operation_id"
     t.index ["aircraft_id"], name: "index_flights_on_aircraft_id"
     t.index ["code"], name: "index_flights_on_code", unique: true
     t.index ["environment"], name: "index_flights_on_environment"
     t.index ["exit_at"], name: "index_flights_on_exit_at"
     t.index ["fdr_id"], name: "index_flights_on_fdr_id"
     t.index ["flight_import_id"], name: "index_flights_on_flight_import_id"
+    t.index ["flight_operation_id"], name: "index_flights_on_flight_operation_id"
     t.index ["flown_on"], name: "index_flights_on_flown_on"
     t.index ["folder_id"], name: "index_flights_on_folder_id"
     t.index ["pilot_id"], name: "index_flights_on_pilot_id"
@@ -1055,6 +1070,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_220000) do
   add_foreign_key "app_tokens", "users"
   add_foreign_key "assemblies", "assemblies", column: "parent_id"
   add_foreign_key "assemblies", "fdr_functional_configurations"
+  add_foreign_key "checklist_versions", "users", column: "author_id", on_delete: :nullify
   add_foreign_key "device_activities", "embedded_controllers"
   add_foreign_key "device_activities", "users", column: "actor_id"
   add_foreign_key "embedded_controllers", "parts"
@@ -1085,10 +1101,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_220000) do
   add_foreign_key "flight_imports", "flights", column: "target_flight_id"
   add_foreign_key "flight_imports", "users"
   add_foreign_key "flight_operation_checks", "flight_operations"
+  add_foreign_key "flight_operation_checks", "flights", on_delete: :cascade
   add_foreign_key "flight_operation_checks", "users", column: "recorded_by_id", on_delete: :nullify
   add_foreign_key "flight_operation_crew_members", "flight_operations"
   add_foreign_key "flight_operation_crew_members", "users", on_delete: :nullify
   add_foreign_key "flight_operations", "aircraft"
+  add_foreign_key "flight_operations", "checklist_versions"
   add_foreign_key "flight_operations", "users", column: "created_by_id", on_delete: :nullify
   add_foreign_key "flight_procedure_approvals", "flight_operations"
   add_foreign_key "flight_procedure_approvals", "users", column: "recorded_by_id", on_delete: :nullify
@@ -1096,6 +1114,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_220000) do
   add_foreign_key "flights", "assemblies", column: "fdr_id"
   add_foreign_key "flights", "flight_folders", column: "folder_id", on_delete: :nullify
   add_foreign_key "flights", "flight_imports"
+  add_foreign_key "flights", "flight_operations"
   add_foreign_key "flights", "users"
   add_foreign_key "flights", "users", column: "pilot_id"
   add_foreign_key "imu_checks", "embedded_controllers"

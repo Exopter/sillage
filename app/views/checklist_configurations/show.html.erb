@@ -1,0 +1,57 @@
+<% content_for :title, "Checklist configuration · Ops" %>
+<section class="flight-operation">
+  <%= render "flight_operations/tabs" %>
+  <header class="exds-page-header">
+    <div><h1>Checklists</h1><p><%= @version.label %> · Changes apply to new operations. Existing operations keep their version.</p></div>
+    <div class="workspace-actions">
+      <%= link_to "Phases", "#phases", class: "button-secondary exds-btn exds-btn--secondary" %>
+      <%= link_to "New phase", checklist_configuration_path(phase: "new"), class: "button-primary exds-btn exds-btn--primary" %>
+    </div>
+  </header>
+  <div class="flight-operation-columns">
+    <div>
+      <% if params[:item].present? || @phase["key"] == "new" || params[:edit] %>
+        <%= render "editor" %>
+      <% else %>
+        <section class="workspace-panel">
+          <div class="workspace-panel-header">
+            <h2><%= @version.title(@phase) %></h2>
+          </div>
+          <div class="workspace-actions">
+            <%= link_to "Edit phase", checklist_configuration_path(phase: @phase["key"], edit: 1), class: "button-secondary exds-btn exds-btn--secondary" %>
+            <%= link_to "Add item", checklist_configuration_path(phase: @phase["key"], item: "new"), class: "button-secondary exds-btn exds-btn--secondary" %>
+          </div>
+          <ul class="flight-operation-lines">
+            <% @phase["items"].each_with_index do |item, index| %>
+              <li><%= link_to checklist_configuration_path(phase: @phase["key"], item: item["id"]), class: "flight-operation-line flight-operation-link" do %>
+                <span class="flight-operation-count"><%= index + 1 %></span>
+                <span class="flight-operation-heading"><strong><%= item["title"] %></strong><small><%= item["detail"] %></small>
+                  <small><%= [ FlightOperationCrewMember::ROLES[item["owner"]], item["mode"].capitalize, ChecklistVersion::SOURCES[item["source"]] ].compact.join(" · ") %></small>
+                </span>
+                <%= sillage_icon "chevron-right", size: 16 %>
+              <% end %></li>
+            <% end %>
+          </ul>
+          <% if @phase["items"].empty? %><p class="workspace-muted">Add the first item to this phase.</p><% end %>
+        </section>
+      <% end %>
+    </div>
+    <div id="phases">
+      <% @version.phases.partition { |phase| ChecklistVersion::PREPARATION.key?(phase["key"]) }.zip(["Preparation", "Flight phases"]).each do |entries, heading| %>
+        <section class="workspace-panel">
+          <div class="workspace-panel-header"><h2><%= heading %></h2><span><%= entries.size %></span></div>
+          <ul class="flight-operation-lines">
+            <% entries.each do |phase| %>
+              <% selected = phase["key"] == @phase["key"] %>
+              <li><%= link_to checklist_configuration_path(phase: phase["key"]), class: "flight-operation-line flight-operation-link", aria: { current: ("page" if selected) } do %>
+                <span class="flight-operation-heading"><%= selected ? tag.strong(@version.title(phase)) : @version.title(phase) %></span>
+                <span class="flight-operation-count"><%= phase["items"].size %></span>
+                <%= sillage_icon(selected ? "chevron-down" : "chevron-right", size: 16) %>
+              <% end %></li>
+            <% end %>
+          </ul>
+        </section>
+      <% end %>
+    </div>
+  </div>
+</section>

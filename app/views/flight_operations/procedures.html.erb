@@ -2,19 +2,21 @@
 <section class="flight-operation is-reading">
   <%= link_to @operation.name, flight_operation_path(@operation), class: "exds-back-link" %>
   <header class="exds-page-header"><div><h1>Check-lists and emergency procedures</h1>
-    <p>Check-list <%= FlightProcedures::DOCUMENTS.dig("Check-list", :version) %>, emergency procedures <%= FlightProcedures::DOCUMENTS.dig("Emergency procedures", :version) %>. The wording comes from Flight Ops in Notion.</p></div></header>
-  <% FlightProcedures::PHASES.each_value do |phase| %>
+    <p>Check-list <%= @operation.documents.dig("Check-list", :version) %>, emergency procedures <%= @operation.documents.dig("Emergency procedures", :version) %>.</p></div></header>
+  <% @operation.checklist.phases.each do |entry| %>
+    <% phase = FlightProcedures::PHASES[entry["key"].delete_prefix("flight_").to_i] || {} %>
     <section class="workspace-panel">
-      <div class="workspace-panel-header"><h2>Phase <%= phase["number"] %> · <%= phase["name"] %></h2></div>
+      <div class="workspace-panel-header"><h2><%= @operation.checklist.title(entry) %></h2></div>
       <p class="workspace-muted"><%= phase["scope"] %></p>
-      <% phase["blocks"].each do |block| %>
+      <% entry["items"].chunk { |item| item["block"] || "custom" }.each do |id, items| %>
+        <% block = FlightProcedures::BLOCKS[id] || { "title" => "Checklist" } %>
         <div class="flight-operation-block">
           <h3><%= block["title"] %></h3>
           <% if block["openNote"].present? %><p class="flight-operation-note">Open note: <%= block["openNote"] %></p><% end %>
-          <dl><% block["items"].each do |item| %><div><dt><%= item["title"] %></dt><dd><%= item["check"] %><% if item["openNote"].present? %><span class="flight-operation-note">Open note: <%= item["openNote"] %></span><% end %></dd></div><% end %></dl>
+          <dl><% items.each do |item| %><div><dt><%= item["title"] %></dt><dd><%= item["detail"] %><span class="flight-operation-note"><%= [FlightOperationCrewMember::ROLES[item["owner"]], item["mode"].capitalize, ChecklistVersion::SOURCES[item["source"]]].compact.join(" · ") %></span><% if item["openNote"].present? %><span class="flight-operation-note">Open note: <%= item["openNote"] %></span><% end %></dd></div><% end %></dl>
         </div>
       <% end %>
-      <% FlightProcedures::EMERGENCIES.values.select { |emergency| emergency["phase"] == phase["number"] }.each do |emergency| %>
+      <% FlightProcedures::EMERGENCIES.values.select { |emergency| phase["number"] && emergency["phase"] == phase["number"] }.each do |emergency| %>
         <details class="flight-operation-emergency">
           <summary><span class="flight-operation-code"><%= emergency["code"] %></span><strong><%= emergency["title"] %></strong><%= sillage_icon "chevron-down", size: 16, class_name: "flight-operation-chevron" %></summary>
           <% emergency["sections"].each do |section| %>

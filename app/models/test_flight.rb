@@ -96,7 +96,7 @@ class TestFlight < ApplicationRecord
 
   def build_operation_flight(user)
     owner = user || flight_operation.created_by
-    Flight.new(user: owner, pilot: flight_operation.pilot || owner, aircraft: flight_operation.aircraft, visibility: "team",
+    Flight.new(flight_operation:, user: owner, pilot: flight_operation.pilot || owner, aircraft: flight_operation.aircraft, visibility: "team",
       environment: "sky", location: flight_operation.location, flown_on: flight_operation.today(started_at),
       description: "#{title} · #{flight_operation.name}")
   end

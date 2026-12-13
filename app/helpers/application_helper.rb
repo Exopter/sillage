@@ -114,7 +114,7 @@ module ApplicationHelper
     return "hangar" if controller_path.start_with?("hangar/")
     return "forge" if controller_path.start_with?("forge/")
     return "core" if controller_path.start_with?("core/")
-    return "operations" if %w[flight_operations test_flights].include?(controller_path)
+    return "operations" if %w[flight_operations test_flights checklist_configurations].include?(controller_path)
 
     "flight"
   end
