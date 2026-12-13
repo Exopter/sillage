@@ -1,23 +1,40 @@
 <section class="workspace-panel" id="crew">
-  <div class="workspace-panel-header"><h2>Crew</h2><span><%= operation.crew_complete? ? "Complete" : "Names needed" %></span></div>
-  <p class="workspace-muted">Only the assigned accounts can sign checklists.</p>
+  <% qualified = FlightOperationCrewMember::SIGNERS.keys.select { |role| operation.qualified_member(role) } %>
+  <div class="workspace-panel-header crew-header">
+    <h2>Crew</h2>
+    <% if editable %><span><%= qualified.size %> of <%= FlightOperationCrewMember::SIGNERS.size %> qualified</span><% end %>
+  </div>
   <%= form_with url: crew_flight_operation_path(operation), method: :patch, class: "workspace-form flight-operation-crew", autocomplete: "off" do %>
     <% names = operation.crew_names %>
-    <% people = FlightOperationCrewMember.suggested_accounts if editable %>
+    <% directory = FlightOperationCrewMember.suggested_accounts if editable %>
     <div class="workspace-form-grid">
       <% FlightOperationCrewMember::SIGNERS.each do |role, title| %>
         <% field = "crew_#{role}" %>
+        <% people = directory.fetch(role) if editable %>
+        <% invalid = editable && names[role].present? && !qualified.include?(role) %>
         <div class="exds-browser-autocomplete" <% if editable %>data-controller="suggestions" data-action="focusout->suggestions#leave"<% end %>>
-          <label for="<%= field %>">
-            <span><%= title %></span>
-            <% if editable %>
-              <%= text_field_tag "crew[#{role}]", names[role], id: field, maxlength: 100, autocomplete: "off", spellcheck: false, role: "combobox",
-                    aria: { autocomplete: "list", expanded: "false", controls: "#{field}_options" },
-                    data: { directory: "crew", suggestions_target: "input", action: "input->suggestions#search focus->suggestions#search click->suggestions#search keydown->suggestions#navigate" } %>
-            <% else %>
-              <%= text_field_tag "crew[#{role}]", names[role], id: field, disabled: true, autocomplete: "off" %>
-            <% end %>
-          </label>
+          <div class="crew-role">
+            <label for="<%= field %>"><span><%= title %></span></label>
+            <div data-controller="tooltip" data-action="mouseleave->tooltip#leave focusin->tooltip#show focusout->tooltip#blur keydown.esc@window->tooltip#hide resize@window->tooltip#position scroll@window->tooltip#position">
+              <button type="button" class="workspace-help-trigger" aria-label="<%= title %> certifications" aria-describedby="<%= field %>_help"
+                      data-tooltip-target="trigger" data-action="mouseenter->tooltip#show click->tooltip#show"><%= sillage_icon "info", size: 14 %></button>
+              <div id="<%= field %>_help" class="workspace-help-tooltip" role="tooltip" popover="manual" data-tooltip-target="tip">
+                <b><%= title %> · Required certifications</b>
+                <% FlightOperationCrewMember::REQUIREMENTS.fetch(role).each do |code| %>
+                  <span><%= UserCertification::CATALOG.fetch(code) %></span>
+                <% end %>
+              </div>
+            </div>
+          </div>
+          <% if editable %>
+            <%= text_field_tag "crew[#{role}]", names[role], id: field, maxlength: 100, autocomplete: "off", spellcheck: false, role: "combobox",
+                  placeholder: people.empty? ? "No eligible account" : "Search by name", readonly: people.empty? && names[role].blank?,
+                  aria: { autocomplete: "list", describedby: "#{field}_help", invalid: invalid, expanded: "false", controls: "#{field}_options" },
+                  data: { directory: "crew", suggestions_target: "input", action: "input->suggestions#search focus->suggestions#search click->suggestions#search keydown->suggestions#navigate" } %>
+          <% else %>
+            <%= text_field_tag "crew[#{role}]", names[role], id: field, disabled: true, autocomplete: "off" %>
+          <% end %>
+          <% if invalid %><strong class="crew-reassign">Reassign this role. The account is no longer eligible.</strong><% end %>
           <% if editable %>
             <div class="exds-browser-autocomplete-results" data-suggestions-target="results" hidden>
               <div id="<%= field %>_options" role="listbox" aria-label="<%= title %> accounts">
@@ -40,6 +57,11 @@
         </label>
       <% end %>
     </div>
-    <% if editable %><div class="flight-operation-foot"><button class="button-secondary exds-btn exds-btn--secondary">Save the crew</button></div><% end %>
+    <% if editable %>
+      <div class="flight-operation-foot">
+        <% if Current.user.admin? %><%= link_to "Manage certifications", core_users_path, class: "flight-operation-link" %><% end %>
+        <button class="button-secondary exds-btn exds-btn--secondary">Save the crew</button>
+      </div>
+    <% end %>
   <% end %>
 </section>

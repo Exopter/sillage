@@ -48,7 +48,7 @@ const person = { ...options[0], value: "Zoé Garcia", textContent: "ZG Zoé Garc
 let above
 globalThis.window = { innerHeight: 600 }
 Object.assign(crew, {
-  inputTarget: { ...controller.inputTarget, dataset: { directory: "crew" }, value: "zoe", getBoundingClientRect: () => ({ top: 540, bottom: 580 }) },
+  inputTarget: { ...controller.inputTarget, setCustomValidity(message) { this.message = message }, dataset: { directory: "crew" }, value: "zoe", getBoundingClientRect: () => ({ top: 540, bottom: 580 }) },
   element: { classList: { toggle: (name, enabled) => { above = enabled } } },
   resultsTarget: { hidden: true, offsetHeight: 60 }, optionTargets: [person], statusTarget: {}
 })
@@ -63,6 +63,7 @@ assert.equal(crew.resultsTarget.hidden, true)
 crew.inputTarget.value = "ZG"
 crew.search()
 assert.equal(crew.matches.length, 0)
+assert.match(crew.inputTarget.message, /eligible account/)
 assert.equal(crew.statusTarget.hidden, false)
 crew.navigate(key("Escape"))
 assert.equal(crew.inputTarget.value, "ZG")

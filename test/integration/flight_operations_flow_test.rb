@@ -5,6 +5,7 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     travel_to Time.zone.local(2026, 12, 14, 8)
     @user = users(:operator)
     @user.update!(role: "operator", first_name: "Olga", last_name: "Perez")
+    UserCertification::CATALOG.each_key { |code| @user.user_certifications.create!(code:, granted_by: users(:julien)) }
     @wing = aircraft(:exowing)
     @wing.installations.create!(installable: Assembly.create!(name: "Wing", assembly_type: "Exowing"), installed_at: Time.current)
     sign_in_as @user
@@ -29,6 +30,11 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
   test "crew offers unique accounts only while the operation is open" do
     operation = create_operation
     get flight_operation_path(operation)
+    assert_select "#crew button[aria-describedby][type=button].workspace-help-trigger", count: 3
+    assert_select "#crew [role=tooltip][popover=manual]", count: 3
+    assert_select "#crew_maintenance_help span", count: 3
+    assert_select "#crew_pilot_help span", "Test Pilot"
+    assert_select "#crew_flightOperator_help span", "Operator"
     assert_select "#crew datalist, #crew input[list]", count: 0
     assert_select "#crew input[role=combobox][autocomplete=off]", count: 3
     assert_select "#crew_pilot_options [role=option][value='Olga Perez']", count: 1
@@ -44,6 +50,42 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     assert_select "#crew_pilot[disabled]"
   end
 
+  test "certifications filter suggestions and are rechecked on assignment and signature" do
+    operation = create_operation
+    roles = FlightOperationCrewMember::SIGNERS.keys.index_with { @user.full_name }
+    patch crew_flight_operation_path(operation), params: { crew: roles }
+    assert operation.reload.crew_complete?
+    @user.active_certifications.find_by!(code: "exowing_verificator").revoke!(users(:julien))
+    assert_not operation.reload.crew_complete?
+    patch crew_flight_operation_path(operation), params: { crew: roles.merge(groundOperator: "Visitor") }
+    assert_match(/Reassign/, flash[:alert])
+    assert_nil operation.reload.crew_names["groundOperator"]
+    get flight_operation_path(operation)
+    assert_select "#crew_maintenance_options [role=option]", count: 0
+    assert_select "#crew_maintenance[aria-invalid=true]"
+    assert_select "#crew_flightOperator_options [role=option]", count: 1
+    assert_select "#crew_pilot_options [role=option]", count: 1
+    assert_select "#wing_release form", count: 0
+    post release_flight_operation_path(operation)
+    assert_response :forbidden
+    assert_empty operation.wing_releases
+
+    other = create_operation
+    patch crew_flight_operation_path(other), params: { crew: roles }
+    assert_empty other.reload.crew_members
+    assert_match(/Engineer/, flash[:alert])
+    @user.active_certifications.find_by!(code: "operator").revoke!(users(:julien))
+    post approve_flight_operation_path(operation), params: { document: "Check-list" }
+    assert_response :forbidden
+    post flight_operation_checks_path(operation), params: { list: "phase_00", item_key: "00.notam" }
+    assert_response :forbidden
+    assert_empty operation.procedure_approvals
+    assert_empty operation.checks
+    @user.active_certifications.find_by!(code: "test_pilot").revoke!(users(:julien))
+    get flight_operation_path(operation)
+    assert_select "#crew [role=option]", count: 0
+  end
+
   test "an operation is prepared from the web until the flight is ready" do
     post flight_operations_path, params: { flight_operation: { name: "First flights", starts_on: "2026-12-14", ends_on: "2026-12-18", location: "Drop zone", aircraft_id: @wing.id, mothership: "Carrier", time_zone: "Europe/Paris" } }
     operation = FlightOperation.sole
@@ -51,14 +93,13 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     assert_redirected_to flight_operation_path(operation)
     assert_equal %w[crew procedures phase_00 phase_0 wing_release], operation.gates
 
-    patch crew_flight_operation_path(operation), params: { crew: { pilot: "Ann", flightOperator: "Olga Perez", maintenance: "Dan", heliPilot: "" }, pilot_seat_setting: "3" }
+    patch crew_flight_operation_path(operation), params: { crew: { pilot: @user.full_name, flightOperator: @user.full_name, maintenance: @user.full_name, heliPilot: "" }, pilot_seat_setting: "3" }
     assert_equal @user, operation.crew_members.find_by(role: "flightOperator").user
-    assert_nil operation.crew_members.find_by(role: "pilot").user
+    assert_equal @user, operation.crew_members.find_by(role: "pilot").user
     assert_equal 3, operation.crew_members.count
     assert_predicate operation.reload, :crew_complete?
     assert_empty operation.pilot_seat_setting
     FlightProcedures::DOCUMENTS.each_key { |document| post approve_flight_operation_path(operation), params: { document: } }
-    operation.crew_members.find_by!(role: "pilot").update!(name: @user.full_name)
     %w[phase_00 phase_0].each do |list|
       operation.checklist.phase(list)["items"].each { |item| post flight_operation_checks_path(operation), params: { list:, day: ("2026-12-14" if list == "phase_0"), item_key: item["id"], note: "Seen" } }
     end
@@ -75,7 +116,10 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
 
   test "optional names stay unlinked and the engineer owns parachute checks" do
     operation = create_operation
-    patch crew_flight_operation_path(operation), params: { crew: { pilot: "Pat", flightOperator: "Sam", maintenance: @user.full_name,
+    other = users(:julien)
+    other.update!(first_name: "Sam", last_name: "Smith")
+    other.user_certifications.create!(code: "operator", granted_by: other)
+    patch crew_flight_operation_path(operation), params: { crew: { pilot: @user.full_name, flightOperator: other.full_name, maintenance: @user.full_name,
       heliPilot: @user.full_name, groundOperator: "Visitor", chiefPilot: "Ignored", rigger: "Ignored" } }
     assert_equal 5, operation.crew_members.count
     assert_nil operation.crew_members.find_by!(role: "heliPilot").user
@@ -92,7 +136,7 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
   test "only the operator approves the procedures" do
     operation = create_operation
     operation.crew_members.create!(role: "chiefPilot", name: @user.full_name)
-    operation.crew_members.create!(role: "flightOperator", name: "Somebody Else")
+    operation.crew_members.create!(role: "pilot", name: @user.full_name)
     post approve_flight_operation_path(operation), params: { document: "Check-list" }
     assert_empty operation.procedure_approvals
   end
@@ -225,7 +269,6 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     values = { revision: "", phase: "phase_00", item: "new", title: "Verify paperwork", owner: "maintenance", position: 1 }
     patch path, params: values
     assert_response :forbidden
-    UserCertification::CATALOG.each_key { |code| @user.user_certifications.create!(code:, granted_by: users(:julien)) }
     patch path, params: values
     assert_response :forbidden
     sign_in_as_admin users(:julien)

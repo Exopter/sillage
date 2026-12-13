@@ -4,6 +4,12 @@ class Api::App::V1::FlightOperationsControllerTest < ActionDispatch::Integration
   setup do
     @user = users(:operator)
     @user.update!(role: "operator", first_name: "Olga", last_name: "Perez")
+    engineer = users(:member)
+    engineer.update!(role: "operator")
+    %w[operator test_pilot].each { |code| @user.user_certifications.create!(code:, granted_by: users(:julien)) }
+    %w[exowing_engineer parachute_verificator exowing_verificator].each do |code|
+      engineer.user_certifications.create!(code:, granted_by: users(:julien))
+    end
     @token = AppToken.issue!(user: @user).token
     @aircraft = Aircraft.create!(registration: "F-TEST", name: "Test helicopter")
     @aircraft.installations.create!(installable: Assembly.create!(name: "Wing", assembly_type: "Exowing"), installed_at: Time.current)
@@ -136,6 +142,24 @@ class Api::App::V1::FlightOperationsControllerTest < ActionDispatch::Integration
     assert response.parsed_body.dig("log", "flights", 0, "debrief", "savedAt")
   end
 
+  test "sync validates the assigned signer even when another account uploads the log" do
+    forged = full_log
+    forged["releases"].first["by"] = @user.full_name
+    write(forged, base: 0)
+    assert_response :unprocessable_entity
+    assert_empty @operation.reload.crew_members
+    write(full_log, base: 0)
+    assert_response :success
+    users(:member).active_certifications.find_by!(code: "parachute_verificator").revoke!(users(:julien))
+    write(full_log, base: 1)
+    assert_response :success
+    fresh = full_log
+    fresh["releases"].first["id"] = "release-2"
+    write(fresh, base: 1)
+    assert_response :unprocessable_entity
+    assert_equal 1, @operation.reload.wing_releases.count
+  end
+
   test "a closed operation refuses new records" do
     @operation.update!(closed_at: Time.current)
     write(full_log, base: 0)
@@ -165,18 +189,18 @@ class Api::App::V1::FlightOperationsControllerTest < ActionDispatch::Integration
   def full_log
     document = FlightProcedures::DOCUMENTS["Check-list"]
     {
-      "format" => 1, "crew" => { "chiefPilot" => "Vincent", "pilot" => "Olga Perez" }, "pilotSeatSetting" => "3",
-      "approvals" => [ { "document" => "Check-list", "version" => document[:version], "editedAt" => document[:edited_on], "by" => "Vincent", "at" => @start - 5_123 } ],
-      "phase00" => { "00.notam" => { "by" => "Vincent", "at" => @start - 4_001, "note" => "NOTAM 12" } },
-      "phase0" => { "2026-12-14" => { "0.crew" => { "by" => "Vincent", "at" => @start - 3_000, "skippedReason" => "Alone" } } },
+      "format" => 1, "crew" => { "flightOperator" => "Olga Perez", "maintenance" => "Elias Okafor", "pilot" => "Olga Perez" }, "pilotSeatSetting" => "3",
+      "approvals" => [ { "document" => "Check-list", "version" => document[:version], "editedAt" => document[:edited_on], "by" => "Olga Perez", "at" => @start - 5_123 } ],
+      "phase00" => { "00.notam" => { "by" => "Olga Perez", "at" => @start - 4_001, "note" => "NOTAM 12" } },
+      "phase0" => { "2026-12-14" => { "0.crew" => { "by" => "Olga Perez", "at" => @start - 3_000, "skippedReason" => "Alone" } } },
       "equipment" => { "2026-12-14" => {} }.compact_blank,
-      "releases" => [ { "id" => "release-1", "by" => "Marc", "at" => @start - 2_000, "seatSetting" => "3", "remarks" => "" } ],
+      "releases" => [ { "id" => "release-1", "by" => "Elias Okafor", "at" => @start - 2_000, "seatSetting" => "3", "remarks" => "" } ],
       "plannedItems" => [ 2, 3 ],
       "flights" => [ {
         "id" => "flight-1", "number" => 1, "isRehearsal" => false, "startedAt" => @start, "crew" => { "pilot" => "Olga Perez" },
         "checklistVersion" => "V0.5", "emergencyVersion" => "V0.9", "testItems" => [ 1 ], "seatSetting" => "3",
         "actions" => [
-          { "id" => "a1", "at" => @start + 1_234, "by" => "Marc", "kind" => { "type" => "checked", "block" => "1.initial-conditions" } },
+          { "id" => "a1", "at" => @start + 1_234, "by" => "Elias Okafor", "kind" => { "type" => "checked", "block" => "1.initial-conditions" } },
           { "id" => "a2", "at" => @start + 2_000, "by" => "Olga Perez", "kind" => { "type" => "emergency", "code" => "1A" }, "undoneAt" => @start + 3_000 }
         ],
         "debrief" => debrief

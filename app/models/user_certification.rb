@@ -2,6 +2,7 @@ class UserCertification < ApplicationRecord
   CATALOG = {
     "parachute_verificator" => "Parachute Verificator",
     "test_pilot" => "Test Pilot",
+    "operator" => "Operator",
     "exowing_verificator" => "Exowing Verificator",
     "exowing_engineer" => "Exowing Engineer"
   }.freeze

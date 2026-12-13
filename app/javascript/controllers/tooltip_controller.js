@@ -20,7 +20,7 @@ export default class extends TypedController {
     if (!this.tipTarget.matches(":popover-open")) return
     const anchor = this.triggerTarget.getBoundingClientRect()
     const tip = this.tipTarget.getBoundingClientRect()
-    this.tipTarget.style.left = `${Math.max(8, Math.min(anchor.left, window.innerWidth - tip.width - 8))}px`
+    this.tipTarget.style.left = `${Math.max(8, Math.min(anchor.left, document.documentElement.clientWidth - tip.width - 8))}px`
     const boundary = this.element.closest("[data-tooltip-boundary]")?.getBoundingClientRect() || anchor
     const top = boundary.bottom + 6
     this.tipTarget.style.top = `${top + tip.height < window.innerHeight - 8 ? top : Math.max(8, anchor.top - tip.height - 6)}px`

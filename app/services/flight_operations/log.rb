@@ -55,6 +55,7 @@ module FlightOperations
       raise Invalid, "Unsupported log format." unless document.is_a?(Hash) && document["format"] == FORMAT
 
       apply_crew(document.fetch("crew"))
+      @operation.crew_members.reload
       @operation.update!(pilot_seat_setting: text(document, "pilotSeatSetting"), planned_items: integers(document.fetch("plannedItems")))
       apply_approvals(list(document, "approvals"), user)
       apply_checks("phase_00", { nil => document.fetch("phase00") }, user)
@@ -69,10 +70,19 @@ module FlightOperations
       names.each { |role, name| @operation.crew_members.find_or_initialize_by(role:).update!(name:) }
     end
 
+    # Offline signatures belong to the named assignee. The uploader is recorded separately.
+    def verify_signature!(role, item)
+      member = @operation.qualified_member(role)
+      unless member && member.user.full_name&.casecmp?(item.fetch("by").to_s.squish)
+        raise Invalid, "Signature does not match the certified crew assignment."
+      end
+    end
+
     # Approvals and releases are signatures: they are added, never changed or removed.
     def apply_approvals(approvals, user)
       approvals.each do |item|
         @operation.procedure_approvals.find_or_create_by!(document: item["document"], version: item["version"], source_edited_on: item["editedAt"]) do |approval|
+          verify_signature!("flightOperator", item)
           approval.assign_attributes(signer_name: item["by"], approved_at: time(item["at"]), recorded_by: user)
         end
       end
@@ -81,6 +91,7 @@ module FlightOperations
     def apply_releases(releases, user)
       releases.each do |item|
         @operation.wing_releases.find_or_create_by!(uid: item["id"]) do |release|
+          verify_signature!("maintenance", item)
           release.assign_attributes(signer_name: item["by"], released_at: time(item["at"]), seat_setting: text(item, "seatSetting"),
             remarks: text(item, "remarks"), recorded_by: user)
         end
@@ -93,6 +104,11 @@ module FlightOperations
       kept = signed.select { |check| (item = wanted[[ check.day, check.item_key ]]) && same_check?(check, item) }
       @operation.checks.where(id: (signed - kept).map(&:id)).update_all(removed_at: Time.current, updated_at: Time.current)
       wanted.except(*kept.map { |check| [ check.day, check.item_key ] }).each do |(day, key), item|
+        phase = name == "equipment" ? "phase_0" : name
+        entry = @operation.checklist.phase(phase)["items"].find { |row| row["id"] == key }
+        raise Invalid, "Unknown checklist item." unless entry
+
+        verify_signature!(FlightOperationCrewMember.owner(entry["owner"]), item)
         @operation.checks.create!(list: name, day:, item_key: key, signer_name: item["by"], signed_at: time(item["at"]),
           note: item["note"], skipped_reason: item["skippedReason"], recorded_by: user)
       end
@@ -125,6 +141,13 @@ module FlightOperations
           action.update!(undone_at: time(item["undoneAt"])) if item["undoneAt"] && action.undone_at.nil?
         else
           kind = item.fetch("kind")
+          case kind["type"]
+          when "checked"
+            verify_signature!("maintenance", item)
+          when "validated", "skipped"
+            role = kind["block"].in?(%w[1.initial-conditions 1.exowing-seat]) ? "pilot" : "flightOperator"
+            verify_signature!(role, item)
+          end
           flight.actions.create!(uid: item["id"], kind: kind["type"], block: kind["block"], phase: kind["phase"], emergency_code: kind["code"],
             reason: kind["reason"], signer_name: item["by"], occurred_at: time(item["at"]), undone_at: item["undoneAt"] && time(item["undoneAt"]), recorded_by: user)
         end

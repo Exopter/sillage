@@ -310,17 +310,31 @@ details[open] > summary > .flight-operation-chevron { transform: rotate(180deg);
   .flight-operation-chevron, .flight-operation-card { transition: none; }
 }
 
-.flight-operation-crew { margin-top: var(--sp-3); }
+.flight-operation .crew-header { flex-direction: row; align-items: baseline; flex-wrap: wrap; gap: var(--sp-2); }
+.flight-operation .crew-header span { font: 500 var(--fs-sm) var(--ex-font-mono); }
 .flight-operation-crew .workspace-form-grid { align-items: end; }
-.flight-operation-crew .exds-browser-autocomplete-results {
-  width: max(100%, min(18rem, calc(200% + 13px)));
-}
 .flight-operation-crew .exds-browser-autocomplete:first-child { grid-column: 1 / -1; }
-.flight-operation-crew .exds-browser-autocomplete:first-child .exds-browser-autocomplete-results { width: 100%; }
-.flight-operation-crew .exds-browser-autocomplete:nth-child(3) .exds-browser-autocomplete-results {
-  right: 0;
-  left: auto;
+.flight-operation-crew .crew-role { display: flex; align-items: center; gap: var(--sp-1); margin-bottom: var(--sp-1); }
+.flight-operation-crew .workspace-help-trigger { display: grid; place-items: center; width: 24px; height: 24px; color: var(--text-muted); }
+.flight-operation-crew .workspace-help-trigger:is(:hover, :focus-visible) { color: var(--text-strong); }
+.flight-operation-crew .workspace-help-tooltip > span { display: block; }
+.flight-operation-crew .crew-reassign { display: block; margin-top: var(--sp-1); font-size: var(--fs-caption); color: var(--ex-state-caution-text); }
+.flight-operation-crew .exds-browser-autocomplete:has(input[aria-invalid="false"]) .crew-reassign { display: none; }
+@media (min-width: 801px) {
+  .flight-operation-crew .exds-browser-autocomplete:not(:first-child) .exds-browser-autocomplete-results { width: max(100%, min(18rem, calc(200% + 13px))); }
+  .flight-operation-crew .exds-browser-autocomplete:nth-child(3) .exds-browser-autocomplete-results { right: 0; left: auto; }
 }
+@media (pointer: coarse) {
+  .flight-operation-crew .workspace-help-trigger { width: 40px; height: 40px; }
+}
+.flight-operation-crew .exds-browser-autocomplete input[readonly][role="combobox"] {
+  border-style: dashed;
+  background: var(--surface-panel);
+  cursor: default;
+}
+.flight-operation-crew .exds-browser-autocomplete input[aria-invalid="true"][role="combobox"] { border-color: var(--state-caution); }
+.flight-operation-crew .flight-operation-foot { align-items: center; }
+.flight-operation-crew .flight-operation-link { margin-right: auto; color: var(--link); font-size: var(--fs-sm); text-decoration: underline; text-underline-offset: 3px; }
 .flight-operation-crew .is-above .exds-browser-autocomplete-results {
   top: auto;
   bottom: calc(100% + 4px);
@@ -336,6 +350,3 @@ details[open] > summary > .flight-operation-chevron { transform: rotate(180deg);
   box-shadow: inset 3px 0 var(--selection-marker);
 }
 .flight-operation-crew .workspace-muted { padding: var(--sp-2); font-size: var(--fs-sm); }
-@media (max-width: 800px) {
-  .flight-operation-crew .exds-browser-autocomplete-results { width: 100%; }
-}

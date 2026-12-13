@@ -11,7 +11,7 @@
     </div>
   <% elsif operation.active_flight %>
     <p class="workspace-muted">In flight. Released again after the debrief.</p>
-  <% elsif editable %>
+  <% elsif editable && operation.signer?("maintenance", Current.user) %>
     <%= form_with url: release_flight_operation_path(operation), class: "workspace-form", data: { turbo_confirm: "Release the wing for service as #{signature_name}?" } do %>
       <div class="workspace-form-grid">
         <label><span>Seat setting</span><%= text_field_tag :seat_setting, operation.wing_releases.max_by(&:released_at)&.seat_setting, maxlength: 200, autocomplete: "off", id: "release_seat_setting" %></label>
@@ -19,5 +19,7 @@
       </div>
       <div class="flight-operation-foot"><button class="button-secondary exds-btn exds-btn--secondary">Release for service</button></div>
     <% end %>
+  <% elsif editable %>
+    <p class="workspace-muted">Waiting for <%= operation.qualified_member("maintenance")&.name || "a certified engineer" %> to release the wing.</p>
   <% else %><p class="workspace-muted">In maintenance.</p><% end %>
 </section>

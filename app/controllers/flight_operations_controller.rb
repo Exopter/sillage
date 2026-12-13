@@ -55,21 +55,26 @@ class FlightOperationsController < ApplicationController
         # A role left empty must not be built: the operation would fail to save with it.
         next @operation.crew_members.where(role:).destroy_all if name.empty?
 
-        @operation.crew_members.find_or_initialize_by(role:).update!(name:)
+        member = @operation.crew_members.find_or_initialize_by(role:)
+        member.update!(name:)
+        if FlightOperationCrewMember::SIGNERS.key?(role) && !member.qualified?
+          member.errors.add(:base, "Reassign the #{FlightOperationCrewMember::SIGNERS.fetch(role)} role.")
+          raise ActiveRecord::RecordInvalid, member
+        end
       end
     end
     redirect_to_operation
+  rescue ActiveRecord::RecordInvalid => error
+    redirect_to_operation(alert: error.record.errors.full_messages.to_sentence)
   end
 
   def approve
     document = params.require(:document)
     current = @operation.documents.fetch(document) { raise ActiveRecord::RecordNotFound }
-    unless @operation.operator?(Current.user)
-      return redirect_to_operation(alert: "Only the operator of this operation approves the procedures.")
-    end
+    @operation.record do
+      return head :forbidden unless @operation.operator?(Current.user)
 
-    unless @operation.approval_of(document)
-      @operation.record do
+      unless @operation.approval_of(document)
         @operation.procedure_approvals.create!(document:, version: current[:version], source_edited_on: current[:edited_on],
           signer_name: helpers.signature_name, approved_at: Time.current, recorded_by: Current.user)
       end
@@ -83,6 +88,8 @@ class FlightOperationsController < ApplicationController
     end
 
     @operation.record do
+      return head :forbidden unless @operation.signer?("maintenance", Current.user)
+
       @operation.wing_releases.create!(uid: SecureRandom.uuid, signer_name: helpers.signature_name, released_at: Time.current,
         seat_setting: params[:seat_setting].to_s.squish, remarks: params[:remarks].to_s.strip, recorded_by: Current.user)
     end
@@ -111,7 +118,7 @@ class FlightOperationsController < ApplicationController
   private
 
   def set_operation
-    @operation = FlightOperation.includes(:aircraft, :checks, :procedure_approvals, :wing_releases, crew_members: :user, test_flights: %i[actions results]).find(params[:id])
+    @operation = FlightOperation.includes(:aircraft, :checks, :procedure_approvals, :wing_releases, crew_members: { user: :active_certifications }, test_flights: %i[actions results]).find(params[:id])
   end
 
   def require_open_operation

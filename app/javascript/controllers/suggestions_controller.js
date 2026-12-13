@@ -9,7 +9,17 @@ export default class extends TypedController {
   matches = []
   activeIndex = -1
 
-  connect() { this.close() }
+  connect() {
+    this.close()
+    if (this.inputTarget.dataset?.directory === "crew") this.validateAccount()
+  }
+
+  validateAccount() {
+    const name = this.inputTarget.value.trim().toLowerCase()
+    const valid = !name || this.optionTargets.some((option) => option.value.toLowerCase() === name)
+    this.inputTarget.setCustomValidity(valid ? "" : "Choose an eligible account from the list or clear the field.")
+    this.inputTarget.setAttribute("aria-invalid", String(!valid))
+  }
 
   search() {
     const people = this.inputTarget.dataset?.directory === "crew"
@@ -22,9 +32,11 @@ export default class extends TypedController {
     this.activeIndex = -1
     this.inputTarget.removeAttribute("aria-activedescendant")
     if (people) {
+      this.validateAccount()
+      if (this.inputTarget.readOnly) return this.close()
       this.resultsTarget.hidden = false
       this.statusTarget.hidden = this.matches.length > 0
-      this.statusTarget.textContent = this.matches.length ? "" : "No unique account found. You can still enter a name."
+      this.statusTarget.textContent = this.matches.length ? "" : "No eligible account matches this name."
       this.inputTarget.setAttribute("aria-expanded", "true")
       const { top, bottom } = this.inputTarget.getBoundingClientRect()
       const below = window.innerHeight - bottom

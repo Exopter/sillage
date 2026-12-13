@@ -73,7 +73,7 @@ class FlightOperation < ApplicationRecord
   end
 
   def crew_complete?
-    (FlightOperationCrewMember::SIGNERS.keys - crew_names.keys).empty?
+    FlightOperationCrewMember::SIGNERS.keys.all? { |role| qualified_member(role) }
   end
 
   # One name signs both checks of a double-checked block.
@@ -87,7 +87,15 @@ class FlightOperation < ApplicationRecord
   end
 
   def operator?(user)
-    user.present? && crew_members.any? { |member| member.role == "flightOperator" && member.user_id == user.id }
+    signer?("flightOperator", user)
+  end
+
+  def qualified_member(role)
+    crew_members.find { |member| member.role == role && member.qualified? }
+  end
+
+  def signer?(role, user)
+    user.present? && qualified_member(role)&.user_id == user.id
   end
 
   def checklist
@@ -96,7 +104,7 @@ class FlightOperation < ApplicationRecord
 
   def owns_item?(item, user)
     owner = FlightOperationCrewMember.owner(item["owner"])
-    user.present? && FlightOperationCrewMember::SIGNERS.key?(owner) && crew_members.any? { |member| member.role == owner && member.user_id == user.id }
+    signer?(owner, user)
   end
 
   def suggested_value(item)

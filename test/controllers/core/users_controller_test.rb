@@ -59,7 +59,7 @@ class Core::UsersControllerTest < ActionDispatch::IntegrationTest
     sign_in_as admin
     user = users(:operator)
     get edit_core_user_path(user)
-    assert_select "section[aria-labelledby=core-user-account] details input[type=checkbox]", count: 4
+    assert_select "section[aria-labelledby=core-user-account] details input[type=checkbox]", count: 5
     assert_select "header a[href=?]", core_user_certifications_path(user), count: 0
 
     save = ->(codes) { patch core_user_path(user), params: { user: { role: "user", certification_codes: [ "", *codes ] } } }
