@@ -108,7 +108,7 @@ class FlightOperation < ApplicationRecord
   end
 
   def checklist_flights_started
-    checks.in_force.where(list: %w[flight_2 flight_3 flight_7]).where.not(flight_id: nil).select(:flight_id)
+    checks.signed.where(list: %w[flight_2 flight_3 flight_7]).where.not(flight_id: nil).select(:flight_id)
   end
 
   def checklist_update_blocked?
@@ -152,9 +152,9 @@ class FlightOperation < ApplicationRecord
     end
   end
 
-  def checks_for(list, day = day_for(list), flight: nil)
+  def checks_for(list, day = day_for(list), flight: nil, include_skipped: false)
     checks.select do |check|
-      check.list == list && check.flight_id == flight&.id && (flight || check.day == day) && check.removed_at.nil?
+      (!flight || include_skipped || check.skipped_reason.blank?) && check.list == list && check.flight_id == flight&.id && (flight || check.day == day) && check.removed_at.nil?
     end.index_by(&:item_key)
   end
 
@@ -192,8 +192,8 @@ class FlightOperation < ApplicationRecord
 
   def wing_in_use?
     return true if active_flight || aircraft.flights.exists?(status: "live")
-    return true if aircraft.flights.where(id: FlightOperationCheck.in_force.where(list: "flight_2").select(:flight_id))
-      .where.not(id: FlightOperationCheck.in_force.where(list: "flight_7").where.not(flight_id: nil).select(:flight_id)).exists?
+    return true if aircraft.flights.where(id: FlightOperationCheck.signed.where(list: "flight_2").select(:flight_id))
+      .where.not(id: FlightOperationCheck.signed.where(list: "flight_7").where.not(flight_id: nil).select(:flight_id)).exists?
 
     # An outstanding debrief belongs to its own campaign. Only a flight still
     # in progress can block a different campaign using the same aircraft.

@@ -1,0 +1,45 @@
+module Api
+  module App
+    module V1
+      class FieldCampaignsController < BaseController
+        before_action :set_campaign, except: :index
+
+        rescue_from FlightOperations::FieldCampaign::Forbidden, ActiveRecord::RecordNotFound do
+          render_error :forbidden, "forbidden", "Campaign unavailable. Check your crew assignment."
+        end
+
+        rescue_from FlightOperations::FieldCampaign::Conflict, ActiveRecord::RecordNotUnique do
+          render_error :conflict, "conflict", "Campaign or checklist changed. Review the current data."
+        end
+
+        rescue_from ActiveRecord::RecordInvalid, ArgumentError do
+          render_error :unprocessable_entity, "invalid", "Check the submitted values."
+        end
+
+        def index
+          records = FlightOperation.open.ordered.where(id: FlightOperationCrewMember.where(user: current_user).select(:flight_operation_id))
+          render json: { campaigns: records.filter_map do |operation|
+            campaign = FlightOperations::FieldCampaign.new(operation, current_user)
+            campaign.summary if campaign.roles.any?
+          end }
+        end
+
+        def show
+          render json: @campaign.snapshot
+        end
+
+        def update
+          @campaign.apply!(params)
+          set_campaign
+          show
+        end
+
+        private
+
+        def set_campaign
+          @campaign = FlightOperations::FieldCampaign.new(FlightOperation.open.find(params[:id]), current_user)
+        end
+      end
+    end
+  end
+end

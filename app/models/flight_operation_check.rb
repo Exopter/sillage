@@ -14,6 +14,7 @@ class FlightOperationCheck < ApplicationRecord
   validates :note, :skipped_reason, length: { maximum: 1_000 }
 
   scope :in_force, -> { where(removed_at: nil) }
+  scope :signed, -> { in_force.where(skipped_reason: nil) }
 
   after_create :return_wing_if_complete, if: -> { flight_id? && list == "flight_7" }
 
@@ -21,7 +22,7 @@ class FlightOperationCheck < ApplicationRecord
 
   def return_wing_if_complete
     items = flight_operation.checklist_for(flight).phase(list)["items"].pluck("id")
-    signed = flight_operation.checks.in_force.where(flight_id:, list:).pluck(:item_key)
+    signed = flight_operation.checks.signed.where(flight_id:, list:).pluck(:item_key)
     WingReturn.record!(flight, at: signed_at) if items.any? && (items - signed).empty?
   end
 

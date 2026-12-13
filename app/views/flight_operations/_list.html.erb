@@ -4,8 +4,8 @@
 <% phase = checklist.phase(list) %>
 <% items = phase["items"] %>
 <% crew = operation.crew_names %>
-<% checks = operation.checks_for(list, day, flight:) %>
-<% done = items.count { |item| checks.key?(item["id"]) } %>
+<% checks = operation.checks_for(list, day, flight:, include_skipped: true) %>
+<% done = items.count { |item| (check = checks[item["id"]]) && check.skipped_reason.blank? } %>
 <details class="workspace-panel flight-operation-section" id="<%= list %>" <%= "open" if expanded && (flight || done.positive?) %>>
   <summary>
     <span class="flight-operation-tick <%= "is-done" if items.any? && done == items.size %>"><%= sillage_icon "check", size: 14 if items.any? && done == items.size %></span>

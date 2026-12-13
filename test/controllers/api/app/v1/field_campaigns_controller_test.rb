@@ -1,0 +1,122 @@
+require "test_helper"
+require Rails.root.join("db/seeds/exowing_checklist")
+
+class Api::App::V1::FieldCampaignsControllerTest < ActionDispatch::IntegrationTest
+  setup do
+    @pilot = users(:julien)
+    @operator = users(:operator)
+    @operator.update!(role: "operator", first_name: "Field", last_name: "Operator")
+    @pilot.update!(role: "admin", first_name: "Field", last_name: "Pilot")
+    @pilot.user_certifications.create!(code: "test_pilot", granted_by: @pilot)
+    @operator.user_certifications.create!(code: "operator", granted_by: @pilot)
+    aircraft = aircraft(:exowing)
+    aircraft.installations.create!(installable: Assembly.create!(name: "Wing", assembly_type: "Exowing"), installed_at: Time.current)
+    version = ChecklistVersion.create!(phases: ExowingChecklist.phases("v07"), version_label: "V0.7", published_at: Time.current)
+    @campaign = FlightOperation.create!(name: "Campaign", location: "Test", aircraft:, starts_on: Date.current,
+      ends_on: Date.tomorrow, mothership: "Carrier", created_by: @pilot, checklist_version: version)
+    @campaign.crew_members.create!(role: "pilot", name: @pilot.full_name)
+    @campaign.crew_members.create!(role: "flightOperator", name: @operator.full_name)
+    @path = api_app_v1_field_campaign_path(@campaign)
+    @flight = @pilot.flights.create!(flight_operation: @campaign, status: "preparation")
+    @flight_id = @flight.id
+  end
+
+  test "only assigned qualified crew see the ordered campaign and real flight" do
+    get @path
+    assert_response :unauthorized
+    get @path, headers: auth(users(:member))
+    assert_response :forbidden
+    get api_app_v1_field_campaigns_path, headers: auth(@operator)
+    assert_equal [ @campaign.id ], response.parsed_body["campaigns"].pluck("id")
+    get @path, headers: auth(@operator)
+    assert_response :success
+    body = response.parsed_body
+    assert_equal %w[00 0 1 2 3 7], body["phases"].pluck("number")
+    assert_equal @flight.id, body["flights"].sole["id"]
+    assert_nil body["phases"].first["items"].first["signer"]
+    assert_equal @campaign.checklist.phase("flight_1")["items"].pluck("id"), body["phases"][2]["items"].pluck("id")
+  end
+
+  test "delegation is enforced server side and skips never advance the flight" do
+    submit(@operator, kind: "approve")
+    assert_response :forbidden
+    submit(@pilot, kind: "approve")
+    assert_response :success
+    assert_equal @pilot.full_name, response.parsed_body["approval"]
+    %w[phase_00 phase_0].each do |phase|
+      submit(@operator, kind: "checks", changes: [ item(phase) ])
+      assert_response :forbidden
+    end
+    skip = item("flight_2").merge(reason: "Review")
+    submit(@operator, kind: "checks", changes: [ skip ])
+    assert_response :success
+    assert_equal "planned", @flight.reload.operational_status
+    submit(@operator, kind: "checks", changes: [ skip ])
+    assert_response :success
+    assert_equal 1, @campaign.checks.count
+    submit(@operator, kind: "checks", changes: [ item("flight_2").merge(previousTime: skip[:time]) ])
+    assert_response :success
+    assert_equal "in_flight", @flight.reload.operational_status
+    assert_equal 2, @campaign.checks.count
+    assert_equal @operator, @campaign.checks.in_force.sole.recorded_by
+    assert_equal "Field Operator pour Field Pilot", @campaign.checks.in_force.sole.signer_name
+    submit(@operator, kind: "checks", changes: [ item("flight_1"), item("flight_3"), item("flight_7") ])
+    assert_response :success
+    assert_equal "landed", @flight.reload.operational_status
+    submit(@pilot, kind: "debrief", flightId: @flight_id, summary: "Done")
+    assert_response :success
+    assert_equal "debriefed", @flight.reload.operational_status
+  end
+
+  test "a stale batch cannot overwrite checks or sign for another crew or version" do
+    submit(@operator, kind: "checks", changes: [ item("flight_1") ], version: "V0.6")
+    assert_response :conflict
+    submit(@operator, kind: "checks", changes: [ item("flight_1"), item("flight_3").merge(by: "Someone") ])
+    assert_response :conflict
+    assert_empty @campaign.checks
+    submit(@pilot, kind: "checks", changes: [ item("phase_0").merge(by: @pilot.full_name, day: "2000-01-01") ])
+    assert_response :conflict
+    submit(@pilot, kind: "checks", changes: [ item("phase_00").merge(by: @pilot.full_name) ])
+    assert_response :success
+    @campaign.update!(closed_at: Time.current)
+    submit(@operator, kind: "checks", changes: [ item("flight_1") ])
+    assert_response :forbidden
+  end
+
+  test "preparing creates a real unscheduled flight without duplicating a retried request" do
+    revision = @campaign.revision
+    submit(@operator, kind: "prepare", revision:)
+    assert_response :success
+    assert_equal 2, @campaign.flights.count
+    assert_equal @pilot, @campaign.flights.order(:id).last.pilot
+    submit(@operator, kind: "prepare", revision:)
+    assert_response :conflict
+  end
+
+  test "rejects invalid flight references and revoked qualifications on replay" do
+    change = item("flight_1")
+    submit(@operator, kind: "checks", changes: [ change.merge(flightId: [ @flight_id ]) ])
+    assert_response :conflict
+    submit(@operator, kind: "checks", changes: [ change.merge(flightId: Flight.maximum(:id) + 1) ])
+    assert_response :forbidden
+    @operator.user_certifications.find_by!(code: "operator").destroy!
+    submit(@operator, kind: "checks", changes: [ change ])
+    assert_response :forbidden
+    assert_empty @campaign.checks
+  end
+
+  private
+
+  def auth(user)
+    { "Authorization" => "Bearer #{AppToken.issue!(user:).token}" }
+  end
+
+  def item(phase)
+    { phase:, item: @campaign.checklist.phase(phase)["items"].first["id"], by: "Field Operator pour Field Pilot",
+      flightId: (@flight_id if phase.start_with?("flight_")), time: Time.current.utc.iso8601(3), day: @campaign.today.iso8601 }
+  end
+
+  def submit(user, **data)
+    patch @path, params: { version: "V0.7", pilotId: @pilot.id, revision: @campaign.reload.revision }.merge(data), headers: auth(user), as: :json
+  end
+end

@@ -70,6 +70,24 @@ Rails.application.configure do
   # Annotate rendered view with file names.
   config.action_view.annotate_rendered_view_with_filenames = !fast_preview
 
+  # Local Expo web preview uses the same bearer-token API as native builds.
+  config.middleware.insert_before 0, Class.new {
+    def initialize(app)
+      @app = app
+    end
+
+    def call(env)
+      origin = env["HTTP_ORIGIN"]
+      return @app.call(env) unless env["PATH_INFO"].start_with?("/api/app/v1/") &&
+        origin.in?(%w[http://localhost:8081 http://127.0.0.1:8081])
+
+      status, headers, body = env["REQUEST_METHOD"] == "OPTIONS" ? [ 204, {}, [] ] : @app.call(env)
+      [ status, headers.merge("access-control-allow-origin" => origin, "vary" => "Origin",
+        "access-control-allow-methods" => "GET, POST, PATCH, PUT, DELETE",
+        "access-control-allow-headers" => "Authorization, Content-Type"), body ]
+    end
+  }
+
   # Uncomment if you wish to allow Action Cable access from any origin.
   # config.action_cable.disable_request_forgery_protection = true
 

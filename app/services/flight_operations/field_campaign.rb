@@ -1,0 +1,202 @@
+module FlightOperations
+  # Only the assigned crew's operational data. No access to private flight files or comments.
+  class FieldCampaign
+    class Conflict < StandardError; end
+    class Forbidden < StandardError; end
+
+    PHASES = %w[phase_00 phase_0 flight_1 flight_2 flight_3 flight_7].freeze
+    DELEGATED = %w[flight_1 flight_2 flight_3 flight_7].freeze
+
+    def initialize(operation, user)
+      @operation, @user = operation, user
+    end
+
+    def roles
+      FlightOperationCrewMember::SIGNERS.keys.select { |role| @operation.signer?(role, @user) }
+    end
+
+    def summary
+      { id: @operation.id, name: @operation.name, location: @operation.location,
+        starts: @operation.starts_on, ends: @operation.ends_on }
+    end
+
+    def snapshot
+      raise Forbidden if roles.empty?
+
+      version = @operation.checklist
+      wing = @operation.wing
+      release = @operation.current_release
+      summary.merge(
+        roles:, actor: @user.full_name, crew: @operation.crew_names, pilotId: @operation.pilot&.id,
+        revision: @operation.revision, version: version.label, day: @operation.today, zone: @operation.time_zone,
+        aircraft: @operation.aircraft&.registration, mothership: @operation.mothership, gates: @operation.gates,
+        approval: @operation.approval_of("Check-list")&.signer_name,
+        wing: wing && { name: wing.name, revision: @operation.wing_revision, release: release&.signer_name,
+          expires: release&.expires_at, available: !release && wing.releasable? && !@operation.wing_in_use? },
+        phases: version.phases.select { |phase| PHASES.include?(phase["key"]) }.map { |phase| phase_payload(phase) },
+        marks: marks_for(nil),
+        flights: flights.includes(:saved_debrief, :test_flight, :checklist_version).order(id: :desc).map do |flight|
+          { id: flight.id, code: flight.code, date: flight.flown_on, time: flight.flown_at&.strftime("%H:%M"),
+            status: flight.operational_status.humanize, version: @operation.checklist_for(flight).label,
+            marks: marks_for(flight) }
+        end
+      )
+    end
+
+    def apply!(params)
+      @operation.record do
+        raise Forbidden if roles.empty?
+        raise Conflict if @operation.closed? || params.require(:version) != @operation.checklist.label ||
+          params[:pilotId].to_s != @operation.pilot&.id.to_s
+
+        if params[:kind] == "checks"
+          changes = params.require(:changes)
+          raise Conflict unless changes.is_a?(Array) && changes.size.between?(1, 200)
+          changes.each { |change| sign!(change) }
+        else
+          raise Conflict unless params.require(:revision).to_s == @operation.revision.to_s
+          case params.require(:kind)
+          when "approve" then approve!
+          when "release" then release!(params)
+          when "prepare" then prepare!(params)
+          when "debrief" then debrief!(params)
+          else raise Forbidden
+          end
+        end
+      end
+    end
+
+    private
+
+    def flights
+      @operation.flights.where.missing(:test_flight)
+    end
+
+    def phase_payload(phase)
+      items = ChecklistLayout.new(phase).groups.flat_map.with_index do |(group, rows), index|
+        rows.map do |item|
+          item.slice("id", "title", "detail", "mode", "notePrompt").merge(group:, block: index,
+            suggestion: @operation.suggested_value(item), signer: signer(item, phase["key"]))
+        end
+      end
+      phase.slice("number", "name", "key").merge(items:)
+    end
+
+    def signer(item, key)
+      return @user.full_name if @operation.owns_item?(item, @user)
+      if DELEGATED.include?(key) && item["owner"] == "pilot" && roles.include?("flightOperator") &&
+          (pilot = @operation.qualified_member("pilot"))
+        "#{@user.full_name} pour #{pilot.name}"
+      end
+    end
+
+    def marks_for(flight)
+      @operation.checks.filter_map do |check|
+        next if check.removed_at || check.flight_id != flight&.id || !PHASES.include?(check.list)
+        next if check.list == "phase_0" && check.day != @operation.today
+
+        [ check.item_key, { by: check.signer_name, time: check.signed_at.utc.iso8601(3), reason: check.skipped_reason,
+          note: check.note, id: check.id } ]
+      end.to_h
+    end
+
+    def locked_flight(params)
+      id = params.require(:flightId)
+      raise Conflict unless id.to_s.match?(/\A[1-9]\d*\z/)
+
+      flights.lock("FOR UPDATE OF flights").find(id)
+    end
+
+    def sign!(change)
+      raise Conflict unless change.is_a?(ActionController::Parameters)
+      key = change.require(:phase)
+      raise Forbidden unless PHASES.include?(key)
+      if DELEGATED.include?(key)
+        flight = locked_flight(change)
+        raise Conflict if flight.cancelled? || flight.checklist_version_id != @operation.checklist_version_id
+      elsif change[:flightId].present?
+        raise Conflict
+      end
+      day = flight ? flight.flown_on || @operation.starts_on : @operation.day_for(key)
+      raise Conflict if key == "phase_0" && change[:day] != day.iso8601
+
+      item = @operation.checklist.phase(key)["items"].find { |entry| entry["id"] == change[:item] }
+      raise Conflict unless item
+      name = signer(item, key)
+      raise Forbidden unless name
+      raise Conflict unless name == change[:by]
+
+      reason = change[:reason].to_s.strip.presence
+      raise Forbidden if reason && !flight
+      note = change[:note].to_s.strip.presence
+      if item["mode"] == "supervised" && !reason
+        raise Conflict unless note && note == @operation.suggested_value(item)
+      end
+      time = Time.iso8601(change.require(:time).to_s)
+      raise Conflict if time > 5.minutes.from_now || time < @operation.created_at - 5.minutes
+
+      identity = { list: key, item_key: item["id"], flight: }
+      identity[:day] = day unless flight
+      existing = @operation.checks.in_force.find_by(identity)
+      if existing
+        return if existing.recorded_by == @user && existing.signed_at.utc.iso8601(3) == time.utc.iso8601(3) &&
+          existing.skipped_reason == reason && existing.note == note
+        raise Conflict unless !reason && existing.skipped_reason && change[:previousTime] == existing.signed_at.utc.iso8601(3)
+        existing.update!(removed_at: Time.current)
+      elsif change[:previousTime].present?
+        raise Conflict
+      end
+      @operation.checks.create!(**identity.merge(day:), recorded_by: @user, signer_name: name,
+        signed_at: time, note:, skipped_reason: reason)
+    end
+
+    def approve!
+      raise Forbidden unless roles.include?("pilot")
+      return if @operation.approval_of("Check-list")
+
+      document = @operation.documents.fetch("Check-list")
+      @operation.procedure_approvals.create!(document: "Check-list", version: document[:version],
+        source_edited_on: document[:edited_on], signer_name: @user.full_name, approved_at: Time.current, recorded_by: @user)
+    end
+
+    def release!(params)
+      raise Forbidden unless roles.include?("maintenance")
+      wing = @operation.wing
+      raise Conflict unless wing
+      wing.with_lock do
+        raise Conflict unless @operation.wing_revision == params.require(:wingRevision) && wing.releasable? &&
+          !@operation.wing_in_use? && !@operation.current_release
+        @operation.wing_releases.create!(assembly: wing, uid: SecureRandom.uuid, signer_name: @user.full_name,
+          released_at: Time.current, recorded_by: @user, seat_setting: params[:seat].to_s.squish, remarks: params[:remarks].to_s.strip)
+      end
+    end
+
+    def prepare!(params)
+      raise Forbidden unless roles.intersect?(%w[pilot flightOperator]) && @operation.qualified_member("pilot")
+      flight = @user.flights.create!(flight_operation: @operation, status: "preparation", environment: "sky",
+        folder: FlightFolder.contributable_to(@user).find_by(flight_operation: @operation),
+        flown_on: params[:date].presence, flown_at: params[:time].presence, description: params[:description].to_s.strip)
+      flight.capture_configuration!
+    end
+
+    def debrief!(params)
+      raise Forbidden unless roles.include?("pilot")
+      flight = locked_flight(params)
+      raise Conflict unless flight.operational_status == "landed" && flight.pilot == @user && !flight.live?
+      raise Conflict if flight.flight_debriefs.exists?(status: "recording")
+
+      audio = params[:audio]
+      if audio
+        raise Conflict unless audio.is_a?(ActionDispatch::Http::UploadedFile) && audio.size.between?(1, 100.megabytes) &&
+          %w[audio/webm audio/mp4 audio/ogg video/webm video/mp4].include?(Marcel::MimeType.for(audio.tempfile))
+        audio.tempfile.rewind
+      end
+      summary = params[:summary].to_s.strip.presence
+      raise Conflict unless audio || summary
+      debrief = flight.flight_debriefs.create!(user: @user, uuid: SecureRandom.uuid, status: audio ? "uploaded" : "published", summary:)
+      debrief.audio.attach(audio) if audio
+      debrief.publish_entry!(@user)
+      FlightDebriefJob.perform_later(debrief.id) if audio
+    end
+  end
+end

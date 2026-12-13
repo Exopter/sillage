@@ -129,6 +129,7 @@ Rails.application.routes.draw do
           put "recordings/:file_id", to: "recorders/recordings#update", as: :recording
         end
         resources :flight_operations, only: %i[index show update], path: "flight-operations"
+        resources :field_campaigns, only: %i[index show update], path: "field-campaigns"
         get "firmware/image", to: "firmware_releases#download", as: :firmware_image
         get "firmware/latest", to: "firmware_releases#latest", as: :latest_firmware
       end
