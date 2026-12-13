@@ -259,32 +259,6 @@ details[open] > summary > .flight-operation-chevron { transform: rotate(180deg);
 
 .flight-operation-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-2); }
 
-.flight-operation-program { display: grid; gap: var(--sp-5); padding: var(--sp-4) var(--ex-panel-padding); }
-.flight-operation-program fieldset { display: grid; min-width: 0; margin: 0; padding: 0; border: 0; }
-.flight-operation-program legend { padding: 0 0 var(--sp-1); }
-
-.flight-operation-program label {
-  display: flex;
-  min-height: 36px;
-  align-items: center;
-  gap: var(--sp-3);
-  border-top: 1px solid var(--border-rule);
-  font-size: var(--fs-text);
-}
-
-.flight-operation-program label span { flex: 1; min-width: 0; }
-.flight-operation-program label small { color: var(--text-muted); font: 500 var(--fs-caption)/1 var(--font-data); white-space: nowrap; }
-.flight-operation-program input { width: 18px; height: 18px; flex: none; margin: 0; accent-color: var(--selection-marker); }
-
-.flight-operation-program .flight-operation-foot {
-  position: sticky;
-  bottom: 0;
-  margin: 0 calc(-1 * var(--ex-panel-padding)) calc(-1 * var(--sp-4));
-  padding: var(--sp-3) var(--ex-panel-padding);
-  border-top: 1px solid var(--border-rule);
-  background: var(--surface-card);
-}
-
 .flight-operation-phases {
   display: grid;
   width: 100%;
@@ -344,7 +318,7 @@ details[open] > summary > .flight-operation-chevron { transform: rotate(180deg);
   .flight-operation-next > .exds-btn { width: 100%; }
   .flight-operation-sign input[type="text"] { flex: 1 1 100%; margin-left: 34px; height: var(--control-h); }
   .flight-operation-signature { flex: 1 1 100%; padding-left: 34px; text-align: left; }
-  .flight-operation-program label, .flight-operation-result label { min-height: 44px; }
+  .flight-operation-result label { min-height: 44px; }
   .flight-operation-phases li { text-overflow: clip; }
   .flight-operation-phases li:not(.is-current) span { visibility: hidden; }
   .flight-operation-phases .is-current { overflow: visible; }
@@ -356,8 +330,45 @@ details[open] > summary > .flight-operation-chevron { transform: rotate(180deg);
   .flight-operation-chevron, .flight-operation-card { transition: none; }
 }
 
-.flight-operation .crew-header { flex-direction: row; align-items: baseline; flex-wrap: wrap; gap: var(--sp-2); }
-.flight-operation .crew-header span { font: 500 var(--fs-sm) var(--ex-font-mono); }
+.workspace-panel.campaign-overview {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 0;
+}
+.campaign-overview > section {
+  min-width: 0;
+  padding: var(--sp-4) var(--ex-panel-padding);
+  overflow-wrap: anywhere;
+}
+.campaign-overview > section + section { border-inline-start: 1px solid var(--border-rule); }
+.campaign-overview .workspace-panel-header {
+  min-height: 36px;
+  margin-bottom: var(--sp-2);
+  align-items: center;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+.campaign-overview .crew-header button { margin-inline-end: calc(-1 * var(--sp-2)); }
+.campaign-roster {
+  display: grid;
+  grid-template-columns: fit-content(45%) minmax(0, 1fr);
+  gap: var(--sp-1) var(--sp-4);
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+}
+.campaign-roster dt { color: var(--text-muted); }
+.campaign-roster dd { margin: 0; color: var(--text-strong); font-weight: 600; }
+.campaign-roster .crew-reassign { color: var(--ex-state-caution-text); }
+.campaign-overview #wing_release > :is(button, p) { margin-top: var(--sp-2); }
+.campaign-overview #procedures .checklist-approval { flex-wrap: wrap; }
+.campaign-overview #procedures .checklist-reader-link { flex-basis: 10rem; }
+@media (max-width: 850px) {
+  .workspace-panel.campaign-overview { grid-template-columns: minmax(0, 1fr); }
+  .campaign-overview > section + section { border-inline-start: 0; border-top: 1px solid var(--border-rule); }
+  .campaign-overview > section { padding-block: var(--sp-3); }
+}
 .flight-operation-crew .workspace-form-grid { align-items: end; }
 .flight-operation-crew .exds-browser-autocomplete:first-child { grid-column: 1 / -1; }
 .flight-operation-crew .crew-role { display: flex; align-items: center; gap: var(--sp-1); margin-bottom: var(--sp-1); }

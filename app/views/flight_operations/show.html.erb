@@ -25,6 +25,12 @@
     </div>
   </header>
 
+  <div class="workspace-panel campaign-overview">
+    <%= render "crew", operation: @operation, editable: open %>
+    <%= render "wing", operation: @operation, editable: open %>
+    <%= render "approvals", operation: @operation, editable: open %>
+  </div>
+
   <%= render "next", operation: @operation, gates: gates %>
 
   <div class="flight-operation-columns">
@@ -35,9 +41,6 @@
     </div>
     <div>
       <%= render "flights", operation: @operation %>
-      <%= render "crew", operation: @operation, editable: open %>
-      <%= render "approvals", operation: @operation, editable: open %>
-      <%= render "wing", operation: @operation, editable: open %>
     </div>
   </div>
 </section>

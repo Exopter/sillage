@@ -6,7 +6,7 @@
        aria: { haspopup: "dialog", controls: "confirm-approval" }, data: { action: "operation-live#openDialog" }) %>
 <% end %>
 <% can_update = @available_checklist && !operation.checklist_update_blocked? %>
-<section class="workspace-panel" id="procedures">
+<section id="procedures">
   <div class="workspace-panel-header checklist-phase-header">
     <h2>Checklist approval</h2>
     <% if can_update %>

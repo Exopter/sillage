@@ -177,6 +177,10 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
   test "crew offers unique accounts only while the operation is open" do
     operation = create_operation
     get flight_operation_path(operation)
+    assert_select ".campaign-overview > #crew + #wing_release + #procedures", count: 1
+    assert_select "#wing_release h2", "Exowing"
+    assert_select "#crew [aria-controls=crew-editor]", count: 1
+    assert_select "#crew-editor form", count: 1
     assert_select "#crew button[aria-describedby][type=button].workspace-help-trigger", count: 3
     assert_select "#crew [role=tooltip][popover=manual]", count: 3
     assert_select "#crew_maintenance_help span", count: 3
@@ -194,7 +198,8 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     operation.update!(closed_at: Time.current)
     get flight_operation_path(operation)
     assert_select "#crew [role=combobox], #crew [role=listbox]", count: 0
-    assert_select "#crew_pilot[disabled]"
+    assert_select "#crew-editor, #wing-editor, #crew [aria-controls=crew-editor]", count: 0
+    assert_select "#crew .campaign-roster dt", count: 3
   end
 
   test "certifications filter suggestions and are rechecked on assignment and signature" do
@@ -249,6 +254,9 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     assert_equal 3, operation.crew_members.count
     assert_predicate operation.reload, :crew_complete?
     assert_empty operation.pilot_seat_setting
+    get flight_operation_path(operation)
+    assert_select "#wing_release button[aria-controls=wing-editor]", text: "Release for service"
+    assert_select "#wing-editor form[data-turbo-confirm]", count: 1
     FlightProcedures::DOCUMENTS.each_key { |document| post approve_flight_operation_path(operation), params: { document: } }
     %w[phase_00 phase_0].each do |list|
       operation.checklist.phase(list)["items"].each { |item| post flight_operation_checks_path(operation), params: { list:, day: ("2026-12-14" if list == "phase_0"), item_key: item["id"], note: "Seen" } }
@@ -261,6 +269,8 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     get flight_operation_path(operation)
     assert_response :success
     assert_select ".flight-operation-next h2", "Ready for F1"
+    assert_select ".campaign-overview #wing_release strong", "Released for service"
+    assert_select "#wing-editor", count: 0
     assert_select ".flight-operation-notice", text: /Seat settings differ/, count: 0
   end
 

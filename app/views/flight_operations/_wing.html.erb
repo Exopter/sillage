@@ -1,6 +1,11 @@
 <% release = operation.current_release %>
-<section class="workspace-panel" id="wing_release">
-  <div class="workspace-panel-header"><h2>Wing</h2><span><%= operation.wing&.selection_label || "No Exowing installed on this aircraft" %></span></div>
+<% wing = operation.wing %>
+<section id="wing_release">
+  <div class="workspace-panel-header"><h2>Exowing</h2></div>
+  <div class="flight-operation-heading">
+    <strong><%= wing&.name || "No Exowing installed on this aircraft" %></strong>
+    <% if wing %><small><%= wing.identity_label %></small><% end %>
+  </div>
   <% if release %>
     <div class="flight-operation-line">
       <span class="flight-operation-tick is-done"><%= sillage_icon "check", size: 14 %></span>
@@ -12,13 +17,23 @@
   <% elsif operation.active_flight %>
     <p class="workspace-muted">In flight. Released again after the debrief.</p>
   <% elsif editable && operation.signer?("maintenance", Current.user) %>
-    <%= form_with url: release_flight_operation_path(operation), class: "workspace-form", data: { turbo_confirm: "Release the wing for service as #{signature_name}?" } do %>
-      <div class="workspace-form-grid">
-        <label><span>Seat setting</span><%= text_field_tag :seat_setting, operation.wing_releases.max_by(&:released_at)&.seat_setting, maxlength: 200, autocomplete: "off", id: "release_seat_setting" %></label>
-        <label class="is-wide"><span>Remarks</span><%= text_area_tag :remarks, nil, rows: 2, maxlength: 4000, id: "release_remarks" %></label>
+    <button type="button" class="button-secondary exds-btn exds-btn--secondary exds-btn--sm" aria-haspopup="dialog"
+            aria-controls="wing-editor" data-action="operation-live#openDialog">Release for service</button>
+    <dialog id="wing-editor" class="workspace-dialog" aria-labelledby="wing-title">
+      <div class="workspace-dialog-head">
+        <h3 id="wing-title">Release for service · <%= wing&.selection_label %></h3>
+        <button type="button" class="exds-iconbtn exds-iconbtn--ghost" aria-label="Close release form" data-action="operation-live#closeDialog" autofocus><%= sillage_icon "x", size: 18 %></button>
       </div>
-      <div class="flight-operation-foot"><button class="button-secondary exds-btn exds-btn--secondary">Release for service</button></div>
-    <% end %>
+      <div class="workspace-dialog-section">
+        <%= form_with url: release_flight_operation_path(operation), class: "workspace-form", data: { turbo_confirm: "Release the wing for service as #{signature_name}?" } do %>
+          <div class="workspace-form-grid">
+            <label><span>Seat setting</span><%= text_field_tag :seat_setting, operation.wing_releases.max_by(&:released_at)&.seat_setting, maxlength: 200, autocomplete: "off", id: "release_seat_setting" %></label>
+            <label class="is-wide"><span>Remarks</span><%= text_area_tag :remarks, nil, rows: 2, maxlength: 4000, id: "release_remarks" %></label>
+          </div>
+          <div class="flight-operation-foot"><button class="button-primary exds-btn exds-btn--primary">Release for service</button></div>
+        <% end %>
+      </div>
+    </dialog>
   <% elsif editable %>
     <p class="workspace-muted">Waiting for <%= operation.qualified_member("maintenance")&.name || "a certified engineer" %> to release the wing.</p>
   <% else %><p class="workspace-muted">In maintenance.</p><% end %>

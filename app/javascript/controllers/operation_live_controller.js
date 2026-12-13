@@ -62,6 +62,11 @@ export default class extends Controller {
     const section = document.getElementById(link.hash.slice(1))
     if (!section) return
     event.preventDefault()
+    const editor = section.querySelector("dialog")
+    if (editor instanceof HTMLDialogElement) {
+      editor.showModal()
+      return
+    }
     if (section instanceof HTMLDetailsElement) section.open = true
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches
     section.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" })
@@ -77,6 +82,8 @@ export default class extends Controller {
   /** @param {Event} event */
   markDirty(event) {
     const field = event.target
+    // An open dialog already pauses refresh. Closing it must resume live updates.
+    if (field instanceof HTMLElement && field.closest("dialog")) return
     if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) this.dirty?.add(field)
   }
 
