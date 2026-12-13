@@ -1,16 +1,17 @@
 <% if can_manage_operations? %>
+  <% folders = flight.new_record? ? @form_folders.index_by(&:flight_operation_id) : {} %>
   <% choices = @operations.map do |operation|
     [ [operation.name, operation.aircraft&.registration].compact_blank.join(" · "), operation.id,
-      { data: { aircraft: operation.aircraft_id, location: operation.location, mothership: operation.mothership, first: operation.starts_on, last: operation.ends_on, pilot: operation.pilot&.id } } ]
+      { data: { folder: folders[operation.id]&.id, aircraft: operation.aircraft_id, location: operation.location, mothership: operation.mothership, first: operation.starts_on, last: operation.ends_on, pilot: operation.pilot&.id } } ]
   end %>
   <div class="exds-browser-field is-wide">
-    <%= form.label :flight_operation_id, "Operation · Required for Exowing" %>
-    <%= form.select :flight_operation_id, choices, { include_blank: "No operation" }, disabled: flight.flight_operation_id_in_database.present? %>
+    <%= form.label :flight_operation_id, "Campaign · Required for Exowing" %>
+    <%= form.select :flight_operation_id, choices, { include_blank: "No campaign" }, data: { default_folder: flight.new_record? }, disabled: flight.flight_operation_id_in_database.present? %>
     <small class="exds-browser-autocomplete-help" data-operation-summary aria-live="polite"></small>
     <% if flight.flight_operation_id_in_database %>
-      <%= link_to "Open operation checklist", checklist_flight_operation_path(flight.flight_operation_id_in_database, flight_id: flight.id), data: { turbo_frame: "_top" } %>
+      <%= link_to "Open campaign checklist", checklist_flight_operation_path(flight.flight_operation_id_in_database, flight_id: flight.id), data: { turbo_frame: "_top" } %>
     <% else %>
-      <small class="exds-browser-autocomplete-help">The operation sets the wing, location, date range and assigned pilot. <%= link_to "Open Ops", flight_operations_path, data: { turbo_frame: "_top" } %></small>
+      <small class="exds-browser-autocomplete-help">The campaign sets the wing, location, date range and assigned pilot. <%= link_to "Open Ops", flight_operations_path, data: { turbo_frame: "_top" } %></small>
     <% end %>
   </div>
 <% end %>

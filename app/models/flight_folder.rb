@@ -3,6 +3,7 @@ class FlightFolder < ApplicationRecord
   VISIBILITIES = %w[private public shared club].freeze
   COLORS = %w[field sky aqua amber violet graphite].freeze
   belongs_to :user
+  belongs_to :flight_operation, optional: true
   has_many :flights, foreign_key: :folder_id, inverse_of: :folder, dependent: :nullify
   has_many :memberships, class_name: "FlightFolderMembership", dependent: :destroy, inverse_of: :flight_folder
   has_many :members, through: :memberships, source: :user

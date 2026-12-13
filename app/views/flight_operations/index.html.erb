@@ -2,8 +2,8 @@
 <section class="flight-operation">
   <%= render "flight_operations/tabs" %>
   <header class="exds-page-header">
-    <div><h1>Operations</h1><p>Plan flights, assign the crew and review checklists.</p></div>
-    <%= link_to new_flight_operation_path, class: "button-primary exds-btn exds-btn--primary" do %><%= sillage_icon "plus", size: 17 %><span>New operation</span><% end %>
+    <div><h1>Campaigns</h1><p>Plan flights, assign the crew and review checklists.</p></div>
+    <%= link_to new_flight_operation_path, class: "button-primary exds-btn exds-btn--primary" do %><%= sillage_icon "plus", size: 17 %><span>New campaign</span><% end %>
   </header>
   <% if @operations.any? %>
     <div class="flight-operation-cards">
@@ -20,6 +20,6 @@
       <% end %>
     </div>
   <% else %>
-    <div class="workspace-empty">No operation yet. <%= link_to "Create the first one", new_flight_operation_path %> to prepare its crew, lists and flights.</div>
+    <div class="workspace-empty">No campaigns yet. <%= link_to "Create the first one", new_flight_operation_path %> to prepare its crew, lists and flights.</div>
   <% end %>
 </section>

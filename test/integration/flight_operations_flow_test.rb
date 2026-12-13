@@ -10,6 +10,22 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     sign_in_as @user
   end
 
+  test "campaigns create distinct private folders and default new flights to them" do
+    get flight_operations_path
+    assert_select ".exds-tab[aria-current=page]", "Campaigns"
+    attributes = { name: "First flights", starts_on: Date.current, ends_on: Date.tomorrow, location: "Zone", aircraft: @wing, mothership: "Carrier" }
+    campaign = FlightOperation.create!(**attributes, created_by: @user)
+    folder = campaign.flight_folder
+    assert_equal [ @user, "First flights", "private" ], [ folder.user, folder.name, folder.visibility ]
+    assert_equal "First flights (2)", FlightOperation.create!(**attributes, created_by: @user).flight_folder.name
+    get flight_operation_path(campaign)
+    assert_select "#flights a[href=?]", flights_path(folder: folder.id), text: "Open folder"
+    get new_flight_path(intent: "prepare", flight_operation_id: campaign.id)
+    assert_select "#flight_folder_id option[selected][value=?]", folder.id.to_s
+    post flights_path, params: { intent: "prepare", flight: { flight_operation_id: campaign.id, flown_on: Date.current } }
+    assert_equal folder, campaign.flights.sole.folder
+  end
+
   test "crew offers unique accounts only while the operation is open" do
     operation = create_operation
     get flight_operation_path(operation)
@@ -31,6 +47,7 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
   test "an operation is prepared from the web until the flight is ready" do
     post flight_operations_path, params: { flight_operation: { name: "First flights", starts_on: "2026-12-14", ends_on: "2026-12-18", location: "Drop zone", aircraft_id: @wing.id, mothership: "Carrier", time_zone: "Europe/Paris" } }
     operation = FlightOperation.sole
+    assert_equal @user, operation.flight_folder.user
     assert_redirected_to flight_operation_path(operation)
     assert_equal %w[crew procedures phase_00 phase_0 wing_release], operation.gates
 

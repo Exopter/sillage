@@ -15,7 +15,7 @@ class FlightOperationsController < ApplicationController
   def create
     @operation = FlightOperation.new(operation_params.merge(created_by: Current.user))
     if @operation.save
-      redirect_to flight_operation_path(@operation), notice: "Operation created. Assign the crew to start the checklists."
+      redirect_to flight_operation_path(@operation), notice: "Campaign created. Assign the crew to start the checklists."
     else
       render :new, status: :unprocessable_entity
     end
@@ -34,7 +34,7 @@ class FlightOperationsController < ApplicationController
 
   def update
     if @operation.update(operation_params)
-      redirect_to flight_operation_path(@operation), notice: "Operation updated."
+      redirect_to flight_operation_path(@operation), notice: "Campaign updated."
     else
       render :edit, status: :unprocessable_entity
     end
@@ -96,7 +96,7 @@ class FlightOperationsController < ApplicationController
 
   def close
     if @operation.active_flight
-      redirect_to_operation(alert: "Debrief the flight in progress before closing the operation.")
+      redirect_to_operation(alert: "Debrief the flight in progress before closing the campaign.")
     else
       @operation.record { @operation.closed_at = Time.current }
       redirect_to flight_operations_path, notice: "#{@operation.name} is closed."
@@ -115,7 +115,7 @@ class FlightOperationsController < ApplicationController
   end
 
   def require_open_operation
-    redirect_to_operation(alert: "This operation is closed.") if @operation.closed?
+    redirect_to_operation(alert: "This campaign is closed.") if @operation.closed?
   end
 
   def redirect_to_operation(**flash)

@@ -7,7 +7,7 @@
 <% gates = @operation.gates %>
 <section class="flight-operation" data-controller="operation-live" data-operation-live-url-value="<%= state_flight_operation_path(@operation, format: :json) %>"
   data-operation-live-revision-value="<%= @operation.revision %>" data-operation-live-day-value="<%= @operation.today.iso8601 %>">
-  <%= link_to "Operations", flight_operations_path, class: "exds-back-link" %>
+  <%= link_to "Campaigns", flight_operations_path, class: "exds-back-link" %>
   <header class="exds-page-header">
     <div>
       <h1><%= @operation.name %></h1>

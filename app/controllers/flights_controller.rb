@@ -41,6 +41,7 @@ class FlightsController < ApplicationController
     end
     load_browser(panel: "new")
     @flight.folder = @folder if @folder&.contributable_by?(Current.user)
+    assign_campaign_folder
     load_form_options
   end
 
@@ -49,6 +50,7 @@ class FlightsController < ApplicationController
     prepare_manual_location(attributes)
     status = params[:intent] == "prepare" ? "preparation" : "logged"
     @flight = Current.user.flights.new(attributes.merge(status:))
+    assign_campaign_folder unless attributes.key?(:folder_id)
 
     if @flight.save
       @flight.capture_configuration!
@@ -239,6 +241,12 @@ class FlightsController < ApplicationController
   def cesium_ion_token
     ENV["CESIUM_ION_TOKEN"].presence ||
       Rails.application.credentials.dig(:cesium, :ion_token).presence
+  end
+
+  def assign_campaign_folder
+    return unless @flight.flight_operation_id
+
+    @flight.folder = FlightFolder.contributable_to(Current.user).find_by(flight_operation_id: @flight.flight_operation_id)
   end
 
   def flight_params

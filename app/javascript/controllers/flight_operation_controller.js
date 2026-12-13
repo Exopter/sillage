@@ -38,12 +38,17 @@ export default class extends Controller {
     const date = /** @type {HTMLInputElement} */ (this.element.querySelector("[name='flight[flown_on]']"))
     const location = /** @type {HTMLInputElement} */ (this.element.querySelector("[name='flight[location]']"))
     const pilot = /** @type {HTMLSelectElement} */ (this.element.querySelector("[name='flight[pilot_id]']"))
+    const folder = /** @type {HTMLSelectElement | null} */ (this.element.querySelector("[name='flight[folder_id]']"))
+    if (changed && folder && this.operation.dataset.defaultFolder === "true") {
+      folder.value = plan?.folder || ""
+      folder.dispatchEvent(new Event("change", { bubbles: true }))
+    }
     date.min = plan?.first || ""
     date.max = plan?.last || ""
     const summary = this.element.querySelector("[data-operation-summary]")
     if (summary) summary.textContent = plan ? [plan.mothership, plan.first, plan.last].filter(Boolean).join(" · ") : ""
     const help = this.element.querySelector("#flight-location-help")
-    if (help) help.textContent = plan ? "Set by the operation." : "Select an existing location or enter a new one."
+    if (help) help.textContent = plan ? "Set by the campaign." : "Select an existing location or enter a new one."
     location.readOnly = !!plan
     this.aircraft.disabled = !!plan
     pilot.disabled = !!plan?.pilot

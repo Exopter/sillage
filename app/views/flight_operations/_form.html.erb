@@ -16,6 +16,6 @@
   <p class="workspace-muted">Checklist · <%= operation.persisted? ? operation.checklist.label : ChecklistVersion.current.label %></p>
   <div class="workspace-actions">
     <%= link_to "Cancel", operation.persisted? ? flight_operation_path(operation) : flight_operations_path, class: "button-secondary exds-btn exds-btn--secondary" %>
-    <%= form.submit operation.persisted? ? "Save" : "Create operation", class: "button-primary exds-btn exds-btn--primary" %>
+    <%= form.submit operation.persisted? ? "Save" : "Create campaign", class: "button-primary exds-btn exds-btn--primary" %>
   </div>
 <% end %>

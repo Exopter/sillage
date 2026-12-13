@@ -2,7 +2,7 @@
 <section class="flight-operation">
   <%= render "flight_operations/tabs" %>
   <header class="exds-page-header">
-    <div><h1>Checklists</h1><p><span id="checklist-version"><%= @version.label %></span> · Changes apply to new operations. Existing operations keep their version.</p></div>
+    <div><h1>Checklists</h1><p><span id="checklist-version"><%= @version.label %></span> · Changes apply to new campaigns. Existing campaigns keep their version.</p></div>
   </header>
   <% groups = @version.phases.partition { |phase| ChecklistVersion::PREPARATION.key?(phase["key"]) }.zip(["Preparation", "Every flight"]) %>
   <div>

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_13_103000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_13_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -330,7 +330,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_103000) do
     t.datetime "updated_at", null: false
     t.bigint "user_id", null: false
     t.string "visibility", default: "private", null: false
+    t.bigint "flight_operation_id"
     t.index "user_id, lower((name)::text)", name: "index_flight_folders_on_owner_and_name", unique: true
+    t.index ["flight_operation_id"], name: "index_flight_folders_on_flight_operation_id", unique: true
     t.index ["user_id"], name: "index_flight_folders_on_user_id"
     t.index ["visibility"], name: "index_flight_folders_on_visibility"
     t.check_constraint "color::text = ANY (ARRAY['field'::character varying::text, 'sky'::character varying::text, 'aqua'::character varying::text, 'amber'::character varying::text, 'violet'::character varying::text, 'graphite'::character varying::text])", name: "flight_folder_color"
@@ -1111,6 +1113,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_103000) do
   add_foreign_key "flight_debriefs", "users"
   add_foreign_key "flight_folder_memberships", "flight_folders", on_delete: :cascade
   add_foreign_key "flight_folder_memberships", "users", on_delete: :cascade
+  add_foreign_key "flight_folders", "flight_operations", on_delete: :nullify
   add_foreign_key "flight_folders", "users"
   add_foreign_key "flight_imports", "aircraft"
   add_foreign_key "flight_imports", "flights", column: "target_flight_id"

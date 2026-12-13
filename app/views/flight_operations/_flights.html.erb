@@ -1,9 +1,14 @@
 <% other_flights = operation.flights.visible_to(Current.user).where.missing(:test_flight).order(flown_on: :desc).to_a %>
 <section class="workspace-panel" id="flights">
   <div class="workspace-panel-header"><h2>Flights</h2><span><%= operation.test_flights.size + other_flights.size %></span></div>
-  <% if !operation.closed? && operation.aircraft %>
-    <%= link_to "Prepare flight", new_flight_path(intent: "prepare", flight_operation_id: operation.id), class: "button-secondary exds-btn exds-btn--secondary" %>
-  <% end %>
+  <div class="workspace-actions">
+    <% if !operation.closed? && operation.aircraft %>
+      <%= link_to "Prepare flight", new_flight_path(intent: "prepare", flight_operation_id: operation.id), class: "button-secondary exds-btn exds-btn--secondary" %>
+    <% end %>
+    <% if operation.flight_folder&.visible_to?(Current.user) %>
+      <%= link_to "Open folder", flights_path(folder: operation.flight_folder.id), class: "button-secondary exds-btn exds-btn--secondary" %>
+    <% end %>
+  </div>
   <% if operation.test_flights.any? || other_flights.any? %>
     <ul class="flight-operation-lines">
       <% operation.test_flights.sort_by(&:started_at).reverse_each do |flight| %>

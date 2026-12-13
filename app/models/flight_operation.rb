@@ -2,6 +2,8 @@
 class FlightOperation < ApplicationRecord
   belongs_to :aircraft, optional: true
   belongs_to :checklist_version, optional: true
+  has_one :flight_folder, dependent: :nullify
+  after_create :create_campaign_folder!, if: :created_by_id?
   has_many :flights, dependent: :restrict_with_error
   before_create { self.checklist_version ||= ChecklistVersion.last }
   normalizes :mothership, with: ->(value) { value.to_s.squish }
@@ -25,6 +27,20 @@ class FlightOperation < ApplicationRecord
 
   scope :open, -> { where(closed_at: nil) }
   scope :ordered, -> { order(starts_on: :desc, id: :desc) }
+
+  def create_campaign_folder!
+    created_by.with_lock do
+      folders = FlightFolder.where(user: created_by)
+      number = 1
+      candidate = name.first(100).rstrip
+      while folders.exists?([ "LOWER(name) = LOWER(?)", candidate ])
+        number += 1
+        suffix = " (#{number})"
+        candidate = name.first(100 - suffix.length).rstrip + suffix
+      end
+      create_flight_folder!(user: created_by, name: candidate)
+    end
+  end
 
   # One writer at a time; the revision moves once per recorded change.
   def record

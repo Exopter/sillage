@@ -10,7 +10,7 @@
           <span class="flight-operation-signature"><%= operation_signature(operation, approval.signer_name, approval.approved_at) %></span>
         <% elsif editable && operation.operator?(Current.user) %>
           <%= button_to "Approve", approve_flight_operation_path(operation), params: { document: }, class: "button-primary exds-btn exds-btn--primary",
-                form: { data: { turbo_confirm: "Approve #{document} #{current[:version]} for this operation?" } } %>
+                form: { data: { turbo_confirm: "Approve #{document} #{current[:version]} for this campaign?" } } %>
         <% else %>
           <span class="flight-operation-signature">Waiting for <%= operation.crew_names["flightOperator"] || "the operator" %></span>
         <% end %>
