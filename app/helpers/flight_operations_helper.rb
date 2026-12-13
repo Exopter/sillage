@@ -8,6 +8,22 @@ module FlightOperationsHelper
   }.freeze
   MOMENTS = { 4 => "Pilot out", 5 => "RSE out", 6 => "Under canopy", 7 => "Landed" }.freeze
 
+  # Who must act before this gate opens, unless the current user can.
+  def gate_waiting_for(operation, gate)
+    roles = case gate
+    when "procedures" then [ "pilot" ]
+    when "wing_release" then operation.wing&.releasable? ? [ "maintenance" ] : []
+    when *ChecklistVersion::PREPARATION.keys
+      signed = operation.checks_for(gate)
+      operation.checklist.phase(gate)["items"].reject { |item| signed.key?(item["id"]) }
+        .map { |item| FlightOperationCrewMember.owner(item["owner"]) }.uniq
+    else []
+    end
+    return if roles.any? { |role| operation.signer?(role, Current.user) }
+
+    roles.filter_map { |role| operation.qualified_member(role)&.name }.uniq.to_sentence.presence
+  end
+
   # The name that goes beside what this person signs.
   def signature_name(user = Current.user)
     user.full_name || user.email_address

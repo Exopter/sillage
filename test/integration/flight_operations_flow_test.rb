@@ -467,6 +467,24 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     assert_nil FlightOperation.find(operation.id).current_release
   end
 
+  test "the next step names who it waits for" do
+    operation = create_operation
+    other = users(:julien)
+    other.update!(first_name: "Dan", last_name: "Roy")
+    UserCertification::CATALOG.each_key { |code| other.user_certifications.find_or_create_by!(code:) { |grant| grant.granted_by = other } }
+    FlightOperationCrewMember::SIGNERS.each_key { |role| operation.crew_members.create!(role:, name: role == "pilot" ? other.full_name : @user.full_name) }
+
+    get flight_operation_path(operation)
+    assert_equal "procedures", operation.reload.gates.first
+    assert_select ".flight-operation-next button[disabled]", "Waiting for Dan Roy"
+    assert_select ".flight-operation-next a", count: 0
+
+    operation.crew_members.find_by!(role: "pilot").update!(name: @user.full_name)
+    get flight_operation_path(operation)
+    assert_select ".flight-operation-next button[disabled]", count: 0
+    assert_select ".flight-operation-next a", "Review the checklist"
+  end
+
   test "the flight is followed, then debriefed once complete" do
     operation = create_operation
     flight = create_flight(operation, items: [ 1 ])

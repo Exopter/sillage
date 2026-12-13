@@ -3,6 +3,14 @@ import "@hotwired/turbo-rails"
 import "controllers"
 import "local_time"
 
+// A morph drops the open attribute without closing the dialog, which stays modal and leaves the
+// whole page inert. It may also move the dialog out of the page meanwhile, so close it beforehand.
+document.addEventListener("turbo:before-render", () => {
+  for (const dialog of document.querySelectorAll("dialog[open]")) {
+    if (dialog instanceof HTMLDialogElement) dialog.close()
+  }
+})
+
 // A backdrop click targets the dialog itself, just like a click on its padding.
 /** @param {MouseEvent} event */
 function backdropDialog(event) {
