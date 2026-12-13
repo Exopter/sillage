@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_13_190000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_13_201000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -434,10 +434,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_190000) do
     t.datetime "updated_at", null: false
     t.bigint "checklist_version_id"
     t.string "mothership"
+    t.string "place_name"
+    t.float "latitude"
+    t.float "longitude"
     t.index ["aircraft_id"], name: "index_flight_operations_on_aircraft_id"
     t.index ["checklist_version_id"], name: "index_flight_operations_on_checklist_version_id"
     t.index ["created_by_id"], name: "index_flight_operations_on_created_by_id"
     t.check_constraint "ends_on >= starts_on", name: "flight_operations_dates"
+    t.check_constraint "num_nulls(place_name, latitude, longitude) = ANY (ARRAY[0, 3])", name: "flight_operations_place"
   end
 
   create_table "flight_procedure_approvals", force: :cascade do |t|

@@ -9,6 +9,7 @@
     <div><dt>Folder</dt><dd><%= @flight.folder ? link_to(@flight.folder.name, flights_path(folder: @flight.folder_id), data: { turbo_frame: "flight-browser" }) : "Unfiled" %></dd></div>
   <% end %>
 </dl>
+<%= render "flight_operations/flight_weather", flight: @flight, credit: true %>
 <% if can_manage_flight?(@flight) %>
   <% if @flight.preparation? %>
     <%= link_to "Log flight", edit_flight_path(@flight, **browser_context, intent: "log"), class: "button-primary exds-btn exds-btn--primary", data: { turbo_frame: "flight-browser" } %>

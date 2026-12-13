@@ -27,6 +27,7 @@ class FlightsController < ApplicationController
     @destination_folders = FlightFolder.contributable_to(Current.user).ordered
     @preview_points = Flights::RoutePreview.call(@selected_entry)
     @preview_videos = @selected_entry.is_a?(Flight) ? @selected_entry.tunnel_videos.ready.with_attached_file.playback_order.select(&:ready?) : []
+    @selected_entry.flight_operation&.request_forecast if @selected_entry.is_a?(Flight)
     render partial: "flights/browser_preview", locals: { entry: @selected_entry }
   end
 
@@ -85,6 +86,7 @@ class FlightsController < ApplicationController
 
     load_form_options
     if @flight.logbook_view?
+      @flight.flight_operation&.request_forecast
       load_browser(panel: "preparation", focus: @flight)
       render :preparation
       return
