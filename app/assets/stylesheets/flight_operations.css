@@ -306,6 +306,10 @@ details[open] > summary > .flight-operation-chevron { transform: rotate(180deg);
 .flight-operation-tick.is-done { border-color: var(--status-nominal-text); background: var(--status-nominal-text); }
 .flight-operation-tick.is-skipped { border-color: var(--status-fault-text); background: var(--status-fault-text); }
 
+/* The viewer cannot sign this check: the box is filled grey and its title steps back. */
+.flight-operation-tick.is-locked { border-color: var(--border-rule); background: var(--border-rule); cursor: not-allowed; }
+.flight-operation-tick.is-locked + .flight-operation-heading strong { color: var(--text-muted); }
+
 /* The whole 44 px square signs, not only the box drawn in it. */
 .flight-operation-tick-button {
   display: grid;

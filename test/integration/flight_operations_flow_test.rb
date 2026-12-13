@@ -740,9 +740,13 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     path = flight_operation_checks_path(operation)
     post path, params: values
     assert_response :forbidden
+    get checklist_flight_operation_path(operation, flight_id: flights.first.id)
+    assert_select ".flight-operation-tick.is-locked[title^='Reserved for']"
+    assert_select ".flight-operation-tick-button", count: 0
     operation.crew_members.create!(role: "pilot", name: @user.full_name)
     get checklist_flight_operation_path(operation, flight_id: flights.first.id)
     assert_response :success
+    assert_select ".flight-operation-tick-button .is-locked", count: 0
     assert_select "input[readonly][value='Carrier']"
     post path, params: values.merge(note: "Fake")
     assert_empty operation.checks
