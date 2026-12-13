@@ -1,5 +1,5 @@
 <% other_flights = operation.flights.visible_to(Current.user).where.missing(:test_flight).includes(:pilot).order(flown_on: :desc, flown_at: :desc, id: :desc).to_a %>
-<section class="workspace-panel" id="flights">
+<section class="workspace-panel" id="flights" data-controller="flight-checklist">
   <div class="workspace-panel-header">
     <h2>Flights · <%= operation.test_flights.size + other_flights.size %></h2>
     <% if operation.flight_folder&.visible_to?(Current.user) %>
@@ -35,7 +35,8 @@
             <% if flight.display_description %><small><%= flight.display_description %></small><% end %>
           </span>
           <%= link_to checklist_flight_operation_path(operation, flight_id: flight.id), class: "exds-btn exds-btn--ghost exds-btn--sm",
-                title: "Checklist", aria: { label: "Checklist for #{flight.code}" } do %>
+                title: "Checklist", aria: { label: "Checklist for #{flight.code}", controls: "flight-checklist-dialog", haspopup: "dialog" },
+                data: { turbo_frame: "flight-checklist", action: "flight-checklist#open", code: flight.code } do %>
             <%= sillage_icon "list-checks", size: 14 %> Checklist
           <% end %>
         </li>
@@ -43,5 +44,14 @@
     </ul>
   <% else %>
     <p class="workspace-muted">No linked flights yet.</p>
+  <% end %>
+  <% if other_flights.any? %>
+    <dialog id="flight-checklist-dialog" class="workspace-dialog checklist-reader" aria-labelledby="flight-checklist-title">
+      <div class="workspace-dialog-head">
+        <h3 id="flight-checklist-title">Checklist · <span data-flight-checklist-code></span></h3>
+        <button type="button" class="exds-iconbtn exds-iconbtn--ghost" aria-label="Close checklist" data-action="operation-live#closeDialog" autofocus><%= sillage_icon "x", size: 18 %></button>
+      </div>
+      <%= turbo_frame_tag "flight-checklist", data: { action: "turbo:before-frame-render->flight-checklist#keepPhases turbo:frame-missing->flight-checklist#missing" } %>
+    </dialog>
   <% end %>
 </section>

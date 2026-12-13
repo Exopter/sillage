@@ -165,7 +165,11 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     follow_redirect!
     assert_select "#flights .workspace-status", text: "Preparation"
     assert_select "#flights small", text: /11:23/
-    assert_select "#flights a[href=?] svg", checklist_flight_operation_path(campaign, flight_id: flight.id)
+    checklist_path = checklist_flight_operation_path(campaign, flight_id: flight.id)
+    assert_select "#flights a[href=?][aria-controls=flight-checklist-dialog][data-turbo-frame=flight-checklist] svg", checklist_path
+    assert_select "dialog#flight-checklist-dialog turbo-frame#flight-checklist"
+    get checklist_path, headers: { "Turbo-Frame" => "flight-checklist" }
+    assert_select "turbo-frame#flight-checklist details", count: campaign.checklist.flight_phases.size
     campaign.update!(closed_at: Time.current)
     get flight_operation_path(campaign)
     assert_select "#prepare-flight", count: 0
