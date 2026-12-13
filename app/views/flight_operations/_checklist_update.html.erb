@@ -5,7 +5,7 @@
     <%= link_to "Review #{latest.label}", checklist_configuration_path(version: latest.id), class: "exds-btn exds-btn--secondary exds-btn--sm", target: "_blank", rel: "noopener" %>
     <div class="operations-form-actions">
       <button type="button" class="button-secondary exds-btn exds-btn--secondary" data-action="operation-live#closeDialog" autofocus>Cancel</button>
-      <%= button_to "Upgrade checklist", update_checklist_flight_operation_path(operation), method: :patch,
+      <%= button_to "Update checklists version", update_checklist_flight_operation_path(operation), method: :patch,
             params: { version_id: latest.id, revision: operation.revision }, class: "button-primary exds-btn exds-btn--primary" %>
     </div>
   </div>
