@@ -1,0 +1,101 @@
+{
+  "phase00": [
+    {
+      "id": "00.authorization",
+      "title": "Flight authorization",
+      "detail": "Requested and received",
+      "notePrompt": "Reference"
+    },
+    {
+      "id": "00.notam",
+      "title": "Drop NOTAM",
+      "detail": "Published for the whole session",
+      "notePrompt": "NOTAM number"
+    },
+    {
+      "id": "00.helicopter",
+      "title": "Helicopter and pilot",
+      "detail": "Booked, schedule confirmed"
+    },
+    {
+      "id": "00.insurance",
+      "title": "Insurance",
+      "detail": "In force on the flight days"
+    },
+    {
+      "id": "00.weather",
+      "title": "Weather trend",
+      "detail": "Looked at for the flight days",
+      "notePrompt": "Trend"
+    },
+    {
+      "id": "00.crew",
+      "title": "Crew",
+      "detail": "Available, qualifications valid"
+    },
+    {
+      "id": "00.program",
+      "title": "Test program",
+      "detail": "Flights and test items agreed"
+    }
+  ],
+  "phase0": [
+    {
+      "id": "0.weather",
+      "title": "Weather",
+      "detail": "Go for the first flight",
+      "notePrompt": "Wind, gusts, clouds, wind aloft"
+    },
+    {
+      "id": "0.notam",
+      "title": "NOTAM",
+      "detail": "Read today",
+      "notePrompt": "Anything new"
+    },
+    {
+      "id": "0.crew",
+      "title": "Crew",
+      "detail": "Present and fit"
+    },
+    {
+      "id": "0.briefing",
+      "title": "Day briefing",
+      "detail": "Done with everyone"
+    },
+    {
+      "id": "0.landing",
+      "title": "Landing zone",
+      "detail": "Walked, clear"
+    },
+    {
+      "id": "0.helicopter",
+      "title": "Helicopter",
+      "detail": "Configured for the drop"
+    },
+    {
+      "id": "0.recorder",
+      "title": "FDR",
+      "detail": "Charged, storage free"
+    },
+    {
+      "id": "0.ground",
+      "title": "Ground station",
+      "detail": "On, receiving"
+    },
+    {
+      "id": "0.rescue",
+      "title": "Rescue kit",
+      "detail": "On site"
+    },
+    {
+      "id": "0.radios",
+      "title": "Radios",
+      "detail": "Checked with everyone"
+    },
+    {
+      "id": "0.cameras",
+      "title": "Cameras",
+      "detail": "Charged, cards empty"
+    }
+  ]
+}

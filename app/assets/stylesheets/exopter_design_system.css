@@ -35,6 +35,10 @@
   --ex-hud-green: #8cff4d;
   --ex-amber-500: #f2a23a;
   --ex-red-600: #e63b35;
+
+  --ex-alert-advisory: var(--ex-sky-500);
+  --ex-alert-caution: var(--ex-amber-500);
+  --ex-alert-warning: var(--ex-red-600);
   --ex-nominal-500: #1fb84f;
   --ex-series-orchid: #d58cf0;
   --ex-series-magenta: #c8408a;

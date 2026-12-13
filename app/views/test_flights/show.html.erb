@@ -1,0 +1,55 @@
+<% content_for :title, "#{@test_flight.title} · #{@operation.name}" %>
+<% content_for :head do %>
+  <meta name="turbo-refresh-method" content="morph">
+  <meta name="turbo-refresh-scroll" content="preserve">
+<% end %>
+<% state = @test_flight.state %>
+<% label, tone = test_flight_status(@test_flight) %>
+<section class="flight-operation" data-controller="operation-live" data-operation-live-url-value="<%= state_flight_operation_path(@operation, format: :json) %>"
+  data-operation-live-revision-value="<%= @operation.revision %>" data-operation-live-day-value="<%= @operation.today.iso8601 %>">
+  <%= link_to @operation.name, flight_operation_path(@operation), class: "exds-back-link" %>
+  <header class="exds-page-header">
+    <div><h1><%= @test_flight.title %></h1>
+      <p><%= l(@test_flight.started_at.in_time_zone(@operation.zone), format: "%A %-d %B, %H:%M") %> · <%= @test_flight.crew["pilot"] %></p></div>
+    <div class="workspace-actions">
+      <span class="workspace-status <%= tone %>"><%= label %></span>
+      <% if @test_flight.flight&.visible_to?(Current.user) %><%= link_to "Open #{@test_flight.flight.code} in Flights", flight_path(@test_flight.flight), class: "button-secondary exds-btn exds-btn--secondary" %><% end %>
+    </div>
+  </header>
+
+  <section class="workspace-panel flight-operation-next <%= "is-live" unless state.ended? %>">
+    <% unless state.ended? %>
+      <% block = @test_flight.current_block(state) %>
+      <div><span class="section-eyebrow">Now, from the phone</span><h2><%= block ? block["title"] : FlightProcedures::PHASES.dig(state.phase, "name") %></h2>
+        <p><%= block ? (state.first_signatures[block["id"]] ? "First check signed, waiting for the pilot." : "Waiting for its signature.") : "In progress since #{operation_clock(@operation, state.phase_starts[state.phase])}." %></p></div>
+    <% else %>
+      <dl class="flight-operation-figures">
+        <div><dt>Flight time</dt><dd><%= test_flight_duration((state.phase_starts[5] - state.phase_starts[4] if state.phase_starts[4] && state.phase_starts[5])) || "None" %></dd></div>
+        <div><dt>Total time</dt><dd><%= test_flight_duration(state.ended_at - @test_flight.started_at) %></dd></div>
+        <div><dt>Seat setting</dt><dd><%= @test_flight.seat_setting.presence || "Not set" %></dd></div>
+        <div><dt>Procedures</dt><dd>CKL <%= @test_flight.checklist_version %>, EP <%= @test_flight.emergency_version %></dd></div>
+      </dl>
+    <% end %>
+    <%= render "phases", state: state %>
+  </section>
+
+  <div class="flight-operation-columns">
+    <div><%= render "debrief", operation: @operation, flight: @test_flight, state: state %></div>
+    <div>
+      <section class="workspace-panel">
+        <div class="workspace-panel-header"><h2>Timeline</h2><span><%= @operation.zone.tzinfo.name %></span></div>
+        <ol class="flight-operation-timeline">
+          <li><time><%= operation_clock(@operation, @test_flight.started_at, seconds: true) %></time><span>Check-list started</span></li>
+          <% @test_flight.actions.each do |action| %>
+            <li class="<%= [ ("is-undone" if action.undone_at), ("is-fault" if action.kind.in?(%w[skipped emergency jumpCancelled stopped])) ].compact.join(" ") %>">
+              <time><%= operation_clock(@operation, action.occurred_at, seconds: true) %></time>
+              <span><strong><%= test_flight_action_label(action, state) %></strong><small><%= [ action.signer_name, action.reason, ("Undone at #{operation_clock(@operation, action.undone_at)}" if action.undone_at) ].compact_blank.join(" · ") %></small></span></li>
+          <% end %>
+        </ol>
+      </section>
+      <section class="workspace-panel"><h2>Crew</h2>
+        <dl class="workspace-details"><% FlightOperationCrewMember::ROLES.each do |role, title| %><% if @test_flight.crew[role].present? %><div><dt><%= title %></dt><dd><%= @test_flight.crew[role] %></dd></div><% end %><% end %></dl>
+      </section>
+    </div>
+  </div>
+</section>

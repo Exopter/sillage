@@ -2,6 +2,7 @@ class Aircraft < ApplicationRecord
   has_many :installations, dependent: :restrict_with_error
   has_many :flights, dependent: :restrict_with_error
   has_many :flight_imports, dependent: :nullify
+  has_many :flight_operations, dependent: :restrict_with_error
 
   normalizes :registration, with: ->(value) { value.to_s.strip.upcase }
 
@@ -51,6 +52,7 @@ class Aircraft < ApplicationRecord
     [].tap do |blockers|
       blockers << "flight history" if flights.exists?
       blockers << "installation history" if installations.exists?
+      blockers << "flight operations" if flight_operations.exists?
     end
   end
 end

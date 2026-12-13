@@ -19,8 +19,8 @@ In a powered maintenance boot, a provisioned board posts its authenticated firmw
 
 Keep this checkout under the Windows `work` directory. Docker Desktop must run
 Linux containers; PowerShell 7.2 or newer and Compose with Watch support are
-required. Keep sibling `../design-system` and `../flight-data-recorder` checkouts
-available for canonical contract checks.
+required. Keep sibling `../design-system`, `../flight-data-recorder` and
+`../mobile-app` checkouts available for canonical contract checks.
 
 ```powershell
 .\script\dev.ps1 up
@@ -196,6 +196,29 @@ The executable wire layout is `protocol/fdr.xml` in the FDR repository. Existing
 firmware without that message and the unimplemented Display remain Unknown.
 The compatible distributed firmware must be installed separately; local parser
 and rendering checks do not qualify radio operation on the boards.
+
+## Flight operations
+
+Open `/operations` to prepare, follow and debrief test flights. An operation
+(`FlightOperation`) holds its days, crew, approved procedures, preparation
+signatures, wing releases and test flights. Every signature is its own row;
+taking one back sets `removed_at` and keeps the record.
+
+- **The phone runs the flight.** The mobile app signs the check-list in flight,
+  with or without a network. The web never signs a block of a running flight:
+  it prepares, follows live, and debriefs.
+- **A test flight is a Sillage flight.** Starting one creates an ordinary
+  `Flight` in preparation, which waits for its recording once the flight ends.
+  A flight that already received data is left alone.
+- **Synchronization.** `/api/app/v1/flight-operations` exposes an operation as
+  the log document of the mobile app, with a `revision`. A write names the
+  revision it was based on; a stale one answers 409 with the current log and the
+  phone merges. `FlightOperations::Log` converts between document and records.
+- **Procedures.** The check-list, emergency procedures and preparation lists come
+  from `../mobile-app/src/flight-tests/content`. After a change there, run
+  `ruby script/sync_flight_procedures --write`; CI runs `--check`.
+
+Operations need the admin or operator role, on the web and from the phone.
 
 ## Controller identity maintenance
 

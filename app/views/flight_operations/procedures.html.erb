@@ -1,0 +1,27 @@
+<% content_for :title, "Check-lists · #{@operation.name}" %>
+<section class="flight-operation is-reading">
+  <%= link_to @operation.name, flight_operation_path(@operation), class: "exds-back-link" %>
+  <header class="exds-page-header"><div><h1>Check-lists and emergency procedures</h1>
+    <p>Check-list <%= FlightProcedures::DOCUMENTS.dig("Check-list", :version) %>, emergency procedures <%= FlightProcedures::DOCUMENTS.dig("Emergency procedures", :version) %>. The wording comes from Flight Ops in Notion.</p></div></header>
+  <% FlightProcedures::PHASES.each_value do |phase| %>
+    <section class="workspace-panel">
+      <div class="workspace-panel-header"><h2>Phase <%= phase["number"] %> · <%= phase["name"] %></h2></div>
+      <p class="workspace-muted"><%= phase["scope"] %></p>
+      <% phase["blocks"].each do |block| %>
+        <div class="flight-operation-block">
+          <h3><%= block["title"] %></h3>
+          <% if block["openNote"].present? %><p class="flight-operation-note">Open note: <%= block["openNote"] %></p><% end %>
+          <dl><% block["items"].each do |item| %><div><dt><%= item["title"] %></dt><dd><%= item["check"] %><% if item["openNote"].present? %><span class="flight-operation-note">Open note: <%= item["openNote"] %></span><% end %></dd></div><% end %></dl>
+        </div>
+      <% end %>
+      <% FlightProcedures::EMERGENCIES.values.select { |emergency| emergency["phase"] == phase["number"] }.each do |emergency| %>
+        <details class="flight-operation-emergency">
+          <summary><span class="flight-operation-code"><%= emergency["code"] %></span><strong><%= emergency["title"] %></strong><%= sillage_icon "chevron-down", size: 16, class_name: "flight-operation-chevron" %></summary>
+          <% emergency["sections"].each do |section| %>
+            <% if section["title"].present? %><h4><%= section["title"] %></h4><% end %><p class="flight-operation-procedure"><%= section["body"] %></p>
+          <% end %>
+        </details>
+      <% end %>
+    </section>
+  <% end %>
+</section>

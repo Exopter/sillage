@@ -7,6 +7,7 @@ module ApplicationHelper
     "image" => '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>',
     "pencil" => '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" /><path d="m15 5 4 4" />',
     "palette" => '<path d="M12 3a9 9 0 1 0 0 18h1a2 2 0 0 0 1.4-3.4 1.8 1.8 0 0 1 1.3-3.1H17A4 4 0 0 0 21 10c0-4-4-7-9-7Z"/><circle cx="7.5" cy="10" r=".5"/><circle cx="10" cy="6.5" r=".5"/><circle cx="14" cy="6.5" r=".5"/><circle cx="17" cy="9.5" r=".5"/>',
+    "list-checks" => '<path d="M13 5h8"/><path d="M13 12h8"/><path d="M13 19h8"/><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/>',
     "chevron-left" => '<path d="m15 18-6-6 6-6" />',
     "fan" => '<circle cx="12" cy="12" r="2"/><path d="M10.5 10.7C6 7.5 9 2.5 13 3c2.8.3 3.3 2.1 1.5 3.9-1 1-1.5 2-1.5 3.3"/><path transform="rotate(120 12 12)" d="M10.5 10.7C6 7.5 9 2.5 13 3c2.8.3 3.3 2.1 1.5 3.9-1 1-1.5 2-1.5 3.3"/><path transform="rotate(240 12 12)" d="M10.5 10.7C6 7.5 9 2.5 13 3c2.8.3 3.3 2.1 1.5 3.9-1 1-1.5 2-1.5 3.3"/>',
     "ellipsis" => '<circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /><circle cx="5" cy="12" r="1" />',
@@ -113,6 +114,7 @@ module ApplicationHelper
     return "hangar" if controller_path.start_with?("hangar/")
     return "forge" if controller_path.start_with?("forge/")
     return "core" if controller_path.start_with?("core/")
+    return "operations" if %w[flight_operations test_flights].include?(controller_path)
 
     "flight"
   end
@@ -124,6 +126,7 @@ module ApplicationHelper
   def sillage_room_items
     [
       { id: "flight", label: "Flights", icon: "plane", href: flights_path, enabled: true },
+      { id: "operations", label: "Ops", icon: "list-checks", href: flight_operations_path, enabled: true },
       { id: "hangar", label: "Hangar", icon: "wrench", href: hangar_path, enabled: true },
       { id: "forge", label: "Forge", icon: "code", href: forge_path, enabled: true },
       { id: "signal", label: "Signal", icon: "signal", href: signal_path, enabled: true, separated: true }

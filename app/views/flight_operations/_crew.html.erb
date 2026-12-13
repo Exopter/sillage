@@ -1,0 +1,18 @@
+<section class="workspace-panel" id="crew">
+  <div class="workspace-panel-header"><h2>Crew</h2><span><%= operation.crew_complete? ? "Complete" : "Names needed" %></span></div>
+  <%= form_with url: crew_flight_operation_path(operation), method: :patch, class: "workspace-form" do %>
+    <% names = operation.crew_names %>
+    <datalist id="flight_operation_people">
+      <% User.available_as_pilot.where.not(first_name: nil).order(:first_name, :last_name).each do |user| %><option value="<%= user.full_name %>"></option><% end %>
+    </datalist>
+    <div class="workspace-form-grid">
+      <% FlightOperationCrewMember::ROLES.each do |role, title| %>
+        <label><span><%= title %><%= " (optional)" unless role.in?(FlightOperationCrewMember::REQUIRED_ROLES) %></span>
+          <%= text_field_tag "crew[#{role}]", names[role], list: "flight_operation_people", maxlength: 100, autocomplete: "off", disabled: !editable, id: "crew_#{role}" %></label>
+      <% end %>
+      <label><span>Pilot seat setting</span>
+        <%= text_field_tag :pilot_seat_setting, operation.pilot_seat_setting, maxlength: 200, autocomplete: "off", disabled: !editable %></label>
+    </div>
+    <% if editable %><div class="flight-operation-foot"><button class="button-secondary exds-btn exds-btn--secondary">Save the crew</button></div><% end %>
+  <% end %>
+</section>

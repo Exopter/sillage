@@ -1,0 +1,37 @@
+<section class="workspace-panel" id="debrief">
+  <% editable = state.ended? && !flight.debriefed? && !operation.closed? %>
+  <div class="workspace-panel-header"><h2>Debrief</h2>
+    <span><%= flight.debriefed? ? operation_signature(operation, flight.debriefed_by, flight.debriefed_at) : (state.ended? ? "Needed before the next flight" : "After the flight") %></span></div>
+  <% results = flight.results.to_h { |entry| [ entry.item, entry.result ] } %>
+  <% if editable %>
+    <%= form_with url: flight_operation_test_flight_path(operation, flight), method: :patch, scope: :test_flight, class: "workspace-form" do |form| %>
+      <label><span>Pilot feeling</span><%= form.text_area :feeling, value: flight.feeling, rows: 4, maxlength: 4000 %></label>
+      <% if state.flew? %>
+        <div class="workspace-form-grid">
+          <label><span>Exit quality</span><%= form.text_field :exit_quality, value: flight.exit_quality, maxlength: 4000 %></label>
+          <label><span>Drop altitude</span><%= form.text_field :drop_altitude, value: flight.drop_altitude, maxlength: 200 %></label>
+        </div>
+      <% end %>
+      <label><span>Findings</span><%= form.text_area :findings, value: flight.findings, rows: 3, maxlength: 4000 %></label>
+      <% flight.items.each do |item| %>
+        <fieldset class="flight-operation-result"><legend><%= FlightProcedures.program_label(item) %></legend>
+          <div><% TestFlightResult::RESULTS.each do |value, title| %>
+            <label><%= radio_button_tag "results[#{item}]", value, results[item] == value, id: "result_#{item}_#{value}" %><span><%= title %></span></label>
+          <% end %></div></fieldset>
+      <% end %>
+      <div class="flight-operation-foot">
+        <button class="button-secondary exds-btn exds-btn--secondary">Save draft</button>
+        <button name="finish" value="1" class="button-primary exds-btn exds-btn--primary">Finish the debrief</button>
+      </div>
+    <% end %>
+  <% elsif flight.feeling.nil? %>
+    <p class="workspace-muted"><%= state.ended? ? "No debrief recorded." : "It opens as soon as the flight ends, here and on the phone." %></p>
+  <% else %>
+    <dl class="flight-operation-answers">
+      <% { "Pilot feeling" => flight.feeling, "Exit quality" => flight.exit_quality, "Drop altitude" => flight.drop_altitude, "Findings" => flight.findings }.each do |title, value| %>
+        <% if value.present? %><div><dt><%= title %></dt><dd class="flight-operation-procedure"><%= value %></dd></div><% end %>
+      <% end %>
+      <% flight.items.each do |item| %><div><dt><%= FlightProcedures.program_label(item) %></dt><dd><%= TestFlightResult::RESULTS[results[item]] || "No result" %></dd></div><% end %>
+    </dl>
+  <% end %>
+</section>

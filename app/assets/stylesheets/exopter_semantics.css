@@ -130,6 +130,17 @@
   --status-fault-text: var(--ex-state-fault-text); /* @kind color */
   --status-nominal-text: var(--ex-state-nominal-text); /* @kind color */
   --status-info-text: #1668a8; /* @kind color */
+  /* ExoFDR Display foreground for instrument values and active indicators. */
+  --display-foreground: var(--ex-hud-green); /* @kind color */
+  --display-background: #000000;
+  --display-surface: #030709;
+  --display-secondary: #6dc73c;
+  --display-unavailable: var(--ex-instrument-muted); /* @kind color */
+  --display-rule: var(--ex-carbon-700); /* @kind color */
+  --display-horizon-sky: #041119;
+  --display-horizon-ground: #050a0c;
+  --display-horizon-line: var(--ex-instrument-line); /* @kind color */
+  --display-brand: var(--ex-white); /* @kind color */
   --surface-selected: rgba(98, 102, 74, 0.08);
   --selection-marker: var(--ex-khaki-600); /* @kind color */
 

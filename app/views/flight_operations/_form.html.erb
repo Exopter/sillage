@@ -1,0 +1,15 @@
+<%= form_with model: operation, class: "workspace-form" do |form| %>
+  <% if operation.errors.any? %><div class="workspace-errors" role="alert"><%= operation.errors.full_messages.to_sentence %></div><% end %>
+  <div class="workspace-form-grid">
+    <label class="is-wide"><span>Name</span><%= form.text_field :name, required: true, maxlength: 200, placeholder: "Exowing first flights", autofocus: operation.new_record? %></label>
+    <label><span>First day</span><%= form.date_field :starts_on, required: true %></label>
+    <label><span>Last day</span><%= form.date_field :ends_on, required: true %></label>
+    <label><span>Location</span><%= form.text_field :location, required: true, maxlength: 200, placeholder: "Drop zone" %></label>
+    <label><span>Aircraft</span><%= form.collection_select :aircraft_id, Aircraft.active.or(Aircraft.where(id: operation.aircraft_id)).ordered, :id, :display_name, include_blank: "Not linked" %></label>
+    <label class="is-wide"><span>Time zone</span><%= form.select :time_zone, ActiveSupport::TimeZone.all.map { |zone| [ zone.to_s, zone.tzinfo.name ] }.uniq(&:last) %></label>
+  </div>
+  <div class="workspace-actions">
+    <%= link_to "Cancel", operation.persisted? ? flight_operation_path(operation) : flight_operations_path, class: "button-secondary exds-btn exds-btn--secondary" %>
+    <%= form.submit operation.persisted? ? "Save" : "Create operation", class: "button-primary exds-btn exds-btn--primary" %>
+  </div>
+<% end %>

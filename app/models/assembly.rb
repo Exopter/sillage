@@ -20,6 +20,7 @@ class Assembly < ApplicationRecord
   has_many :fdr_board_installations, dependent: :restrict_with_error
   has_one :active_fdr_board_installation, -> { active }, class_name: "FdrBoardInstallation"
   has_many :flights, foreign_key: :fdr_id, inverse_of: :fdr, dependent: :restrict_with_error
+  has_many :wing_releases, dependent: :restrict_with_error
 
   normalizes :internal_number, with: ->(number) { number.to_s.strip.upcase.presence }
   normalizes :serial_number, with: ->(number) { number.to_s.strip.upcase.presence }
@@ -187,6 +188,7 @@ class Assembly < ApplicationRecord
       blockers << "board installation history" if fdr_board_installations.exists?
       blockers << "system membership history" if system_memberships.exists? || module_memberships.exists?
       blockers << "flight history" if flights.exists?
+      blockers << "wing releases" if wing_releases.exists?
     end
   end
 

@@ -1,0 +1,274 @@
+/* Flight operations: preparation lists, live follow and debrief of test flights.
+   One next step on top, then what is signed and what is not. */
+.flight-operation {
+  display: grid;
+  width: min(1180px, 100%);
+  margin: 0 auto;
+  gap: var(--sp-4);
+}
+
+.flight-operation.is-reading { width: min(820px, 100%); }
+.flight-operation > *, .flight-operation-columns > div { min-width: 0; }
+.flight-operation .exds-page-header, .flight-operation > .workspace-panel { margin-bottom: 0; }
+.flight-operation .exds-page-header .workspace-actions { align-items: center; }
+.flight-operation .workspace-panel-header a { color: var(--link); font-size: var(--fs-sm); }
+
+.flight-operation-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: var(--sp-4);
+}
+
+.flight-operation-card {
+  display: grid;
+  gap: var(--sp-2);
+  margin: 0;
+  color: var(--text-body);
+  text-decoration: none;
+  transition: border-color var(--dur-fast) var(--ease-out);
+}
+
+.flight-operation-card:hover { border-color: var(--border-strong); }
+.flight-operation-card strong { color: var(--text-strong); font-size: var(--fs-h4); }
+
+.flight-operation-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: var(--sp-2);
+  font-size: var(--fs-sm);
+}
+
+.flight-operation-next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-4) var(--sp-6);
+  border-left: 3px solid var(--selection-marker);
+}
+
+.flight-operation-next.is-live, .flight-operation-next.is-ready { border-left-color: var(--ex-nominal-500); }
+.flight-operation-next.is-attention { border-left-color: var(--state-caution); }
+.flight-operation-next h2 { margin: var(--sp-1) 0; color: var(--text-strong); font-size: var(--fs-section); }
+.flight-operation-next p { margin: 0; color: var(--text-muted); font-size: var(--fs-text); }
+.flight-operation .workspace-status { gap: var(--sp-1); }
+.flight-operation .workspace-status.is-live { color: var(--ex-state-nominal-text); background: var(--ex-state-nominal-bg); }
+
+.flight-operation-notice {
+  display: flex;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--radius);
+  font-size: var(--fs-text);
+  line-height: 1.43;
+}
+
+.flight-operation-notice svg { flex: none; }
+.flight-operation-notice.is-caution { color: var(--ex-state-caution-text); background: var(--ex-state-caution-bg); }
+
+.flight-operation-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  align-items: start;
+  gap: var(--ex-section-gap);
+}
+
+.flight-operation-section { padding: 0; scroll-margin-top: var(--sp-4); }
+
+.flight-operation-section > summary, .flight-operation-emergency > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-4) var(--ex-panel-padding);
+  cursor: pointer;
+  list-style: none;
+}
+
+.flight-operation-section > summary::-webkit-details-marker, .flight-operation-emergency > summary::-webkit-details-marker { display: none; }
+.flight-operation :is(summary, button, a):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.flight-operation-section[open] > summary { border-bottom: 1px solid var(--border-rule); }
+.flight-operation-section > .flight-operation-lines { padding: 0 var(--ex-panel-padding) var(--sp-2); }
+
+.flight-operation-chevron { flex: none; color: var(--text-muted); transition: transform var(--dur) var(--ease-out); }
+details[open] > summary > .flight-operation-chevron { transform: rotate(180deg); }
+
+.flight-operation-count {
+  color: var(--text-muted);
+  font: 500 var(--fs-sm)/1 var(--font-data);
+  font-feature-settings: var(--num-tabular);
+  white-space: nowrap;
+}
+
+.flight-operation-heading { display: grid; min-width: 0; flex: 1 1 12rem; gap: 2px; }
+.flight-operation-heading strong { color: var(--text-strong); font-size: var(--fs-text); }
+.flight-operation-heading small { color: var(--text-muted); font-size: var(--fs-sm); line-height: 1.4; }
+
+.flight-operation-lines { margin: 0; padding: 0; list-style: none; }
+.flight-operation-lines > li + li { border-top: 1px solid var(--border-rule); }
+
+.flight-operation-line, .flight-operation-sign {
+  display: flex;
+  flex-wrap: wrap;
+  flex: 1 1 100%;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+}
+
+.flight-operation-line { min-height: 56px; padding: var(--sp-2) 0; }
+.flight-operation-sign input[type="text"] {
+  flex: 0 1 220px;
+  min-width: 0;
+  height: 34px;
+  box-sizing: border-box;
+  padding: 0 var(--sp-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-compact);
+  background: var(--surface-card);
+  color: var(--text-body);
+  font: 400 var(--fs-sm)/1.4 var(--font-ui);
+}
+
+.flight-operation-sign input[type="text"]:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.flight-operation-link { color: inherit; text-decoration: none; }
+.flight-operation-link:hover strong { color: var(--link); }
+.flight-operation-signature { color: var(--status-nominal-text); font-size: var(--fs-sm); text-align: right; }
+.flight-operation-tick:not(.is-done) ~ .flight-operation-signature { color: var(--text-muted); }
+.flight-operation-note { display: block; color: var(--status-info-text); font-size: var(--fs-sm); }
+.flight-operation-skip { color: var(--status-fault-text); font-size: var(--fs-sm); }
+
+.flight-operation-tick {
+  display: inline-grid;
+  width: 22px;
+  height: 22px;
+  flex: none;
+  place-items: center;
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius-round);
+  color: var(--ex-white);
+}
+
+/* A round mark only tells a state; a square one can be ticked. */
+.flight-operation-tick-button .flight-operation-tick { border-radius: var(--radius); }
+
+.flight-operation-tick.is-done { border-color: var(--status-nominal-text); background: var(--status-nominal-text); }
+.flight-operation-tick.is-skipped { border-color: var(--status-fault-text); background: var(--status-fault-text); }
+
+/* The whole 44 px square signs, not only the box drawn in it. */
+.flight-operation-tick-button {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  margin: 0 -11px;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.flight-operation-tick-button:hover .flight-operation-tick:not(.is-done, .is-skipped) { border-color: var(--status-nominal-text); background: var(--ex-state-nominal-bg); }
+
+.flight-operation-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-2); }
+
+.flight-operation-program { display: grid; gap: var(--sp-5); padding: var(--sp-4) var(--ex-panel-padding); }
+.flight-operation-program fieldset { display: grid; min-width: 0; margin: 0; padding: 0; border: 0; }
+.flight-operation-program legend { padding: 0 0 var(--sp-1); }
+
+.flight-operation-program label {
+  display: flex;
+  min-height: 36px;
+  align-items: center;
+  gap: var(--sp-3);
+  border-top: 1px solid var(--border-rule);
+  font-size: var(--fs-text);
+}
+
+.flight-operation-program label span { flex: 1; min-width: 0; }
+.flight-operation-program label small { color: var(--text-muted); font: 500 var(--fs-caption)/1 var(--font-data); white-space: nowrap; }
+.flight-operation-program input { width: 18px; height: 18px; flex: none; margin: 0; accent-color: var(--selection-marker); }
+
+.flight-operation-program .flight-operation-foot {
+  position: sticky;
+  bottom: 0;
+  margin: 0 calc(-1 * var(--ex-panel-padding)) calc(-1 * var(--sp-4));
+  padding: var(--sp-3) var(--ex-panel-padding);
+  border-top: 1px solid var(--border-rule);
+  background: var(--surface-card);
+}
+
+.flight-operation-phases {
+  display: grid;
+  width: 100%;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--sp-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.flight-operation-phases li {
+  overflow: hidden;
+  padding-top: var(--sp-2);
+  border-top: 4px solid var(--border-rule);
+  color: var(--text-muted);
+  font-size: var(--fs-caption);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.flight-operation-phases .is-done { border-top-color: var(--ex-nominal-500); }
+.flight-operation-phases .is-current { border-top-color: var(--selection-marker); color: var(--text-strong); font-weight: 600; }
+.flight-operation-phases .is-skipped { border-top-color: var(--state-fault); color: var(--status-fault-text); }
+
+.flight-operation-figures { display: flex; flex-wrap: wrap; gap: var(--sp-4) var(--sp-10); margin: 0; }
+.flight-operation-figures dt, .flight-operation-answers dt { color: var(--text-muted); font-size: var(--fs-sm); }
+.flight-operation-figures dd { margin: var(--sp-1) 0 0; color: var(--text-strong); font: 600 var(--fs-h4)/1.25 var(--font-data); font-feature-settings: var(--num-tabular); }
+.flight-operation-answers { display: grid; gap: var(--sp-4); margin: 0; }
+.flight-operation-answers dd { margin: var(--sp-1) 0 0; color: var(--text-strong); font-size: var(--fs-text); }
+
+.flight-operation-timeline { display: grid; gap: var(--sp-3); margin: 0; padding: 0; list-style: none; }
+.flight-operation-timeline li { display: grid; grid-template-columns: 68px minmax(0, 1fr); gap: var(--sp-3); font-size: var(--fs-text); line-height: 1.43; }
+.flight-operation-timeline time { color: var(--text-muted); font: 500 var(--fs-sm)/1.6 var(--font-data); font-feature-settings: var(--num-tabular); }
+.flight-operation-timeline small { display: block; color: var(--text-muted); font-size: var(--fs-sm); }
+.flight-operation-timeline .is-fault strong { color: var(--status-fault-text); }
+.flight-operation-timeline .is-undone strong { color: var(--text-muted); text-decoration: line-through; }
+
+.flight-operation-result { display: grid; gap: var(--sp-2); min-width: 0; margin: 0; padding: var(--sp-3) 0 0; border: 0; border-top: 1px solid var(--border-rule); }
+.flight-operation-result legend { float: left; padding: 0; color: var(--text-strong); font-size: var(--fs-text); font-weight: 600; }
+.flight-operation-result > div { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-5); }
+.flight-operation-result label { display: flex; min-height: 32px; align-items: center; gap: var(--sp-2); }
+.flight-operation-result label > span { color: var(--text-body); font: 400 var(--fs-text)/1.43 var(--font-ui); letter-spacing: normal; text-transform: none; }
+.flight-operation-result input { width: 18px; height: 18px; margin: 0; accent-color: var(--selection-marker); }
+
+.flight-operation-block { margin-top: var(--sp-5); }
+.flight-operation-block h3 { margin: 0 0 var(--sp-1); }
+.flight-operation-block dl { margin: 0; }
+.flight-operation-block dl > div { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: var(--sp-4); padding: var(--sp-2) 0; border-top: 1px solid var(--border-rule); font-size: var(--fs-text); line-height: 1.43; }
+.flight-operation-block dt { color: var(--text-strong); font-weight: 600; }
+.flight-operation-block dd, .flight-operation-procedure { margin: 0; white-space: pre-line; }
+.flight-operation-emergency { margin-top: var(--sp-3); border: 1px solid var(--border-rule); border-left: 3px solid var(--state-fault); border-radius: var(--radius); }
+.flight-operation-emergency > summary { padding: var(--sp-3) var(--sp-4); }
+.flight-operation-emergency > summary strong { flex: 1; min-width: 0; font-size: var(--fs-text); }
+.flight-operation-emergency > :is(h4, p) { margin: 0; padding: 0 var(--sp-4) var(--sp-3); font-size: var(--fs-text); line-height: 1.5; }
+.flight-operation-code { color: var(--status-fault-text); font: 700 var(--fs-text)/1 var(--font-data); }
+
+@media (max-width: 900px) {
+  .flight-operation-columns { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}
+
+@media (max-width: 600px) {
+  .flight-operation-next > .exds-btn { width: 100%; }
+  .flight-operation-sign input[type="text"] { flex: 1 1 100%; margin-left: 34px; height: var(--control-h); }
+  .flight-operation-signature { flex: 1 1 100%; padding-left: 34px; text-align: left; }
+  .flight-operation-program label, .flight-operation-result label { min-height: 44px; }
+  .flight-operation-phases li { text-overflow: clip; }
+  .flight-operation-phases li:not(.is-current) span { visibility: hidden; }
+  .flight-operation-phases .is-current { overflow: visible; }
+  .flight-operation-phases li:nth-child(n + 5).is-current { direction: rtl; }
+  .flight-operation-block dl > div { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flight-operation-chevron, .flight-operation-card { transition: none; }
+}

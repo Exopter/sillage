@@ -302,7 +302,7 @@ class FlysightImportFlowTest < ActionDispatch::IntegrationTest
     assert_select "a[href='#{new_flight_import_path}'][aria-label='Import data']"
     assert_select ".sillage-room-link", text: /Signal/
     assert_select ".sillage-room-link.is-separated", text: /Signal/
-    assert_select ".sillage-room-link", count: 5
+    assert_select ".sillage-room-link", count: 6
     assert_select ".sillage-core-link[href='#{core_path}']", text: "Core", count: 1
     assert_select ".sillage-subtabs", count: 0
     assert_select ".sillage-room-link", text: /Forge/, count: 1

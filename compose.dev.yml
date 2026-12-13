@@ -20,6 +20,7 @@ x-runtime: &runtime
     POSTGRES_TEST_DB: sillage_docker_test
     EXOPTER_DESIGN_SYSTEM_PATH: /references/design-system
     EXOPTER_FDR_PATH: /references/flight-data-recorder
+    EXOPTER_MOBILE_APP_PATH: /references/mobile-app
     EMAIL_ENABLED: "false"
     BACKUPS_ENABLED: "false"
     MONITORING_ENABLED: "false"
@@ -60,6 +61,7 @@ services:
           create_host_path: false
       - ../design-system:/references/design-system:ro
       - ../flight-data-recorder:/references/flight-data-recorder:ro
+      - ../mobile-app:/references/mobile-app:ro
     healthcheck:
       test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:3000/up"]
       interval: 5s
@@ -118,6 +120,7 @@ services:
           create_host_path: false
       - ../design-system:/references/design-system:ro
       - ../flight-data-recorder:/references/flight-data-recorder:ro
+      - ../mobile-app:/references/mobile-app:ro
 
   workspace:
     <<: *runtime
@@ -130,6 +133,7 @@ services:
       - storage:/rails/storage
       - ../design-system:/references/design-system:ro
       - ../flight-data-recorder:/references/flight-data-recorder:ro
+      - ../mobile-app:/references/mobile-app:ro
 
 volumes:
   postgres:

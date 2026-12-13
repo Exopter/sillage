@@ -14,5 +14,5 @@ declare module "@hotwired/stimulus-loading" {
   export function lazyLoadControllersFrom(path: string, application: import("@hotwired/stimulus").Application): void
 }
 declare module "@hotwired/turbo-rails" {
-  export const Turbo: { visit(url: string): void; cache: { clear(): void } }
+  export const Turbo: { visit(url: string, options?: { action: "advance" | "replace" }): void; cache: { clear(): void } }
 }

@@ -1,0 +1,36 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "fileutils"
+require_relative "../lib/sillage/canonical_source"
+
+# The check-lists, emergency procedures and test program are maintained in the mobile app,
+# which carries them offline. Sillage shows the same files.
+ROOT = File.expand_path("..", __dir__)
+APP_ROOT = File.expand_path(ENV.fetch("EXOPTER_MOBILE_APP_PATH", File.join(ROOT, "..", "mobile-app")))
+FILES = %w[flight-tests.json preparation.json].freeze
+
+mode = ARGV.fetch(0, "--check")
+abort "Usage: ruby script/sync_flight_procedures [--check|--write]" unless %w[--check --write].include?(mode)
+
+different = FILES.reject do |name|
+  source = File.join(APP_ROOT, "src", "flight-tests", "content", name)
+  target = File.join(ROOT, "config", "flight_procedures", name)
+  abort "Canonical flight procedures not found at #{source}" unless File.file?(source)
+
+  content = Sillage::CanonicalSource.read(source)
+  if mode == "--write"
+    FileUtils.mkdir_p(File.dirname(target))
+    File.binwrite(target, content)
+  end
+  File.file?(target) && File.binread(target) == content
+end
+
+if different.empty?
+  puts "Flight procedures are synchronized byte for byte."
+  exit 0
+end
+
+warn "Flight procedures differ from the mobile app: #{different.join(", ")}."
+warn "Run `ruby script/sync_flight_procedures --write` from the Sillage root."
+exit 1

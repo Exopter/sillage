@@ -12,7 +12,7 @@ class OperatorAccessTest < ActionDispatch::IntegrationTest
     [ flights_path, hangar_path, forge_path, signal_path ].each do |path|
       get path
       assert_response :success
-      assert_equal [ "Flights", "Hangar", "Forge", "Signal" ], css_select(".sillage-room-nav a").map { |link| link.text.strip }
+      assert_equal [ "Flights", "Ops", "Hangar", "Forge", "Signal" ], css_select(".sillage-room-nav a").map { |link| link.text.strip }
       assert_select "a[href^='/core']", count: 0
     end
     assert_select "[data-controller='signal-workspace']"

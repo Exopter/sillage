@@ -1,0 +1,40 @@
+<%# The one thing to do now. %>
+<% active = operation.active_flight %>
+<% if operation.closed? %>
+  <section class="workspace-panel flight-operation-next">
+    <div><span class="section-eyebrow">Closed</span><h2><%= pluralize(operation.test_flights.size, "flight") %> flown</h2><p>The records stay here. Reopen the operation to add to them.</p></div>
+  </section>
+<% elsif active %>
+  <% state = active.state %>
+  <% block = active.current_block(state) %>
+  <% detail = "The next flight waits for this debrief." if state.ended? %>
+  <% detail ||= block ? "Next: #{block["title"]}" : "Started at #{operation_clock(operation, active.started_at)}" %>
+  <section class="workspace-panel flight-operation-next <%= state.ended? ? "is-attention" : "is-live" %>">
+    <div>
+      <span class="section-eyebrow"><%= state.ended? ? "After #{active.title}" : "In progress" %></span>
+      <h2><%= state.ended? ? "Debrief #{active.title}" : "#{active.title} · #{FlightProcedures::PHASES.dig(state.phase, "name")}" %></h2>
+      <p><%= detail %></p>
+    </div>
+    <%= link_to state.ended? ? "Write the debrief" : "Follow the flight", flight_operation_test_flight_path(operation, active), class: "button-primary exds-btn exds-btn--primary" %>
+    <%= render("test_flights/phases", state:) unless state.ended? %>
+  </section>
+<% elsif gates.empty? %>
+  <section class="workspace-panel flight-operation-next is-ready">
+    <div><span class="section-eyebrow">Before F<%= operation.next_number %></span><h2>Ready for F<%= operation.next_number %></h2><p>Everything is signed. Start the flight from the phone.</p></div>
+    <span class="workspace-status is-available"><%= sillage_icon "check", size: 14 %> Ready</span>
+  </section>
+<% else %>
+  <% title, detail, action, anchor = FlightOperationsHelper::GATES.fetch(gates.first) %>
+  <section class="workspace-panel flight-operation-next">
+    <div><span class="section-eyebrow">Next, before F<%= operation.next_number %></span><h2><%= title %></h2><p><%= detail %></p></div>
+    <a href="#<%= anchor %>" class="button-primary exds-btn exds-btn--primary" data-action="operation-live#reveal"><%= action %></a>
+  </section>
+<% end %>
+<% if operation.seat_mismatch? %>
+  <div class="flight-operation-notice is-caution" role="status"><%= sillage_icon "triangle-alert", size: 18 %>
+    <span><strong>Seat settings differ.</strong> The pilot flies with <%= operation.pilot_seat_setting %>, the wing is set to <%= operation.current_release.seat_setting %>.</span></div>
+<% end %>
+<% if operation.lacks_second_person? %>
+  <div class="flight-operation-notice is-caution" role="status"><%= sillage_icon "triangle-alert", size: 18 %>
+    <span><strong>One person signs both checks.</strong> The pilot is also named for the parachute check or the wing maintenance.</span></div>
+<% end %>

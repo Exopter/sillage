@@ -1,0 +1,5 @@
+<% content_for :title, "Edit #{@operation.name_was}" %>
+<div class="workspace-form-page">
+  <header class="workspace-header"><div><span class="section-eyebrow">Operations</span><h2>Edit <%= @operation.name_was %></h2><p>Signed lists and flights are not affected.</p></div></header>
+  <section class="workspace-panel workspace-form-panel"><%= render "form", operation: @operation %></section>
+</div>

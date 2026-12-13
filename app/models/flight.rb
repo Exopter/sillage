@@ -36,6 +36,7 @@ class Flight < ApplicationRecord
   has_many :flight_debriefs, dependent: :destroy
   has_many :comments, class_name: "FlightComment", dependent: :destroy, inverse_of: :flight
   has_many :tunnel_videos, dependent: :destroy
+  has_one :test_flight, dependent: :nullify
   attr_accessor :initial_comment, :initial_comment_images
   has_one_attached :video_upload
   has_one_attached :video

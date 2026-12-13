@@ -1,0 +1,88 @@
+import { Controller } from "@hotwired/stimulus"
+import { Turbo } from "@hotwired/turbo-rails"
+
+const INTERVAL = 3000
+
+/** @typedef {{ urlValue: string, revisionValue: number, dayValue: string }} Values */
+
+/**
+ * Keeps an operation page in step with the phones. The page is refreshed in place when the
+ * revision moves, never over something being typed.
+ * @extends {Controller<HTMLElement>}
+ */
+export default class extends Controller {
+  static values = { url: String, revision: Number, day: String }
+
+  connect() {
+    this.dirty = new Set()
+    const abort = new AbortController()
+    this.abort = abort
+    const { signal } = abort
+    this.element.addEventListener("input", (event) => this.markDirty(event), { signal })
+    // A refresh must never cut short a signature on its way; its own answer brings the page up to date.
+    this.element.addEventListener("turbo:submit-start", () => { this.submitting = true }, { signal })
+    this.element.addEventListener("turbo:submit-end", () => {
+      this.submitting = false
+      this.dirty?.clear()
+    }, { signal })
+    // A section opened by hand stays open through a refresh.
+    this.element.addEventListener("turbo:before-morph-attribute", (event) => {
+      const { attributeName } = /** @type {CustomEvent} */ (event).detail
+      if (attributeName === "open" && event.target instanceof HTMLDetailsElement) event.preventDefault()
+    }, { signal })
+    document.addEventListener("visibilitychange", () => this.check(), { signal })
+    this.timer = setInterval(() => this.check(), INTERVAL)
+    this.revealHash()
+  }
+
+  disconnect() {
+    this.abort?.abort()
+    clearInterval(this.timer)
+  }
+
+  /** @param {Event} event */
+  reveal(event) {
+    const link = /** @type {HTMLAnchorElement} */ (event.currentTarget)
+    const section = document.getElementById(link.hash.slice(1))
+    if (!section) return
+    event.preventDefault()
+    if (section instanceof HTMLDetailsElement) section.open = true
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches
+    section.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" })
+    const field = section.querySelector("li form button, input:not([type=hidden]):not(:disabled)")
+    if (field instanceof HTMLElement) field.focus({ preventScroll: true })
+  }
+
+  revealHash() {
+    const section = location.hash ? document.getElementById(location.hash.slice(1)) : null
+    if (section instanceof HTMLDetailsElement) section.open = true
+  }
+
+  /** @param {Event} event */
+  markDirty(event) {
+    const field = event.target
+    if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) this.dirty?.add(field)
+  }
+
+  isBusy() {
+    return this.submitting || [...(this.dirty ?? [])].some((field) => field.isConnected)
+  }
+
+  async check() {
+    if (document.hidden || this.checking || this.isBusy()) return
+    this.checking = true
+    const page = /** @type {Values} */ (/** @type {unknown} */ (this))
+    try {
+      const response = await fetch(page.urlValue, { headers: { Accept: "application/json" } })
+      if (!response.ok) return
+      const { revision, day } = await response.json()
+      if (revision === page.revisionValue && day === page.dayValue) return
+      // Typing may have started while the answer was on its way.
+      if (!this.isBusy() && this.element.isConnected) Turbo.visit(location.href, { action: "replace" })
+    } catch {
+      // Offline: the next check catches up.
+    } finally {
+      this.checking = false
+    }
+  }
+}

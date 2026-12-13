@@ -1,0 +1,5 @@
+<ol class="flight-operation-phases" aria-label="Flight phases">
+  <% FlightProcedures::PHASES.each_value do |phase| %>
+    <li class="<%= test_flight_phase_state(state, phase["number"]) %>" <%= 'aria-current="step"'.html_safe if phase["number"] == state.phase %>><span><%= phase["number"] %> <%= phase["name"] %></span></li>
+  <% end %>
+</ol>

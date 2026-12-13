@@ -1,0 +1,26 @@
+<% planned = operation.planned_items %>
+<details class="workspace-panel flight-operation-section" id="program">
+  <summary>
+    <span class="flight-operation-tick <%= "is-done" if planned.any? %>"><%= sillage_icon "check", size: 14 if planned.any? %></span>
+    <span class="flight-operation-heading"><strong>Test items for F<%= operation.next_number %></strong><small>From the test program</small></span>
+    <span class="flight-operation-count"><%= planned.any? ? "#{planned.size} chosen" : "None chosen" %></span>
+    <%= sillage_icon "chevron-down", size: 16, class_name: "flight-operation-chevron" %>
+  </summary>
+  <%= form_with url: plan_flight_operation_path(operation), method: :patch, class: "flight-operation-program" do %>
+    <%= hidden_field_tag "items[]", "", id: nil %>
+    <% FlightProcedures::PROGRAM.values.group_by { |item| item["flightPhase"] }.each do |phase, items| %>
+      <fieldset>
+        <legend class="section-eyebrow"><%= phase %></legend>
+        <% items.each do |item| %>
+          <% passed = operation.result_count(item["order"], "ok") %>
+          <label>
+            <%= check_box_tag "items[]", item["order"], planned.include?(item["order"]), id: "program_item_#{item["order"]}", disabled: !editable %>
+            <span><%= FlightProcedures.program_label(item["order"]) %></span>
+            <small><%= item["okNeeded"] ? "#{passed} of #{item["okNeeded"]} OK" : "#{passed} OK" %></small>
+          </label>
+        <% end %>
+      </fieldset>
+    <% end %>
+    <% if editable %><div class="flight-operation-foot"><button class="button-primary exds-btn exds-btn--primary">Save the test items</button></div><% end %>
+  <% end %>
+</details>

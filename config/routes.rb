@@ -127,6 +127,7 @@ Rails.application.routes.draw do
           end
           put "recordings/:file_id", to: "recorders/recordings#update", as: :recording
         end
+        resources :flight_operations, only: %i[index show update], path: "flight-operations"
         get "firmware/image", to: "firmware_releases#download", as: :firmware_image
         get "firmware/latest", to: "firmware_releases#latest", as: :latest_firmware
       end
@@ -208,4 +209,19 @@ Rails.application.routes.draw do
     end
   end
   resources :attachments, only: :show
+
+  resources :flight_operations, path: "operations" do
+    member do
+      get :state
+      get :procedures
+      patch :crew
+      post :approve
+      post :release
+      patch :plan
+      patch :close
+      patch :reopen
+    end
+    resources :checks, controller: "flight_operation_checks", only: %i[create destroy]
+    resources :test_flights, only: %i[show update], path: "flights"
+  end
 end

@@ -1,0 +1,17 @@
+<section class="workspace-panel" id="flights">
+  <div class="workspace-panel-header"><h2>Flights</h2><span><%= operation.test_flights.size %></span></div>
+  <% if operation.test_flights.any? %>
+    <ul class="flight-operation-lines">
+      <% operation.test_flights.sort_by(&:started_at).reverse_each do |flight| %>
+        <% label, tone = test_flight_status(flight) %>
+        <li><%= link_to flight_operation_test_flight_path(operation, flight), class: "flight-operation-line flight-operation-link" do %>
+          <span class="flight-operation-heading"><strong><%= flight.title %></strong><small><%= l(flight.started_at.in_time_zone(operation.zone), format: "%a %-d %b, %H:%M") %> · <%= flight.crew["pilot"] %></small></span>
+          <span class="workspace-status <%= tone %>"><%= label %></span>
+          <%= sillage_icon "chevron-right", size: 16 %>
+        <% end %></li>
+      <% end %>
+    </ul>
+  <% else %>
+    <p class="workspace-muted">Flights started from the phone appear here live.</p>
+  <% end %>
+</section>

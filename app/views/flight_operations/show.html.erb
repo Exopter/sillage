@@ -1,0 +1,44 @@
+<% content_for :title, "#{@operation.name} · Operations" %>
+<% content_for :head do %>
+  <meta name="turbo-refresh-method" content="morph">
+  <meta name="turbo-refresh-scroll" content="preserve">
+<% end %>
+<% open = !@operation.closed? %>
+<% gates = @operation.gates %>
+<section class="flight-operation" data-controller="operation-live" data-operation-live-url-value="<%= state_flight_operation_path(@operation, format: :json) %>"
+  data-operation-live-revision-value="<%= @operation.revision %>" data-operation-live-day-value="<%= @operation.today.iso8601 %>">
+  <%= link_to "Operations", flight_operations_path, class: "exds-back-link" %>
+  <header class="exds-page-header">
+    <div>
+      <h1><%= @operation.name %></h1>
+      <p><%= [ operation_dates(@operation), @operation.location, @operation.aircraft&.display_name ].compact.join(" · ") %></p>
+    </div>
+    <div class="workspace-actions">
+      <%= link_to "Check-lists", procedures_flight_operation_path(@operation), class: "button-secondary exds-btn exds-btn--secondary" %>
+      <%= link_to "Edit", edit_flight_operation_path(@operation), class: "button-secondary exds-btn exds-btn--secondary" if open %>
+      <% if open %>
+        <%= button_to "Close", close_flight_operation_path(@operation), method: :patch, class: "button-secondary exds-btn exds-btn--secondary",
+              form: { data: { turbo_confirm: "Close #{@operation.name}? Phones can no longer add to it. You can reopen it." } } %>
+      <% else %>
+        <%= button_to "Reopen", reopen_flight_operation_path(@operation), method: :patch, class: "button-primary exds-btn exds-btn--primary" %>
+      <% end %>
+    </div>
+  </header>
+
+  <%= render "next", operation: @operation, gates: gates %>
+
+  <div class="flight-operation-columns">
+    <div>
+      <% FlightOperationsHelper::LIST_TITLES.each_key do |list| %>
+        <%= render "list", operation: @operation, list:, editable: open, expanded: gates.first == list %>
+      <% end %>
+      <%= render "program", operation: @operation, editable: open %>
+    </div>
+    <div>
+      <%= render "flights", operation: @operation %>
+      <%= render "crew", operation: @operation, editable: open %>
+      <%= render "approvals", operation: @operation, editable: open %>
+      <%= render "wing", operation: @operation, editable: open %>
+    </div>
+  </div>
+</section>

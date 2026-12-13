@@ -1,0 +1,24 @@
+<% content_for :title, "Operations" %>
+<section class="flight-operation">
+  <header class="exds-page-header">
+    <div><h1>Operations</h1><p>Prepare test flights here, run them from the phone, follow and debrief them here.</p></div>
+    <%= link_to new_flight_operation_path, class: "button-primary exds-btn exds-btn--primary" do %><%= sillage_icon "plus", size: 17 %><span>New operation</span><% end %>
+  </header>
+  <% if @operations.any? %>
+    <div class="flight-operation-cards">
+      <% @operations.each do |operation| %>
+        <%= link_to flight_operation_path(operation), class: "workspace-panel flight-operation-card" do %>
+          <span class="section-eyebrow"><%= operation_dates(operation) %></span>
+          <strong><%= operation.name %></strong>
+          <span class="workspace-muted"><%= [ operation.location, operation.aircraft&.registration ].compact.join(" · ") %></span>
+          <span class="flight-operation-card-foot">
+            <span><%= pluralize(operation.test_flights.size, "flight") %></span>
+            <span class="workspace-status <%= "is-available" unless operation.closed? %>"><%= operation.closed? ? "Closed" : "Open" %></span>
+          </span>
+        <% end %>
+      <% end %>
+    </div>
+  <% else %>
+    <div class="workspace-empty">No operation yet. <%= link_to "Create the first one", new_flight_operation_path %> to prepare its crew, lists and flights.</div>
+  <% end %>
+</section>

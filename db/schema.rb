@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_01_090000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_12_220000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -357,6 +357,68 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_090000) do
     t.index ["user_id", "source_sha256"], name: "index_flight_imports_on_user_and_source_sha256", unique: true, where: "(source_sha256 IS NOT NULL)"
     t.index ["user_id"], name: "index_flight_imports_on_user_id"
     t.check_constraint "activity_classification::text = ANY (ARRAY['moving'::character varying::text, 'stationary'::character varying::text, 'technical'::character varying::text, 'needs_review'::character varying::text])", name: "flight_imports_activity_classification"
+  end
+
+  create_table "flight_operation_checks", force: :cascade do |t|
+    t.bigint "flight_operation_id", null: false
+    t.string "list", null: false
+    t.date "day"
+    t.string "item_key", null: false
+    t.string "signer_name", null: false
+    t.datetime "signed_at", null: false
+    t.string "note"
+    t.string "skipped_reason"
+    t.bigint "recorded_by_id"
+    t.datetime "removed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["flight_operation_id", "list", "day", "item_key"], name: "index_operation_checks_in_force", unique: true, where: "(removed_at IS NULL)", nulls_not_distinct: true
+    t.index ["recorded_by_id"], name: "index_flight_operation_checks_on_recorded_by_id"
+    t.check_constraint "(list::text = 'phase_00'::text) = (day IS NULL)", name: "flight_operation_checks_day"
+  end
+
+  create_table "flight_operation_crew_members", force: :cascade do |t|
+    t.bigint "flight_operation_id", null: false
+    t.string "role", null: false
+    t.string "name", null: false
+    t.bigint "user_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["flight_operation_id", "role"], name: "index_operation_crew_on_role", unique: true
+    t.index ["user_id"], name: "index_flight_operation_crew_members_on_user_id"
+  end
+
+  create_table "flight_operations", force: :cascade do |t|
+    t.string "name", null: false
+    t.date "starts_on", null: false
+    t.date "ends_on", null: false
+    t.string "location", null: false
+    t.string "time_zone", default: "Europe/Paris", null: false
+    t.bigint "aircraft_id"
+    t.string "pilot_seat_setting", default: "", null: false
+    t.integer "planned_items", default: [], null: false, array: true
+    t.integer "revision", default: 0, null: false
+    t.datetime "closed_at"
+    t.bigint "created_by_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["aircraft_id"], name: "index_flight_operations_on_aircraft_id"
+    t.index ["created_by_id"], name: "index_flight_operations_on_created_by_id"
+    t.check_constraint "ends_on >= starts_on", name: "flight_operations_dates"
+  end
+
+  create_table "flight_procedure_approvals", force: :cascade do |t|
+    t.bigint "flight_operation_id", null: false
+    t.string "document", null: false
+    t.string "version", null: false
+    t.string "source_edited_on", null: false
+    t.string "signer_name", null: false
+    t.datetime "approved_at", null: false
+    t.bigint "recorded_by_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["flight_operation_id", "document", "version", "source_edited_on"], name: "index_procedure_approvals_on_version", unique: true
+    t.index ["recorded_by_id"], name: "index_flight_procedure_approvals_on_recorded_by_id"
   end
 
   create_table "flights", force: :cascade do |t|
@@ -817,6 +879,59 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_090000) do
     t.index ["key"], name: "index_solid_queue_semaphores_on_key", unique: true
   end
 
+  create_table "test_flight_actions", force: :cascade do |t|
+    t.bigint "test_flight_id", null: false
+    t.string "uid", null: false
+    t.string "kind", null: false
+    t.string "block"
+    t.integer "phase"
+    t.string "emergency_code"
+    t.text "reason"
+    t.string "signer_name", null: false
+    t.datetime "occurred_at", null: false
+    t.datetime "undone_at"
+    t.bigint "recorded_by_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["recorded_by_id"], name: "index_test_flight_actions_on_recorded_by_id"
+    t.index ["test_flight_id", "uid"], name: "index_test_flight_actions_on_test_flight_id_and_uid", unique: true
+  end
+
+  create_table "test_flight_results", force: :cascade do |t|
+    t.bigint "test_flight_id", null: false
+    t.integer "item", null: false
+    t.string "result", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["test_flight_id", "item"], name: "index_test_flight_results_on_test_flight_id_and_item", unique: true
+  end
+
+  create_table "test_flights", force: :cascade do |t|
+    t.bigint "flight_operation_id", null: false
+    t.bigint "flight_id"
+    t.string "uid", null: false
+    t.integer "number", null: false
+    t.datetime "started_at", null: false
+    t.string "checklist_version", null: false
+    t.string "emergency_version", null: false
+    t.string "seat_setting", default: "", null: false
+    t.jsonb "crew", default: {}, null: false
+    t.integer "items", default: [], null: false, array: true
+    t.string "drop_altitude"
+    t.text "exit_quality"
+    t.text "feeling"
+    t.text "findings"
+    t.string "debriefed_by"
+    t.datetime "debriefed_at"
+    t.bigint "recorded_by_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["flight_id"], name: "index_test_flights_on_flight_id", unique: true
+    t.index ["flight_operation_id", "number"], name: "index_test_flights_on_flight_operation_id_and_number", unique: true
+    t.index ["flight_operation_id", "uid"], name: "index_test_flights_on_flight_operation_id_and_uid", unique: true
+    t.index ["recorded_by_id"], name: "index_test_flights_on_recorded_by_id"
+  end
+
   create_table "track_points", force: :cascade do |t|
     t.float "altitude_m"
     t.float "course_accuracy_deg"
@@ -918,8 +1033,26 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_090000) do
     t.index ["ssid"], name: "index_wifi_credentials_on_ssid", unique: true
   end
 
+  create_table "wing_releases", force: :cascade do |t|
+    t.bigint "flight_operation_id", null: false
+    t.bigint "assembly_id"
+    t.string "uid", null: false
+    t.string "signer_name", null: false
+    t.datetime "released_at", null: false
+    t.string "seat_setting", default: "", null: false
+    t.text "remarks", default: "", null: false
+    t.bigint "recorded_by_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["assembly_id"], name: "index_wing_releases_on_assembly_id"
+    t.index ["flight_operation_id", "uid"], name: "index_wing_releases_on_flight_operation_id_and_uid", unique: true
+    t.index ["flight_operation_id"], name: "index_wing_releases_on_flight_operation_id"
+    t.index ["recorded_by_id"], name: "index_wing_releases_on_recorded_by_id"
+  end
+
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
+  add_foreign_key "app_tokens", "users"
   add_foreign_key "assemblies", "assemblies", column: "parent_id"
   add_foreign_key "assemblies", "fdr_functional_configurations"
   add_foreign_key "device_activities", "embedded_controllers"
@@ -951,6 +1084,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_090000) do
   add_foreign_key "flight_imports", "aircraft"
   add_foreign_key "flight_imports", "flights", column: "target_flight_id"
   add_foreign_key "flight_imports", "users"
+  add_foreign_key "flight_operation_checks", "flight_operations"
+  add_foreign_key "flight_operation_checks", "users", column: "recorded_by_id", on_delete: :nullify
+  add_foreign_key "flight_operation_crew_members", "flight_operations"
+  add_foreign_key "flight_operation_crew_members", "users", on_delete: :nullify
+  add_foreign_key "flight_operations", "aircraft"
+  add_foreign_key "flight_operations", "users", column: "created_by_id", on_delete: :nullify
+  add_foreign_key "flight_procedure_approvals", "flight_operations"
+  add_foreign_key "flight_procedure_approvals", "users", column: "recorded_by_id", on_delete: :nullify
   add_foreign_key "flights", "aircraft"
   add_foreign_key "flights", "assemblies", column: "fdr_id"
   add_foreign_key "flights", "flight_folders", column: "folder_id", on_delete: :nullify
@@ -993,9 +1134,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_090000) do
   add_foreign_key "solid_queue_ready_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "solid_queue_recurring_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "solid_queue_scheduled_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
+  add_foreign_key "test_flight_actions", "test_flights"
+  add_foreign_key "test_flight_actions", "users", column: "recorded_by_id", on_delete: :nullify
+  add_foreign_key "test_flight_results", "test_flights"
+  add_foreign_key "test_flights", "flight_operations"
+  add_foreign_key "test_flights", "flights", on_delete: :nullify
+  add_foreign_key "test_flights", "users", column: "recorded_by_id", on_delete: :nullify
   add_foreign_key "track_points", "active_storage_blobs", column: "source_blob_id"
   add_foreign_key "track_points", "fdr_recordings"
   add_foreign_key "track_points", "flights"
   add_foreign_key "tunnel_videos", "flights"
   add_foreign_key "wifi_credentials", "users", column: "created_by_id"
+  add_foreign_key "wing_releases", "assemblies"
+  add_foreign_key "wing_releases", "flight_operations"
+  add_foreign_key "wing_releases", "users", column: "recorded_by_id", on_delete: :nullify
 end
