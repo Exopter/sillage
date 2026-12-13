@@ -44,13 +44,14 @@ module FlightOperationsHelper
     groups
   end
 
+  # Checks are signed by hand unless marked otherwise: only supervised ones say so.
   def checklist_metadata(version, item)
     role = FlightOperationCrewMember.owner(item["owner"])
     if version.french?
       owner = { "pilot" => "Pilote", "maintenance" => "Ingénieur", "flightOperator" => "Opérateur" }.fetch(role)
-      [ owner, item["mode"] == "manual" ? "Manuel" : "Supervisé" ]
+      [ owner, ("Supervisé" if item["mode"] == "supervised") ].compact
     else
-      [ FlightOperationCrewMember::ROLES.fetch(role), item["mode"].capitalize ]
+      [ FlightOperationCrewMember::ROLES.fetch(role), ("Supervised" if item["mode"] == "supervised") ].compact
     end
   end
 

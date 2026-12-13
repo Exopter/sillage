@@ -1,6 +1,6 @@
 <% entry = @item || {} %>
 <section class="workspace-panel">
-  <div class="workspace-panel-header"><h2><%= @item ? "Edit" : "New" %> manual item · <%= @version.title(@phase) %></h2></div>
+  <div class="workspace-panel-header"><h2><%= @item ? "Edit" : "New" %> item · <%= @version.title(@phase) %></h2></div>
   <%= form_with url: checklist_configuration_path, method: :patch, class: "workspace-form" do |form| %>
     <%= hidden_field_tag :revision, @version.revision %>
     <%= hidden_field_tag :phase, @phase["key"] %>
