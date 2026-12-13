@@ -5,8 +5,10 @@
     <div class="hangar-table-wrap"><table class="hangar-table">
       <thead><tr><th>Module</th><th>Identity</th><th>Connection</th></tr></thead>
       <tbody><% Assembly::FDR_MODULE_TYPES.each do |role| %>
-        <% mod = @assembly.children.find { |child| child.fdr_component_type == role }; transports = mod&.embedded_controller&.connection_snapshot&.fetch(:transports, []) || [] %>
-        <tr><td><%= Assembly::FDR_COMPONENT_TYPES.fetch(role) %></td><td><%= mod ? link_to(mod.serial_number, forge_fdr_path(mod.serial_number)) : "Not assigned" %></td><td><%= transports.any? ? transports.join(" / ").upcase : "No current connection reported" %></td></tr>
+        <% (@assembly.children.select { |child| child.fdr_component_type == role }.sort_by(&:id).presence || [ nil ]).each do |mod| %>
+          <% transports = mod&.embedded_controller&.connection_snapshot&.fetch(:transports, []) || [] %>
+          <tr><td><%= Assembly::FDR_COMPONENT_TYPES.fetch(role) %></td><td><%= mod ? link_to(mod.serial_number, forge_fdr_path(mod.serial_number)) : "Not assigned" %></td><td><%= transports.any? ? transports.join(" / ").upcase : "No current connection reported" %></td></tr>
+        <% end %>
       <% end %></tbody>
     </table></div>
   </section>

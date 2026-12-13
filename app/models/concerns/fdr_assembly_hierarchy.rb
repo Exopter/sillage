@@ -22,6 +22,11 @@ module FdrAssemblyHierarchy
     controlled_fdr? && Assembly::FDR_MODULE_TYPES.include?(fdr_component_type)
   end
 
+  # Packs report through the radio group only: no Sillage key, no name on the board.
+  def fdr_pack?
+    controlled_fdr? && fdr_component_type == "PACK"
+  end
+
   def fdr_component_label
     Assembly::FDR_COMPONENT_TYPES[fdr_component_type]
   end
@@ -34,8 +39,8 @@ module FdrAssemblyHierarchy
 
   def fdr_modules_at(time = nil)
     return [] unless fdr_system?
-    return children.order(:fdr_component_type).to_a unless time
-    system_memberships.covering(time).includes(:module_assembly).order(:component_type).map(&:module_assembly)
+    return children.order(:fdr_component_type, :id).to_a unless time
+    system_memberships.covering(time).includes(:module_assembly).order(:component_type, :module_assembly_id).map(&:module_assembly)
   end
 
   def fdr_identity_context
@@ -68,8 +73,8 @@ module FdrAssemblyHierarchy
   def validate_fdr_parent
     return unless parent
     if parent.fdr_system?
-      errors.add(:parent, "only accepts Seat, Central, AirSpeed and Display modules") unless fdr_module?
-      if fdr_module? && parent.children.where(fdr_component_type:).where.not(id: id).exists?
+      errors.add(:parent, "only accepts Seat, Central, AirSpeed, Display and Battery Pack modules") unless fdr_module?
+      if fdr_module? && fdr_role_taken?
         errors.add(:parent, "already contains this module type")
       end
     elsif fdr_module?
@@ -80,6 +85,10 @@ module FdrAssemblyHierarchy
     end
   end
 
+  def fdr_role_taken?
+    Assembly::FDR_REPEATABLE_MODULE_TYPES.exclude?(fdr_component_type) && parent.children.where(fdr_component_type:).where.not(id: id).exists?
+  end
+
   def lock_fdr_parent_change
     return unless fdr_module? && will_save_change_to_parent_id?
     if persisted? && self.class.where(id: id).lock.pick(:parent_id) != parent_id_in_database
@@ -87,7 +96,7 @@ module FdrAssemblyHierarchy
       throw(:abort)
     end
     self.class.where(id: [ parent_id, parent_id_in_database ].compact).order(:id).lock.load
-    if parent && (parent.reload.serviceability_state == "retired" || parent.children.where(fdr_component_type:).where.not(id: id).exists?)
+    if parent && (parent.reload.serviceability_state == "retired" || fdr_role_taken?)
       errors.add(:parent, "is retired or already contains this module type")
       throw(:abort)
     end

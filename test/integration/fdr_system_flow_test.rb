@@ -33,11 +33,25 @@ class FdrSystemFlowTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "h2", "EXOFDR-V2-SYSTEMS-01"
     assert_select "span", "Logical system"
-    assert_select "td", text: "Not assigned", count: 4
-    assert_select "td", text: "No current connection reported", count: 4
+    assert_select "td", text: "Not assigned", count: 5
+    assert_select "td", text: "No current connection reported", count: 5
     assert_select "a", text: "Open in Forge", count: 0
     get forge_fdr_path(system.serial_number)
     assert_redirected_to hangar_assembly_path(system)
+  end
+
+  test "Hangar attaches two Battery Packs to a system" do
+    system = create_typed("SYSTEMS")
+    packs = 2.times.map { create_typed("PACK") }
+    packs.each { |pack| post attach_assembly_hangar_assembly_path(system), params: { child_id: pack.id } }
+    assert_equal [ system ], packs.map { |pack| pack.reload.parent }.uniq
+    get hangar_assembly_path(system)
+    packs.each { |pack| assert_select "td a", pack.serial_number }
+    get hangar_assemblies_path(node: "assembly-#{system.id}")
+    assert_select ".exds-hierarchy-roles .is-assigned", text: /Battery Pack × 2/
+    assert_select ".exds-hierarchy-overview strong", "1 / 5"
+    get forge_fdr_path(packs.first.serial_number)
+    assert_response :success
   end
 
   test "module connection keeps its identity while system membership is shown and preserved" do
@@ -57,7 +71,7 @@ class FdrSystemFlowTest < ActionDispatch::IntegrationTest
     assert_equal main.serial_number, identity["serial_number"]
     assert_equal system.serial_number, identity.dig("system", "serial_number")
     get hangar_assembly_path(system)
-    assert_select "td", text: "No current connection reported", count: 4
+    assert_select "td", text: "No current connection reported", count: 5
     assert_select "h2", "System membership history"
     delete detach_assembly_hangar_assembly_path(system, child_id: main.id)
     assert_redirected_to hangar_assembly_path(system)

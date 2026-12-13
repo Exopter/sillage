@@ -13,8 +13,8 @@
       <% if asset.notes.present? %><p><%= asset.notes %></p><% end %>
       <% if node.kind == "system" %>
         <% modules = @inventory.child_assemblies(node) %>
-        <div class="exds-hierarchy-overview"><div><strong><%= modules.size %> / 4</strong><span>Assigned module roles</span></div><div><strong><%= @inventory.part_count(node) %></strong><span>Parts across modules</span></div></div>
-        <div class="exds-hierarchy-roles"><% Assembly::FDR_MODULE_TYPES.each do |role| %><% assigned = modules.any? { |child| child.asset.fdr_component_type == role } %><span class="<%= assigned ? "is-assigned" : "is-missing" %>"><%= Assembly::FDR_COMPONENT_TYPES.fetch(role) %><%= " · Missing" unless assigned %></span><% end %></div>
+        <div class="exds-hierarchy-overview"><div><strong><%= modules.map { |child| child.asset.fdr_component_type }.uniq.size %> / <%= Assembly::FDR_MODULE_TYPES.size %></strong><span>Assigned module roles</span></div><div><strong><%= @inventory.part_count(node) %></strong><span>Parts across modules</span></div></div>
+        <div class="exds-hierarchy-roles"><% Assembly::FDR_MODULE_TYPES.each do |role| %><% count = modules.count { |child| child.asset.fdr_component_type == role }; assigned = count.positive? %><span class="<%= assigned ? "is-assigned" : "is-missing" %>"><%= Assembly::FDR_COMPONENT_TYPES.fetch(role) %><%= " · Missing" unless assigned %><%= " × #{count}" if count > 1 %></span><% end %></div>
         <p class="exds-hierarchy-help">Composition only. Serviceability is tracked separately.</p>
       <% end %>
       <dl>

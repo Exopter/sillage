@@ -7,6 +7,8 @@ module Forge
     # Firmware that only prints diagnostics on USB-C: no key and no name can be written.
     TEXT_ONLY_FIRMWARE = %r{\Av1_distributed/1\z}
 
+    PACK_DETAIL = "Battery Packs only talk to the other modules of their system.".freeze
+
     NEXT_ACTIONS = {
       seen: "connect the board over USB-C", registered: "connect the board over USB-C",
       key: "install the Sillage key over USB-C", named: "name the module",
@@ -42,11 +44,14 @@ module Forge
     def done_count = steps.count { |step| step.state == "done" }
 
     def summary
+      return "Ready" if complete? && pack?
       return "Limited by firmware: no key and no name on the board without USB-C control" if complete? && limited_by_firmware?
       return "Ready" if complete?
 
       "Next: #{NEXT_ACTIONS.fetch(next_step.key)}"
     end
+
+    def pack? = assembly&.fdr_pack? == true
 
     def text_only_firmware?
       controller&.last_seen_firmware.to_s.match?(TEXT_ONLY_FIRMWARE)
@@ -55,13 +60,13 @@ module Forge
     private
 
     def raw_steps
-      limited = text_only_firmware?
-      no_control = "Not available with this firmware. Flash a build with USB-C control to continue."
+      limited = text_only_firmware? || pack?
+      no_control = pack? ? PACK_DETAIL : "Not available with this firmware. Flash a build with USB-C control to continue."
       [
         [ :seen, "Seen by Sillage", controller&.last_identified_at.present?,
-          controller&.last_identified_at ? "#{[ controller.device_model, controller.last_seen_firmware ].compact_blank.join(' · ').presence || 'Board'}, last seen on #{controller.last_identified_at.to_date.to_fs(:long)}." : "Connect the board over USB-C." ],
+          controller&.last_identified_at ? "#{[ controller.device_model, controller.last_seen_firmware ].compact_blank.join(' · ').presence || 'Board'}, last seen on #{controller.last_identified_at.to_date.to_fs(:long)}." : pack? ? PACK_DETAIL : "Connect the board over USB-C.", pack? ],
         [ :registered, "Registered", controller.present?,
-          controller ? "Registered on #{controller.created_at.to_date.to_fs(:long)}." : "Created when the board first connects." ],
+          controller ? "Registered on #{controller.created_at.to_date.to_fs(:long)}." : pack? ? PACK_DETAIL : "Created when the board first connects.", pack? ],
         [ :key, "Sillage key installed", controller&.initialized? == true,
           if controller&.initialized? then "Installed on #{controller.fdr_auth_key_installed_at.to_date.to_fs(:long)}."
           elsif limited then no_control
@@ -71,6 +76,7 @@ module Forge
           assembly ? [ assembly.fdr_component_label, assembly.serial_number ].compact.join(" · ") : "Choose its type. Sillage generates the serial number." ],
         [ :name_on_board, "Name written to the board", name_confirmed?,
           if name_confirmed? then "The board answers as #{assembly.serial_number}."
+          elsif pack? then PACK_DETAIL
           elsif limited then "Not available with this firmware. Sillage uses the name; the board does not know it."
           else "Written automatically at the next authenticated USB-C connection."
           end, limited ],

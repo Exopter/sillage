@@ -46,9 +46,9 @@ class AssemblyHierarchyTest < ActionDispatch::IntegrationTest
 
   test "system detail counts nested parts without treating composition as serviceability" do
     get hangar_assemblies_path(node: "assembly-#{@system.id}")
-    assert_select ".exds-hierarchy-overview strong", text: "1 / 4"
+    assert_select ".exds-hierarchy-overview strong", text: "1 / 5"
     assert_select ".exds-hierarchy-overview strong", text: "1"
-    assert_select ".exds-hierarchy-roles .is-missing", count: 3
+    assert_select ".exds-hierarchy-roles .is-missing", count: 4
     assert_select "dt", text: "Aircraft"
     assert_select "dd", text: aircraft(:pilatus).registration
     assert_select "dd", text: "In preparation"

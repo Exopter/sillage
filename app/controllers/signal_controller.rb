@@ -41,7 +41,7 @@ class SignalController < ApplicationController
     @prepared_flights = Flight.visible_to(Current.user).where(status: "preparation").or(Flight.visible_to(Current.user).where(status: "logged").where.not(fdr_id: nil)).includes(:aircraft).recent
     @selected_flight = @prepared_flights.find { |flight| flight.id == params[:flight_id].to_i }
     @assignment_configurations = FdrFunctionalConfiguration.ordered
-    @assignable_assemblies = Assembly.not_retired.connectable_fdrs.includes(:fdr_functional_configuration,
+    @assignable_assemblies = Assembly.not_retired.connectable_fdrs.where("fdr_component_type IS DISTINCT FROM 'PACK'").includes(:fdr_functional_configuration,
       active_fdr_board_installation: :embedded_controller).ordered.reject(&:embedded_controller)
   end
 

@@ -85,6 +85,29 @@ class FdrSystemTest < ActiveSupport::TestCase
     assert_nil part.reload.assembly
   end
 
+  test "a system holds several Battery Packs beside its single modules" do
+    system = typed("SYSTEMS")
+    seat = typed("SEAT", parent: system)
+    packs = 2.times.map { typed("PACK", parent: system) }
+    assert_equal %w[EXOFDR-V2-PACK-01 EXOFDR-V2-PACK-02], packs.map(&:serial_number)
+    assert_equal "Battery Pack", packs.first.fdr_component_label
+    assert_equal [ *packs, seat ], system.reload.fdr_modules_at
+    assert_equal 3, system.system_memberships.active.count
+    assert_equal [ *packs, seat ], system.fdr_modules_at(Time.current)
+    assert_not typed("SEAT").update(parent: system)
+    assert_raises(ActiveRecord::RecordNotUnique) do
+      FdrSystemMembership.transaction(requires_new: true) do
+        system.system_memberships.create!(module_assembly: typed("SEAT"), component_type: "SEAT", installed_at: Time.current)
+      end
+    end
+    board = EmbeddedController.create!(device_id: "ECU-30EDA05635A4")
+    FdrIdentity::BindBoard.new(assembly: packs.first, controller: board).call
+    setup = Forge::ModuleSetup.new(assembly: packs.first, controller: board)
+    assert_equal "Ready", setup.summary
+    packs.first.update!(parent: nil)
+    assert_equal [ packs.last, seat ], system.reload.fdr_modules_at
+  end
+
   test "bench modules and lite need no system and signed names identify the device" do
     %w[SEAT CENTRAL AIRSPEED DISPLAY LITE].each_with_index do |role, index|
       mod = typed(role)

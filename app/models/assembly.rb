@@ -1,11 +1,13 @@
 class Assembly < ApplicationRecord
   include AssetIdentifiable
 
-  EXOFDR_SERIAL_PATTERN = /\AEXOFDR-(?:LITE-V1|V(?:\d+-(?:PERF|PCB)|(?:[2-9]|[1-9]\d+)-(?:SYSTEMS|SEAT|CENTRAL|AIRSPEED|DISPLAY|LITE)))-\d{2,}\z/
+  EXOFDR_SERIAL_PATTERN = /\AEXOFDR-(?:LITE-V1|V(?:\d+-(?:PERF|PCB)|(?:[2-9]|[1-9]\d+)-(?:SYSTEMS|SEAT|CENTRAL|AIRSPEED|DISPLAY|PACK|LITE)))-\d{2,}\z/
   ASSEMBLY_TYPES = [ "ExoFDR", "Parachute", "Exowing" ].freeze
   ASSEMBLY_METHODS = { "PERF" => "Perfboard", "PCB" => "PCB" }.freeze
-  FDR_COMPONENT_TYPES = { "SYSTEMS" => "Systems", "SEAT" => "Seat", "CENTRAL" => "Central", "AIRSPEED" => "AirSpeed", "DISPLAY" => "Display", "LITE" => "ExoFDR Lite V1" }.freeze
-  FDR_MODULE_TYPES = %w[SEAT CENTRAL AIRSPEED DISPLAY].freeze
+  FDR_COMPONENT_TYPES = { "SYSTEMS" => "Systems", "SEAT" => "Seat", "CENTRAL" => "Central", "AIRSPEED" => "AirSpeed", "DISPLAY" => "Display", "PACK" => "Battery Pack", "LITE" => "ExoFDR Lite V1" }.freeze
+  FDR_MODULE_TYPES = %w[SEAT CENTRAL AIRSPEED DISPLAY PACK].freeze
+  # A system holds one module of each type, and as many of these as it needs.
+  FDR_REPEATABLE_MODULE_TYPES = %w[PACK].freeze
   include FdrAssemblyHierarchy
   SERVICEABILITY_STATES = %w[in_preparation serviceable in_maintenance quarantined retired].freeze
 
