@@ -3,7 +3,8 @@ class FlightOperation < ApplicationRecord
   belongs_to :aircraft, optional: true
   belongs_to :checklist_version, optional: true
   has_one :flight_folder, dependent: :nullify
-  after_create :create_campaign_folder!, if: :created_by_id?
+  after_create :sync_campaign_folder!, if: :created_by_id?
+  after_update :sync_campaign_folder!, if: -> { saved_change_to_name? && flight_folder.present? }
   has_many :flights, dependent: :restrict_with_error
   validate { errors.add(:checklist_version, "must be published") if checklist_version&.draft? }
   before_create { self.checklist_version ||= ChecklistVersion.published.first }
@@ -29,9 +30,10 @@ class FlightOperation < ApplicationRecord
   scope :open, -> { where(closed_at: nil) }
   scope :ordered, -> { order(starts_on: :desc, id: :desc) }
 
-  def create_campaign_folder!
-    created_by.with_lock do
-      folders = FlightFolder.where(user: created_by)
+  def sync_campaign_folder!
+    folder = flight_folder || build_flight_folder(user: created_by)
+    folder.user.with_lock do
+      folders = FlightFolder.where(user: folder.user).where.not(id: folder.id)
       number = 1
       candidate = name.first(100).rstrip
       while folders.exists?([ "LOWER(name) = LOWER(?)", candidate ])
@@ -39,7 +41,7 @@ class FlightOperation < ApplicationRecord
         suffix = " (#{number})"
         candidate = name.first(100 - suffix.length).rstrip + suffix
       end
-      create_flight_folder!(user: created_by, name: candidate)
+      folder.update!(name: candidate)
     end
   end
 

@@ -160,6 +160,18 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     assert_select "#flight_folder_id option[selected][value=?]", folder.id.to_s
     post flights_path, params: { intent: "prepare", flight: { flight_operation_id: campaign.id, flown_on: Date.current } }
     assert_equal folder, campaign.flights.sole.folder
+
+    patch flight_operation_path(campaign), params: { flight_operation: { name: "Winter campaign" } }
+    assert_redirected_to flight_operation_path(campaign)
+    assert_equal "Winter campaign", folder.reload.name
+    assert_equal folder, campaign.reload.flights.sole.folder
+
+    campaign.update!(name: "WINTER CAMPAIGN")
+    assert_equal "WINTER CAMPAIGN", folder.reload.name
+    campaign.update!(name: "First flights (2)")
+    assert_equal "First flights (2) (2)", folder.reload.name
+    campaign.update!(name: "A" * 150)
+    assert_equal "A" * 100, folder.reload.name
   end
 
   test "crew offers unique accounts only while the operation is open" do
