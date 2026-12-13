@@ -1,0 +1,25 @@
+<% pilot = operation.pilot || Current.user %>
+<dialog id="prepare-flight" class="workspace-dialog" aria-labelledby="prepare-flight-title">
+  <div class="workspace-dialog-head">
+    <h3 id="prepare-flight-title">Prepare new flight</h3>
+    <button type="button" class="exds-iconbtn exds-iconbtn--ghost" aria-label="Close flight preparation" data-action="operation-live#closeDialog"><%= sillage_icon "x", size: 18 %></button>
+  </div>
+  <div class="workspace-dialog-section">
+    <div id="prepare-flight-errors" role="alert"></div>
+    <%= form_with scope: :flight, url: prepare_flight_operation_path(operation), class: "workspace-form", data: { controller: "flight-operation" } do |form| %>
+      <p class="workspace-muted"><%= operation.name %> · <%= operation.aircraft.display_name %></p>
+      <div class="workspace-form-grid">
+        <label><span>Pilot</span><%= text_field_tag nil, pilot.full_name || pilot.email_address, disabled: true %></label>
+        <label><span>Location</span><%= text_field_tag nil, operation.location, disabled: true %></label>
+        <label><span data-date-label>Date (optional)</span><%= form.date_field :flown_on, data: { optional: true }, min: operation.starts_on, max: operation.ends_on, value: operation.today.clamp(operation.starts_on, operation.ends_on), autofocus: true %></label>
+        <label><span>Time · <%= operation.time_zone %> (optional)</span><%= form.time_field :flown_at %></label>
+        <label class="is-wide"><span>Description (optional)</span><%= form.text_field :description %></label>
+        <label class="is-wide"><span>Comment (optional)</span><%= form.text_area :initial_comment, rows: 3, maxlength: FlightComment::MAX_LENGTH %></label>
+      </div>
+      <div class="operations-form-actions">
+        <button type="button" class="button-secondary exds-btn exds-btn--secondary" data-action="operation-live#closeDialog">Cancel</button>
+        <%= form.submit "Prepare flight", class: "button-primary exds-btn exds-btn--primary" %>
+      </div>
+    <% end %>
+  </div>
+</dialog>

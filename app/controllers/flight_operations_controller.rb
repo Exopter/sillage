@@ -1,7 +1,7 @@
 # Test flight operations: prepared here, flown with the mobile app, followed and debriefed here.
 class FlightOperationsController < ApplicationController
   before_action :set_operation, except: %i[index new create]
-  before_action :require_open_operation, only: %i[edit update crew approve release]
+  before_action :require_open_operation, only: %i[edit update crew approve release prepare]
 
   def index
     @operations = FlightOperation.includes(:aircraft, :test_flights).ordered
@@ -27,6 +27,27 @@ class FlightOperationsController < ApplicationController
       @available_checklist = latest if latest && latest.id != @operation.checklist_version_id
     end
     no_store
+  end
+
+  def prepare
+    attributes = params.require(:flight).permit(:flown_on, :flown_at, :description, :initial_comment)
+    flight = Current.user.flights.new(attributes.merge(status: "preparation", environment: "sky"))
+    @operation.record do
+      flight.flight_operation = @operation
+      flight.folder = FlightFolder.contributable_to(Current.user).find_by(flight_operation: @operation)
+      flight.save!
+      flight.capture_configuration!
+    end
+    redirect_to flight_operation_path(@operation, anchor: "flights"), status: :see_other, notice: "#{flight.code} prepared."
+  rescue ActiveRecord::RecordInvalid => error
+    message = error.record.errors.full_messages.to_sentence
+    respond_to do |format|
+      format.turbo_stream do
+        render turbo_stream: turbo_stream.update("prepare-flight-errors", helpers.tag.div(message, class: "workspace-errors")),
+          status: :unprocessable_entity
+      end
+      format.html { redirect_to_operation(alert: message) }
+    end
   end
 
   def checklist

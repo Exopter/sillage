@@ -146,6 +146,34 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     assert_equal moved, ChecklistVersion.drafts.sole.phase("flight_1")["items"][1]["id"]
   end
 
+  test "prepare a flight inside the campaign and keep invalid input in the dialog" do
+    campaign = FlightOperation.create!(name: "Flight preparation", starts_on: Date.current, ends_on: Date.tomorrow,
+      location: "Zone", aircraft: @wing, mothership: "Carrier", created_by: @user)
+    path = prepare_flight_operation_path(campaign)
+    get flight_operation_path(campaign)
+    assert_select "#flights button[aria-controls=prepare-flight]", text: /Prepare new flight/
+    assert_select "#prepare-flight form[action=?] input[type=date][min=?][max=?]", path, Date.current.iso8601, Date.tomorrow.iso8601
+    assert_no_difference "Flight.count" do
+      post path, params: { flight: { flown_on: Date.yesterday } }, headers: { "Accept" => "text/vnd.turbo-stream.html" }
+      assert_response :unprocessable_entity
+      assert_select "turbo-stream[target=prepare-flight-errors]"
+    end
+    post path, params: { flight: { flown_on: Date.current, flown_at: "11:23", description: "Survey", status: "live", location: "Other" } }
+    assert_redirected_to flight_operation_path(campaign, anchor: "flights")
+    flight = campaign.flights.sole
+    assert_equal [ "preparation", "Zone", @wing, campaign.flight_folder ], [ flight.status, flight.location, flight.aircraft, flight.folder ]
+    follow_redirect!
+    assert_select "#flights .workspace-status", text: "Preparation"
+    assert_select "#flights small", text: /11:23/
+    assert_select "#flights a[href=?] svg", checklist_flight_operation_path(campaign, flight_id: flight.id)
+    campaign.update!(closed_at: Time.current)
+    get flight_operation_path(campaign)
+    assert_select "#prepare-flight", count: 0
+    assert_no_difference "Flight.count" do
+      post path, params: { flight: { flown_on: Date.current } }
+    end
+  end
+
   test "campaigns create distinct private folders and default new flights to them" do
     get flight_operations_path
     assert_select ".exds-tab[aria-current=page]", "Campaigns"
@@ -155,7 +183,7 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     assert_equal [ @user, "First flights", "private" ], [ folder.user, folder.name, folder.visibility ]
     assert_equal "First flights (2)", FlightOperation.create!(**attributes, created_by: @user).flight_folder.name
     get flight_operation_path(campaign)
-    assert_select "#flights a[href=?]", flights_path(folder: folder.id), text: "Open folder"
+    assert_select "#flights .workspace-panel-header a[href=?][aria-label='Open folder'] svg", flights_path(folder: folder.id)
     get new_flight_path(intent: "prepare", flight_operation_id: campaign.id)
     assert_select "#flight_folder_id option[selected][value=?]", folder.id.to_s
     post flights_path, params: { intent: "prepare", flight: { flight_operation_id: campaign.id, flown_on: Date.current } }

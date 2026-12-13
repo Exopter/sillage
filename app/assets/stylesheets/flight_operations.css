@@ -341,7 +341,8 @@ details[open] > summary > .flight-operation-chevron { transform: rotate(180deg);
   overflow-wrap: anywhere;
 }
 .campaign-overview > section + section { border-inline-start: 1px solid var(--border-rule); }
-.campaign-overview .workspace-panel-header {
+.campaign-overview .workspace-panel-header,
+.flight-operation #flights .workspace-panel-header {
   min-height: 36px;
   margin-bottom: var(--sp-2);
   align-items: center;
@@ -349,6 +350,8 @@ details[open] > summary > .flight-operation-chevron { transform: rotate(180deg);
   flex-wrap: wrap;
   gap: var(--sp-2);
 }
+.flight-operation #flights li.flight-operation-line { flex-wrap: nowrap; overflow-wrap: anywhere; }
+.flight-operation #flights .flight-operation-line > .exds-iconbtn { flex: none; }
 .campaign-overview .crew-header button { margin-inline-end: calc(-1 * var(--sp-2)); }
 .campaign-roster {
   display: grid;

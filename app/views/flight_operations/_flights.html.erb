@@ -1,14 +1,19 @@
-<% other_flights = operation.flights.visible_to(Current.user).where.missing(:test_flight).order(flown_on: :desc).to_a %>
+<% other_flights = operation.flights.visible_to(Current.user).where.missing(:test_flight).includes(:pilot).order(flown_on: :desc, flown_at: :desc, id: :desc).to_a %>
 <section class="workspace-panel" id="flights">
-  <div class="workspace-panel-header"><h2>Flights</h2><span><%= operation.test_flights.size + other_flights.size %></span></div>
-  <div class="workspace-actions">
-    <% if !operation.closed? && operation.aircraft %>
-      <%= link_to "Prepare flight", new_flight_path(intent: "prepare", flight_operation_id: operation.id), class: "button-secondary exds-btn exds-btn--secondary" %>
-    <% end %>
+  <div class="workspace-panel-header">
+    <h2>Flights · <%= operation.test_flights.size + other_flights.size %></h2>
     <% if operation.flight_folder&.visible_to?(Current.user) %>
-      <%= link_to "Open folder", flights_path(folder: operation.flight_folder.id), class: "button-secondary exds-btn exds-btn--secondary" %>
+      <%= link_to flights_path(folder: operation.flight_folder.id), class: "exds-iconbtn exds-iconbtn--ghost", title: "Open folder", aria: { label: "Open folder" } do %>
+        <%= sillage_icon "folder", size: 18 %>
+      <% end %>
     <% end %>
   </div>
+  <% if !operation.closed? && operation.aircraft %>
+    <button type="button" class="button-secondary exds-btn exds-btn--secondary exds-btn--sm" aria-haspopup="dialog" aria-controls="prepare-flight" data-action="operation-live#openDialog">
+      <%= sillage_icon "plus", size: 16 %> Prepare new flight
+    </button>
+    <%= render "prepare_flight", operation: %>
+  <% end %>
   <% if operation.test_flights.any? || other_flights.any? %>
     <ul class="flight-operation-lines">
       <% operation.test_flights.sort_by(&:started_at).reverse_each do |flight| %>
@@ -21,8 +26,18 @@
       <% end %>
       <% other_flights.each do |flight| %>
         <li class="flight-operation-line">
-          <span class="flight-operation-heading"><strong><%= link_to flight.code, flight_path(flight) %></strong><small><%= [flight.flown_on, flight.description].compact_blank.join(" · ") %></small></span>
-          <%= link_to "Checklist", checklist_flight_operation_path(operation, flight_id: flight.id), class: "button-secondary exds-btn exds-btn--secondary" %>
+          <span class="flight-operation-heading">
+            <span class="workspace-actions">
+              <strong><%= link_to flight.code, flight_path(flight) %></strong>
+              <span class="workspace-status <%= "is-live" if flight.live? %>"><%= flight.status.humanize %></span>
+            </span>
+            <small><%= flight.display_flown_on ? logbook_date(flight) : "Unscheduled" %><% if flight.pilot %> · <%= flight.pilot.full_name || flight.pilot.email_address %><% end %></small>
+            <% if flight.display_description %><small><%= flight.display_description %></small><% end %>
+          </span>
+          <%= link_to checklist_flight_operation_path(operation, flight_id: flight.id), class: "exds-iconbtn exds-iconbtn--ghost",
+                title: "Checklist", aria: { label: "Checklist for #{flight.code}" } do %>
+            <%= sillage_icon "list-checks", size: 18 %>
+          <% end %>
         </li>
       <% end %>
     </ul>

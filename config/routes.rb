@@ -222,6 +222,7 @@ Rails.application.routes.draw do
       get :checklist
       patch :crew
       post :approve
+      post :prepare, path: "prepare-flight"
       patch :update_checklist, path: "checklist-version"
       post :release
       patch :close
