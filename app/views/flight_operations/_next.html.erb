@@ -31,7 +31,12 @@
   <% end %>
   <section class="workspace-panel flight-operation-next">
     <div><span class="section-eyebrow">Next, before F<%= operation.next_number %></span><h2><%= title %></h2><p><%= detail %></p></div>
-    <a href="#<%= anchor %>" class="button-primary exds-btn exds-btn--primary" data-action="operation-live#reveal"><%= action %></a>
+    <% if anchor == "procedures" %>
+      <%= link_to action, procedures_flight_operation_path(operation), class: "button-primary exds-btn exds-btn--primary",
+            aria: { haspopup: "dialog", controls: "checklist-reader" }, data: { action: "operation-live#openDialog" } %>
+    <% else %>
+      <a href="#<%= anchor %>" class="button-primary exds-btn exds-btn--primary" data-action="operation-live#reveal"><%= action %></a>
+    <% end %>
   </section>
 <% end %>
 <% if operation.seat_mismatch? %>

@@ -40,6 +40,22 @@ export default class extends Controller {
     clearInterval(this.timer)
   }
 
+  /** @param {MouseEvent} event */
+  openDialog(event) {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+    const trigger = /** @type {HTMLElement} */ (event.currentTarget)
+    const dialog = document.getElementById(trigger.getAttribute("aria-controls") || "")
+    if (!(dialog instanceof HTMLDialogElement)) return
+    event.preventDefault()
+    dialog.showModal()
+  }
+
+  /** @param {Event} event */
+  closeDialog(event) {
+    const button = /** @type {HTMLElement} */ (event.currentTarget)
+    button.closest("dialog")?.close()
+  }
+
   /** @param {Event} event */
   reveal(event) {
     const link = /** @type {HTMLAnchorElement} */ (event.currentTarget)
@@ -65,7 +81,7 @@ export default class extends Controller {
   }
 
   isBusy() {
-    return this.submitting || [...(this.dirty ?? [])].some((field) => field.isConnected)
+    return this.submitting || this.element.querySelector("dialog[open]") || [...(this.dirty ?? [])].some((field) => field.isConnected)
   }
 
   async check() {

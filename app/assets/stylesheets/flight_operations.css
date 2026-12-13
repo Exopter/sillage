@@ -172,6 +172,26 @@ details[open] > summary > .flight-operation-chevron { transform: rotate(180deg);
   .checklist-sort-handle { width: 44px; }
 }
 
+.checklist-approval, .checklist-reader-link {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+.checklist-reader-link { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.checklist-reader-link > svg { flex: none; color: var(--text-muted); }
+.checklist-reader-link strong { text-decoration: underline; text-underline-offset: 3px; }
+.checklist-approval > button { flex: none; }
+#confirm-approval .button_to button { width: 100%; }
+.checklist-reader { width: min(820px, calc(100vw - 32px)); overscroll-behavior: contain; }
+.checklist-reader .workspace-dialog-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface-card);
+  align-items: center;
+}
+.checklist-reader .workspace-panel { border: 0; box-shadow: none; margin: 0; }
+.checklist-reader .workspace-panel + .workspace-panel { border-top: 1px solid var(--border-rule); }
 .flight-operation-lines { margin: 0; padding: 0; list-style: none; }
 .flight-operation-lines > li + li { border-top: 1px solid var(--border-rule); }
 

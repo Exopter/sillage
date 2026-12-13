@@ -14,7 +14,7 @@
       <p><%= [ operation_dates(@operation), @operation.location, @operation.aircraft&.display_name, ("Mothership · #{@operation.mothership}" if @operation.mothership.present?), @operation.checklist.label ].compact.join(" · ") %></p>
     </div>
     <div class="workspace-actions">
-      <%= link_to "Check-lists", procedures_flight_operation_path(@operation), class: "button-secondary exds-btn exds-btn--secondary" %>
+      <%= link_to "Check-lists", procedures_flight_operation_path(@operation), aria: { haspopup: "dialog", controls: "checklist-reader" }, data: { action: "operation-live#openDialog" }, class: "button-secondary exds-btn exds-btn--secondary" %>
       <%= link_to "Edit", edit_flight_operation_path(@operation), class: "button-secondary exds-btn exds-btn--secondary" if open %>
       <% if open %>
         <%= button_to "Close", close_flight_operation_path(@operation), method: :patch, class: "button-secondary exds-btn exds-btn--secondary",

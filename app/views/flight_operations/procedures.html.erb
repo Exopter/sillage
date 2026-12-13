@@ -2,25 +2,27 @@
 <section class="flight-operation is-reading">
   <%= link_to @operation.name, flight_operation_path(@operation), class: "exds-back-link" %>
   <header class="exds-page-header"><h1>Checklists <%= @operation.checklist.label %></h1></header>
-  <% @operation.checklist.phases.each do |entry| %>
-    <% phase = FlightProcedures::PHASES[entry["key"].delete_prefix("flight_").to_i] || {} %>
-    <section class="workspace-panel">
-      <div class="workspace-panel-header"><h2><%= @operation.checklist.title(entry) %></h2></div>
-      <p class="workspace-muted"><%= entry["scope"] || phase["scope"] %></p>
-      <% grouped = @operation.checklist.french? || entry["sections"] %>
-      <% groups = grouped ? ChecklistLayout.new(entry).groups : entry["items"].chunk { |item| item["block"] || "custom" } %>
-      <% groups.each do |id, items| %>
-        <% block = FlightProcedures::BLOCKS[grouped ? items.first&.dig("block") : id] || { "title" => "Checklist" } %>
-        <div class="flight-operation-block">
-          <% if grouped %>
-            <% if id %><h3><%= id %></h3><% end %>
-          <% else %>
-            <h3><%= block["title"] %></h3>
-          <% end %>
-          <% if block["openNote"].present? %><p class="flight-operation-note">Open note: <%= block["openNote"] %></p><% end %>
-          <dl><% items.each do |item| %><div><dt><%= item["title"] %></dt><dd><%= checklist_detail(item) %><span class="flight-operation-note"><%= [*checklist_metadata(@operation.checklist, item), ChecklistVersion::SOURCES[item["source"]]].compact.join(" · ") %></span><% if item["openNote"].present? %><span class="flight-operation-note">Open note: <%= item["openNote"] %></span><% end %></dd></div><% end %></dl>
-        </div>
-      <% end %>
-    </section>
+  <%= turbo_frame_tag "checklist-content" do %>
+    <% @operation.checklist.phases.each do |entry| %>
+      <% phase = FlightProcedures::PHASES[entry["key"].delete_prefix("flight_").to_i] || {} %>
+      <section class="workspace-panel">
+        <div class="workspace-panel-header"><h2><%= @operation.checklist.title(entry) %></h2></div>
+        <p class="workspace-muted"><%= entry["scope"] || phase["scope"] %></p>
+        <% grouped = @operation.checklist.french? || entry["sections"] %>
+        <% groups = grouped ? ChecklistLayout.new(entry).groups : entry["items"].chunk { |item| item["block"] || "custom" } %>
+        <% groups.each do |id, items| %>
+          <% block = FlightProcedures::BLOCKS[grouped ? items.first&.dig("block") : id] || { "title" => "Checklist" } %>
+          <div class="flight-operation-block">
+            <% if grouped %>
+              <% if id %><h3><%= id %></h3><% end %>
+            <% else %>
+              <h3><%= block["title"] %></h3>
+            <% end %>
+            <% if block["openNote"].present? %><p class="flight-operation-note">Open note: <%= block["openNote"] %></p><% end %>
+            <dl><% items.each do |item| %><div><dt><%= item["title"] %></dt><dd><%= checklist_detail(item) %><span class="flight-operation-note"><%= [*checklist_metadata(@operation.checklist, item), ChecklistVersion::SOURCES[item["source"]]].compact.join(" · ") %></span><% if item["openNote"].present? %><span class="flight-operation-note">Open note: <%= item["openNote"] %></span><% end %></dd></div><% end %></dl>
+          </div>
+        <% end %>
+      </section>
+    <% end %>
   <% end %>
 </section>

@@ -204,7 +204,11 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     operator = operation.crew_members.create!(role: "flightOperator", name: @user.full_name)
     path = approve_flight_operation_path(operation)
     get flight_operation_path(operation)
-    assert_select "#procedures button", count: 0
+    assert_select "#procedures button, #confirm-approval", count: 0
+    assert_select "#procedures a[aria-controls=checklist-reader]", count: 1
+    assert_select "#checklist-reader turbo-frame[src=?]", procedures_flight_operation_path(operation)
+    get procedures_flight_operation_path(operation)
+    assert_select "turbo-frame#checklist-content .workspace-panel", count: operation.checklist.phases.size
     post path, params: { document: "Check-list" }
     assert_response :forbidden
     assert_empty operation.procedure_approvals
@@ -212,7 +216,9 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     operator.destroy!
     pilot = operation.crew_members.create!(role: "pilot", name: @user.full_name)
     get flight_operation_path(operation)
-    assert_select "#procedures button", text: "Approve"
+    assert_select "#procedures button[type=button][aria-controls=confirm-approval]", text: "Approve"
+    assert_select "#confirm-approval form[action=?] button", path, text: "Confirm approval"
+    assert_select "#confirm-approval button[autofocus]", text: "Cancel"
     post path, params: { document: "Check-list" }
     assert_equal @user, operation.reload.approval_of("Check-list").recorded_by
 
