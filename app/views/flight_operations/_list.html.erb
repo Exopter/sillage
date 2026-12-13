@@ -2,6 +2,7 @@
 <% flight = local_assigns[:flight] %>
 <% phase = operation.checklist.phase(list) %>
 <% items = phase["items"] %>
+<% crew = operation.crew_names %>
 <% checks = operation.checks_for(list, day, flight:) %>
 <% done = items.count { |item| checks.key?(item["id"]) } %>
 <details class="workspace-panel flight-operation-section" id="<%= list %>" <%= "open" if expanded %>>
@@ -20,10 +21,11 @@
       <% end %>
       <% check = checks[item["id"]] %>
       <% owner = FlightOperationCrewMember.owner(item["owner"]) %>
-      <% role, mode = checklist_metadata(operation.checklist, item) %>
+      <% role = checklist_metadata(operation.checklist, item).first %>
       <% supervised = item["mode"] == "supervised" %>
       <% suggestion = operation.suggested_value(item) unless check %>
-      <% metadata = [ role, operation.crew_names[owner] || (operation.checklist.french? ? "Non attribué" : "Unassigned"), mode, ChecklistVersion::SOURCES[item["source"]] ].compact.join(" · ") %>
+      <% name = crew[owner] || (operation.checklist.french? ? "Non attribué" : "Unassigned") %>
+      <% metadata = "#{role} (#{name})" %>
       <li class="flight-operation-line">
         <% if check %>
           <% skipped = check.skipped_reason.present? %>

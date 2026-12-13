@@ -30,7 +30,9 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     get checklist_configuration_path(phase: "flight_4", version: "latest")
     assert_select "#phases a", count: 6
     assert_select "#phase-checklist h2", "Phase 00 · Équipement pilote"
+    campaign.crew_members.create!(role: "pilot", name: @user.full_name)
     get flight_operation_path(campaign)
+    assert_select "#phase_00 .flight-operation-line small", text: "Pilote (#{@user.full_name})", count: 20
     assert_select "#phase_0 summary", text: /Mise en place du matin/
     get procedures_flight_operation_path(campaign)
     assert_select "h3", "Conditions initiales"
