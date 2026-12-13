@@ -1,4 +1,5 @@
 <% content_for :title, "Operations" %>
+<% groups = @operations.group_by { |operation| operation.closed? ? "Closed" : operation.today < operation.starts_on ? "Upcoming" : "Open now" } %>
 <section class="flight-operation">
   <%= render "flight_operations/tabs" if can_manage_operations? %>
   <header class="exds-page-header">
@@ -7,22 +8,33 @@
   </header>
   <% if @operations.any? %>
     <% directory = FlightOperations::People.new(@operations, signatures: false) %>
-    <div class="flight-operation-cards">
-      <% @operations.each do |operation| %>
-        <%= link_to flight_operation_path(operation), class: "workspace-panel flight-operation-card" do %>
-          <span class="section-eyebrow"><%= operation_dates(operation) %></span>
-          <strong><%= operation.name %></strong>
-          <span class="workspace-muted"><%= [ operation.location, operation.aircraft&.registration, operation.mothership ].compact_blank.join(" · ") %></span>
-          <span class="flight-operation-card-foot">
-            <span><%= pluralize(operation.test_flights.size + @linked_counts.fetch(operation.id, 0), "flight") %></span>
-            <% people = operation.crew_members.sort_by { |member| FlightOperationCrewMember::LOG_ROLES.keys.index(member.role) }.map { |member| PeopleHelper::Person.new(member.name, directory.find(member.name, id: member.user_id)) } +
-                 operation.team.map { |member| person_for(member) } %>
-            <%= people_stack(people) if people.any? %>
-            <span class="workspace-status <%= "is-available" unless operation.closed? %>"><%= operation.closed? ? "Closed" : "Open" %></span>
-          </span>
+    <% [ "Open now", "Upcoming", "Closed" ].each do |group| %>
+      <% next unless (operations = groups[group]) %>
+      <h2 class="section-eyebrow campaign-group"><%= group %> · <%= operations.size %></h2>
+      <div class="flight-operation-cards">
+        <% operations.each do |operation| %>
+          <% status, tone = operation_status(operation) %>
+          <%= link_to flight_operation_path(operation), class: "workspace-panel flight-operation-card" do %>
+            <span class="campaign-title"><strong><%= operation.name %></strong><span class="workspace-status <%= tone %>"><%= status %></span></span>
+            <span class="workspace-muted"><%= [ operation_dates(operation), operation.location, operation.aircraft&.registration, operation.mothership ].compact_blank.join(" · ") %></span>
+            <% unless operation.closed? %>
+              <% gates = operation.gates %>
+              <% steps = operation_readiness(operation, operation.prerequisites) %>
+              <span class="campaign-segments" role="img" aria-label="<%= steps.count { |step| step[:done] } %> of <%= steps.size %> prerequisites met">
+                <% steps.each do |step| %><span class="<%= class_names("is-done": step[:done], "is-current": step[:current] && gates.first == step[:key]) %>"></span><% end %>
+              </span>
+            <% end %>
+            <span class="flight-operation-card-foot">
+              <span><%= operation.closed? ? "Records kept" : operation_next_step(gates) %></span>
+              <% people = operation.crew_members.sort_by { |member| FlightOperationCrewMember::LOG_ROLES.keys.index(member.role) }.map { |member| PeopleHelper::Person.new(member.name, directory.find(member.name, id: member.user_id)) } +
+                   operation.team.map { |member| person_for(member) } %>
+              <%= people_stack(people) if people.any? %>
+              <span><%= pluralize(operation.test_flights.size + @linked_counts.fetch(operation.id, 0), "flight") %></span>
+            </span>
+          <% end %>
         <% end %>
-      <% end %>
-    </div>
+      </div>
+    <% end %>
   <% else %>
     <div class="workspace-empty">No campaigns yet. <%= link_to "Create the first one", new_flight_operation_path %> to prepare its crew, lists and flights.</div>
   <% end %>

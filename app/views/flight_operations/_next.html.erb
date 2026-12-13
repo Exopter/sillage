@@ -1,15 +1,15 @@
 <%# The one thing to do now. %>
 <% active = operation.active_flight %>
 <% if operation.closed? %>
-  <section class="workspace-panel flight-operation-next">
+  <div class="flight-operation-next">
     <div><span class="section-eyebrow">Closed</span><h2><%= pluralize(operation.flight_count(Current.user), "flight") %> linked</h2><p>The records stay here.<%= " Reopen the operation to add to them." if can_manage_operations? %></p></div>
-  </section>
+  </div>
 <% elsif active %>
   <% state = active.state %>
   <% block = active.current_block(state) %>
   <% detail = "The next flight waits for this debrief." if state.ended? %>
   <% detail ||= block ? "Next: #{block["title"]}" : "Started at #{operation_clock(operation, active.started_at)}" %>
-  <section class="workspace-panel flight-operation-next <%= state.ended? ? "is-attention" : "is-live" %>">
+  <div class="flight-operation-next <%= state.ended? ? "is-attention" : "is-live" %>">
     <div>
       <span class="section-eyebrow"><%= state.ended? ? "After #{active.title}" : "In progress" %></span>
       <h2><%= state.ended? ? "Debrief #{active.title}" : "#{active.title} · #{FlightProcedures::PHASES.dig(state.phase, "name")}" %></h2>
@@ -17,12 +17,12 @@
     </div>
     <%= link_to !state.ended? ? "Follow the flight" : can_manage_operations? ? "Write the debrief" : "View the flight", flight_operation_test_flight_path(operation, active), class: "button-primary exds-btn exds-btn--primary" %>
     <%= render("test_flights/phases", state:) unless state.ended? %>
-  </section>
+  </div>
 <% elsif gates.empty? %>
-  <section class="workspace-panel flight-operation-next is-ready">
-    <div><span class="section-eyebrow">Campaign</span><h2>Campaign prerequisites complete</h2><p>Check each flight’s progress in its checklist.</p></div>
+  <div class="flight-operation-next is-ready">
+    <div><span class="section-eyebrow">Ready</span><h2>Campaign prerequisites complete</h2><p>Check each flight’s progress in its checklist.</p></div>
     <%= link_to "View flights", "#flights", class: "button-secondary exds-btn exds-btn--secondary" %>
-  </section>
+  </div>
 <% else %>
   <% title, detail, action, anchor = FlightOperationsHelper::GATES.fetch(gates.first) %>
   <% if ChecklistVersion::PREPARATION.key?(anchor) %>
@@ -31,8 +31,8 @@
     <% title = phase["name"] if operation.checklist.french? %>
     <% action = operation.checklist.title(phase) %>
   <% end %>
-  <section class="workspace-panel flight-operation-next">
-    <div><span class="section-eyebrow">Next, before F<%= operation.next_number %></span><h2><%= title %></h2><p><%= detail %></p></div>
+  <div class="flight-operation-next">
+    <div><span class="section-eyebrow">Next</span><h2><%= title %></h2><p><%= detail %></p></div>
     <% if (waiting_for = gate_waiting_for(operation, gates.first)).any? %>
       <button type="button" class="button-secondary exds-btn exds-btn--secondary" disabled>Waiting for <%= waiting_for.one? ? person_tag(waiting_for.first) : people_stack(waiting_for) %></button>
     <% elsif !can_manage_operations? %>
@@ -45,9 +45,5 @@
     <% else %>
       <a href="#<%= anchor %>" class="button-primary exds-btn exds-btn--primary" data-action="operation-live#reveal"><%= action %></a>
     <% end %>
-  </section>
-<% end %>
-<% if operation.seat_mismatch? %>
-  <div class="flight-operation-notice is-caution" role="status"><%= sillage_icon "triangle-alert", size: 18 %>
-    <span><strong>Seat settings differ.</strong> The pilot flies with <%= operation.pilot_seat_setting %>, the wing is set to <%= operation.current_release.seat_setting %>.</span></div>
+  </div>
 <% end %>

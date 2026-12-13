@@ -1,0 +1,33 @@
+<%# Where the campaign stands before its next flight, and the one thing to do now. %>
+<% if operation.closed? || operation.active_flight %>
+  <section class="workspace-panel campaign-readiness">
+    <%= render "next", operation:, gates: %>
+  </section>
+<% else %>
+  <% steps = operation_readiness(operation, gates) %>
+  <section class="workspace-panel campaign-readiness" aria-label="Readiness">
+    <div class="campaign-readiness-head">
+      <span class="section-eyebrow">Readiness · before F<%= operation.next_number %></span>
+      <strong><%= steps.count { |step| step[:done] } %> of <%= steps.size %> prerequisites met</strong>
+    </div>
+    <ol class="campaign-rail">
+      <% steps.each_with_index do |step, index| %>
+        <li class="<%= class_names("is-done": step[:done], "is-current": step[:current]) %>" <%= "aria-current=step" if step[:current] %>>
+          <a href="#<%= step[:key] %>" <%= "data-action=operation-live#reveal" if ChecklistVersion::PREPARATION.key?(step[:key]) %>>
+            <span class="campaign-rail-mark">
+              <span class="flight-operation-tick <%= "is-done" if step[:done] %>"><%= step[:done] ? sillage_icon("check", size: 14) : index + 1 %></span>
+            </span>
+            <strong><%= step[:label] %></strong>
+            <small><%= step[:detail] %></small>
+            <% if step[:note] %><small><%= step[:note] %></small><% end %>
+          </a>
+        </li>
+      <% end %>
+    </ol>
+    <%= render "next", operation:, gates: %>
+  </section>
+<% end %>
+<% if operation.seat_mismatch? %>
+  <div class="flight-operation-notice is-caution" role="status"><%= sillage_icon "triangle-alert", size: 18 %>
+    <span><strong>Seat settings differ.</strong> The pilot flies with <%= operation.pilot_seat_setting %>, the wing is set to <%= operation.current_release.seat_setting %>.</span></div>
+<% end %>
