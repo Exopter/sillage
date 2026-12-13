@@ -44,7 +44,6 @@
               when "phase_0" then "Once at the start of each local day, shared by every flight that day."
               else "A fresh checklist for each flight, from Park through Debrief."
             end %></p>
-            <% if @phase["warning"] %><p class="flight-operation-notice is-caution"><%= @phase["warning"] %></p><% end %>
             <% sortable = @editable && @phase["items"].size > 1 %>
             <ul class="flight-operation-lines" data-controller="<%= "checklist-sort" if sortable %>"
                 data-phase="<%= @phase["key"] %>" data-revision="<%= @version.revision %>" data-url="<%= checklist_configuration_path %>">
