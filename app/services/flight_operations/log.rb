@@ -64,7 +64,7 @@ module FlightOperations
     end
 
     def apply_crew(crew)
-      names = crew.slice(*FlightOperationCrewMember::ROLES.keys).transform_values { |name| name.to_s.squish }.compact_blank
+      names = crew.slice(*FlightOperationCrewMember::LOG_ROLES.keys).transform_values { |name| name.to_s.squish }.compact_blank
       @operation.crew_members.where.not(role: names.keys).destroy_all
       names.each { |role, name| @operation.crew_members.find_or_initialize_by(role:).update!(name:) }
     end
@@ -110,7 +110,7 @@ module FlightOperations
         number = @operation.test_flights.maximum(:number).to_i + 1 if @operation.test_flights.exists?(number:)
         flight.assign_attributes(number:, started_at: time(document["startedAt"]), checklist_version: document["checklistVersion"],
           emergency_version: document["emergencyVersion"], seat_setting: text(document, "seatSetting"),
-          crew: document.fetch("crew").slice(*FlightOperationCrewMember::ROLES.keys).transform_values(&:to_s), recorded_by: user)
+          crew: document.fetch("crew").slice(*FlightOperationCrewMember::LOG_ROLES.keys).transform_values(&:to_s), recorded_by: user)
       end
       flight.update!(items: integers(document.fetch("testItems")))
       apply_actions(flight, list(document, "actions"), user)

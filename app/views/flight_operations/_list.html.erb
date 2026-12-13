@@ -15,10 +15,11 @@
     <% if items.empty? %><li class="flight-operation-line">No items configured for this phase.</li><% end %>
     <% items.each do |item| %>
       <% check = checks[item["id"]] %>
-      <% role = FlightOperationCrewMember::ROLES.fetch(item["owner"]) %>
+      <% owner = FlightOperationCrewMember.owner(item["owner"]) %>
+      <% role = FlightOperationCrewMember::ROLES.fetch(owner) %>
       <% supervised = item["mode"] == "supervised" %>
       <% suggestion = operation.suggested_value(item) unless check %>
-      <% metadata = [ role, operation.crew_names[item["owner"]] || "Unassigned", item["mode"].capitalize, ChecklistVersion::SOURCES[item["source"]] ].compact.join(" · ") %>
+      <% metadata = [ role, operation.crew_names[owner] || "Unassigned", item["mode"].capitalize, ChecklistVersion::SOURCES[item["source"]] ].compact.join(" · ") %>
       <li class="flight-operation-line">
         <% if check %>
           <% skipped = check.skipped_reason.present? %>

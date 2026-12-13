@@ -14,9 +14,9 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     operation = create_operation
     get flight_operation_path(operation)
     assert_select "#crew datalist, #crew input[list]", count: 0
-    assert_select "#crew input[role=combobox][autocomplete=off]", count: FlightOperationCrewMember::ROLES.size
-    assert_select "#crew_chiefPilot_options [role=option][value='Olga Perez']", count: 1
-    assert_select "#pilot_seat_setting[role=combobox]", count: 0
+    assert_select "#crew input[role=combobox][autocomplete=off]", count: 3
+    assert_select "#crew_pilot_options [role=option][value='Olga Perez']", count: 1
+    assert_select "#pilot_seat_setting, #crew_chiefPilot, #crew_rigger, #crew_heliPilot[role], #crew_groundOperator[role]", count: 0
 
     users(:julien).update!(first_name: "OLGA", last_name: "Perez", invitation_accepted_at: Time.current)
     get flight_operation_path(operation)
@@ -25,7 +25,7 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     operation.update!(closed_at: Time.current)
     get flight_operation_path(operation)
     assert_select "#crew [role=combobox], #crew [role=listbox]", count: 0
-    assert_select "#crew_chiefPilot[disabled]"
+    assert_select "#crew_pilot[disabled]"
   end
 
   test "an operation is prepared from the web until the flight is ready" do
@@ -34,10 +34,12 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     assert_redirected_to flight_operation_path(operation)
     assert_equal %w[crew procedures phase_00 phase_0 wing_release], operation.gates
 
-    patch crew_flight_operation_path(operation), params: { crew: { chiefPilot: "Olga Perez", pilot: "Ann", flightOperator: "Bob", rigger: "Cleo", maintenance: "Dan", heliPilot: "" }, pilot_seat_setting: "3" }
-    assert_equal @user, operation.crew_members.find_by(role: "chiefPilot").user
+    patch crew_flight_operation_path(operation), params: { crew: { pilot: "Ann", flightOperator: "Olga Perez", maintenance: "Dan", heliPilot: "" }, pilot_seat_setting: "3" }
+    assert_equal @user, operation.crew_members.find_by(role: "flightOperator").user
     assert_nil operation.crew_members.find_by(role: "pilot").user
-    assert_equal 5, operation.crew_members.count
+    assert_equal 3, operation.crew_members.count
+    assert_predicate operation.reload, :crew_complete?
+    assert_empty operation.pilot_seat_setting
     FlightProcedures::DOCUMENTS.each_key { |document| post approve_flight_operation_path(operation), params: { document: } }
     operation.crew_members.find_by!(role: "pilot").update!(name: @user.full_name)
     %w[phase_00 phase_0].each do |list|
@@ -47,23 +49,40 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
 
     operation = FlightOperation.find(operation.id)
     assert_empty operation.gates
-    assert operation.seat_mismatch?
+    assert_not operation.seat_mismatch?
     get flight_operation_path(operation)
     assert_response :success
     assert_select ".flight-operation-next h2", "Ready for F1"
-    assert_select ".flight-operation-notice", /Seat settings differ/
+    assert_select ".flight-operation-notice", text: /Seat settings differ/, count: 0
   end
 
-  test "only the chief pilot approves the procedures" do
+  test "optional names stay unlinked and the engineer owns parachute checks" do
     operation = create_operation
-    operation.crew_members.create!(role: "chiefPilot", name: "Somebody Else")
+    patch crew_flight_operation_path(operation), params: { crew: { pilot: "Pat", flightOperator: "Sam", maintenance: @user.full_name,
+      heliPilot: @user.full_name, groundOperator: "Visitor", chiefPilot: "Ignored", rigger: "Ignored" } }
+    assert_equal 5, operation.crew_members.count
+    assert_nil operation.crew_members.find_by!(role: "heliPilot").user
+    assert_equal "Visitor", operation.crew_names["groundOperator"]
+    assert operation.owns_item?({ "owner" => "rigger" }, @user)
+    assert_not operation.owns_item?({ "owner" => "chiefPilot" }, @user)
+    parachutes = operation.checklist.phase("flight_1")["items"].find { |item| item["id"].start_with?("1.initial-conditions.parachutes-") }
+    assert operation.owns_item?(parachutes, @user)
+    patch crew_flight_operation_path(operation), params: { crew: { heliPilot: "", groundOperator: "" } }
+    assert_equal 3, operation.crew_members.count
+    assert operation.reload.crew_complete?
+  end
+
+  test "only the operator approves the procedures" do
+    operation = create_operation
+    operation.crew_members.create!(role: "chiefPilot", name: @user.full_name)
+    operation.crew_members.create!(role: "flightOperator", name: "Somebody Else")
     post approve_flight_operation_path(operation), params: { document: "Check-list" }
     assert_empty operation.procedure_approvals
   end
 
   test "a signature can be taken back and signed again" do
     operation = create_operation
-    operation.crew_members.create!(role: "chiefPilot", name: @user.full_name)
+    operation.crew_members.create!(role: "flightOperator", name: @user.full_name)
     2.times { post flight_operation_checks_path(operation), params: { list: "phase_00", item_key: "00.notam" } }
     check = operation.checks.sole
     delete flight_operation_check_path(operation, check)
@@ -181,7 +200,7 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
 
   test "only admins edit manual items while the structure stays fixed" do
     old = create_operation
-    old.crew_members.create!(role: "chiefPilot", name: @user.full_name)
+    old.crew_members.create!(role: "flightOperator", name: @user.full_name)
     path = checklist_configuration_path
     get path
     assert_response :success
@@ -224,7 +243,7 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
 
   test "Pre-ops stays signed while Daily expires at local midnight" do
     operation = create_operation
-    operation.crew_members.create!(role: "chiefPilot", name: @user.full_name)
+    operation.crew_members.create!(role: "flightOperator", name: @user.full_name)
     assert_equal [ "Pre-ops", "Daily" ], operation.checklist.phases.first(2).pluck("name")
     path = flight_operation_checks_path(operation)
     post path, params: { list: "phase_00", item_key: "00.notam" }

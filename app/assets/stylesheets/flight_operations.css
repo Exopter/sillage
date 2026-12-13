@@ -278,7 +278,9 @@ details[open] > summary > .flight-operation-chevron { transform: rotate(180deg);
 .flight-operation-crew .exds-browser-autocomplete-results {
   width: max(100%, min(18rem, calc(200% + 13px)));
 }
-.flight-operation-crew .exds-browser-autocomplete:nth-child(even) .exds-browser-autocomplete-results {
+.flight-operation-crew .exds-browser-autocomplete:first-child { grid-column: 1 / -1; }
+.flight-operation-crew .exds-browser-autocomplete:first-child .exds-browser-autocomplete-results { width: 100%; }
+.flight-operation-crew .exds-browser-autocomplete:nth-child(3) .exds-browser-autocomplete-results {
   right: 0;
   left: auto;
 }

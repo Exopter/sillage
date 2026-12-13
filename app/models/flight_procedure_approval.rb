@@ -1,4 +1,4 @@
-# The chief pilot's approval of one version of a procedure document.
+# The operator's approval of one version of a procedure document.
 class FlightProcedureApproval < ApplicationRecord
   belongs_to :flight_operation, inverse_of: :procedure_approvals
   belongs_to :recorded_by, class_name: "User", optional: true

@@ -8,7 +8,7 @@
     <div class="workspace-form-grid">
       <label class="is-wide"><span>Item</span><%= form.text_field :title, value: params[:title] || entry["title"], required: true, maxlength: 200 %></label>
       <label class="is-wide"><span>Instructions</span><%= form.text_area :detail, value: params[:detail] || entry["detail"], rows: 3, maxlength: 2000 %></label>
-      <label><span>Owner</span><%= form.select :owner, FlightOperationCrewMember::ROLES.invert, selected: params[:owner] || entry["owner"] %></label>
+      <label><span>Owner</span><%= form.select :owner, FlightOperationCrewMember::SIGNERS.invert, selected: params[:owner] || FlightOperationCrewMember.owner(entry["owner"]) %></label>
       <label><span>Position</span><%= form.number_field :position, value: params[:position] || (@phase["items"].index(entry) || @phase["items"].size) + 1, min: 1, max: @phase["items"].size + (@item ? 0 : 1), required: true %></label>
       <label class="is-wide"><span>Note prompt (optional)</span><%= form.text_field :note_prompt, value: params[:note_prompt] || entry["notePrompt"], maxlength: 200 %></label>
     </div>

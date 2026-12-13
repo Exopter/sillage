@@ -1,10 +1,10 @@
 module FlightOperationsHelper
   GATES = {
     "crew" => [ "Name the crew", "Who does what, and who signs.", "Enter the crew", "crew" ],
-    "procedures" => [ "Approve the procedures", "The chief pilot approves this version of the check-list and emergency procedures.", "Review the procedures", "procedures" ],
+    "procedures" => [ "Approve the procedures", "The operator approves this version of the check-list and emergency procedures.", "Review the procedures", "procedures" ],
     "phase_00" => [ "Complete Pre-ops", "Check NOTAMs 48 hours before the operation and confirm authorizations.", "Continue phase 00", "phase_00" ],
     "phase_0" => [ "Complete Daily", "Sign once at the start of each local day.", "Continue phase 0", "phase_0" ],
-    "wing_release" => [ "Release the wing", "Maintenance releases the wing for service before every flight.", "Release the wing", "wing_release" ]
+    "wing_release" => [ "Release the wing", "The engineer releases the wing for service before every flight.", "Release the wing", "wing_release" ]
   }.freeze
   MOMENTS = { 4 => "Pilot out", 5 => "RSE out", 6 => "Under canopy", 7 => "Landed" }.freeze
 

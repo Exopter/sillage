@@ -16,7 +16,7 @@ class ChecklistVersion < ApplicationRecord
   def self.baseline
     phases = PREPARATION.map do |key, (number, name)|
       items = FlightProcedures::LISTS.fetch(key).map do |item|
-        item.merge("owner" => "chiefPilot", "mode" => "manual")
+        item.merge("owner" => "flightOperator", "mode" => "manual")
       end
       if key == "phase_0"
         items.concat(FlightProcedures::LISTS.fetch("equipment").map { |item| item.merge("owner" => "pilot", "mode" => "manual") })
@@ -26,7 +26,8 @@ class ChecklistVersion < ApplicationRecord
     FlightProcedures::PHASES.each_value do |phase|
       items = phase["blocks"].flat_map do |block|
         block["items"].map do |item|
-          item.merge("group" => block["title"], "block" => block["id"], "detail" => item["check"], "owner" => "pilot", "mode" => "manual")
+          owner = item["id"] == "1.initial-conditions.parachutes-main-reserve-wing-rescue-parachute" ? "maintenance" : "pilot"
+          item.merge("group" => block["title"], "block" => block["id"], "detail" => item["check"], "owner" => owner, "mode" => "manual")
         end
       end
       if phase["number"] == 1
@@ -87,7 +88,7 @@ class ChecklistVersion < ApplicationRecord
     errors.add(:base, "Note prompt exceeds 200 characters") if item["notePrompt"].to_s.length > 200
     errors.add(:base, "Enter a title (up to 200 characters)") unless item["title"].length.in?(1..200)
     errors.add(:base, "Instructions exceed 2,000 characters") if item["detail"].length > 2_000
-    errors.add(:base, "Select a crew role") unless FlightOperationCrewMember::ROLES.key?(item["owner"])
+    errors.add(:base, "Select a crew role") unless FlightOperationCrewMember::SIGNERS.key?(item["owner"])
     position = attributes[:position].presence&.to_i || (items.index(item) || items.size) + 1
     items.delete(item)
     items.insert(position.clamp(1, items.size + 1) - 1, item)

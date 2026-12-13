@@ -57,7 +57,6 @@ class FlightOperationsController < ApplicationController
 
         @operation.crew_members.find_or_initialize_by(role:).update!(name:)
       end
-      @operation.pilot_seat_setting = params[:pilot_seat_setting].to_s if params.key?(:pilot_seat_setting)
     end
     redirect_to_operation
   end
@@ -65,8 +64,8 @@ class FlightOperationsController < ApplicationController
   def approve
     document = params.require(:document)
     current = @operation.documents.fetch(document) { raise ActiveRecord::RecordNotFound }
-    unless @operation.chief_pilot?(Current.user)
-      return redirect_to_operation(alert: "Only the chief pilot of this operation approves the procedures.")
+    unless @operation.operator?(Current.user)
+      return redirect_to_operation(alert: "Only the operator of this operation approves the procedures.")
     end
 
     unless @operation.approval_of(document)

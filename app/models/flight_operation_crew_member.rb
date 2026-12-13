@@ -1,16 +1,15 @@
 # One role of an operation, held by a Sillage user or by someone without an account.
 class FlightOperationCrewMember < ApplicationRecord
-  # Keys of the mobile app log.
-  ROLES = {
-    "chiefPilot" => "Chief pilot",
-    "pilot" => "Exowing pilot",
-    "flightOperator" => "Flight operator",
-    "rigger" => "Parachute check",
-    "maintenance" => "Wing maintenance",
-    "heliPilot" => "Helicopter pilot",
-    "groundOperator" => "Ground operator"
-  }.freeze
-  REQUIRED_ROLES = (ROLES.keys - %w[heliPilot groundOperator]).freeze
+  # Keep the mobile log keys and the original labels for historical flight snapshots.
+  SIGNERS = { "pilot" => "Pilot", "flightOperator" => "Operator", "maintenance" => "Engineer" }.freeze
+  OPTIONAL = { "heliPilot" => "Helicopter pilot", "groundOperator" => "Ground operator" }.freeze
+  ROLES = SIGNERS.merge(OPTIONAL).freeze
+  LOG_ROLES = ROLES.merge("chiefPilot" => "Chief pilot", "rigger" => "Parachute check").freeze
+  LEGACY_OWNERS = { "chiefPilot" => "flightOperator", "rigger" => "maintenance" }.freeze
+
+  def self.owner(role)
+    LEGACY_OWNERS.fetch(role, role)
+  end
 
   belongs_to :flight_operation, inverse_of: :crew_members
   belongs_to :user, optional: true
@@ -18,7 +17,7 @@ class FlightOperationCrewMember < ApplicationRecord
   normalizes :name, with: ->(name) { name.to_s.squish }
   before_validation :link_user, if: :will_save_change_to_name?
 
-  validates :role, inclusion: { in: ROLES.keys }, uniqueness: { scope: :flight_operation_id }
+  validates :role, inclusion: { in: LOG_ROLES.keys }, uniqueness: { scope: :flight_operation_id }
   validates :name, presence: true, length: { maximum: 100 }
 
   def self.suggested_accounts
@@ -32,6 +31,8 @@ class FlightOperationCrewMember < ApplicationRecord
 
   # The name is what gets signed; the account follows when exactly one person has that name.
   def link_user
+    return self.user = nil if OPTIONAL.key?(role)
+
     matches = User.available_as_pilot.where("lower(concat_ws(' ', first_name, last_name)) = ?", name.downcase).limit(2).to_a
     self.user = matches.one? ? matches.first : nil
   end

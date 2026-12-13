@@ -1,15 +1,15 @@
 <section class="workspace-panel" id="crew">
   <div class="workspace-panel-header"><h2>Crew</h2><span><%= operation.crew_complete? ? "Complete" : "Names needed" %></span></div>
-  <p class="workspace-muted">Select an account for each checklist owner. Only that account can sign.</p>
+  <p class="workspace-muted">Only the assigned accounts can sign checklists.</p>
   <%= form_with url: crew_flight_operation_path(operation), method: :patch, class: "workspace-form flight-operation-crew", autocomplete: "off" do %>
     <% names = operation.crew_names %>
     <% people = FlightOperationCrewMember.suggested_accounts if editable %>
     <div class="workspace-form-grid">
-      <% FlightOperationCrewMember::ROLES.each do |role, title| %>
+      <% FlightOperationCrewMember::SIGNERS.each do |role, title| %>
         <% field = "crew_#{role}" %>
         <div class="exds-browser-autocomplete" <% if editable %>data-controller="suggestions" data-action="focusout->suggestions#leave"<% end %>>
           <label for="<%= field %>">
-            <span><%= title %><%= " (optional)" unless role.in?(FlightOperationCrewMember::REQUIRED_ROLES) %></span>
+            <span><%= title %></span>
             <% if editable %>
               <%= text_field_tag "crew[#{role}]", names[role], id: field, maxlength: 100, autocomplete: "off", spellcheck: false, role: "combobox",
                     aria: { autocomplete: "list", expanded: "false", controls: "#{field}_options" },
@@ -34,8 +34,11 @@
           <% end %>
         </div>
       <% end %>
-      <label><span>Pilot seat setting</span>
-        <%= text_field_tag :pilot_seat_setting, operation.pilot_seat_setting, maxlength: 200, autocomplete: "off", disabled: !editable %></label>
+      <% FlightOperationCrewMember::OPTIONAL.each do |role, title| %>
+        <label><span><%= title %> (optional)</span>
+          <%= text_field_tag "crew[#{role}]", names[role], id: "crew_#{role}", maxlength: 100, autocomplete: "off", disabled: !editable %>
+        </label>
+      <% end %>
     </div>
     <% if editable %><div class="flight-operation-foot"><button class="button-secondary exds-btn exds-btn--secondary">Save the crew</button></div><% end %>
   <% end %>

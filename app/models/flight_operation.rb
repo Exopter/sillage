@@ -57,21 +57,21 @@ class FlightOperation < ApplicationRecord
   end
 
   def crew_complete?
-    (FlightOperationCrewMember::REQUIRED_ROLES - crew_names.keys).empty?
+    (FlightOperationCrewMember::SIGNERS.keys - crew_names.keys).empty?
   end
 
   # One name signs both checks of a double-checked block.
   def lacks_second_person?
     names = crew_names.transform_values(&:downcase)
-    names["pilot"].present? && names.values_at("rigger", "maintenance").include?(names["pilot"])
+    names["pilot"].present? && names["maintenance"] == names["pilot"]
   end
 
   def pilot
     crew_members.find { |member| member.role == "pilot" }&.user
   end
 
-  def chief_pilot?(user)
-    user.present? && crew_members.any? { |member| member.role == "chiefPilot" && member.user_id == user.id }
+  def operator?(user)
+    user.present? && crew_members.any? { |member| member.role == "flightOperator" && member.user_id == user.id }
   end
 
   def checklist
@@ -79,7 +79,8 @@ class FlightOperation < ApplicationRecord
   end
 
   def owns_item?(item, user)
-    crew_members.any? { |member| member.role == item["owner"] && member.user_id == user.id }
+    owner = FlightOperationCrewMember.owner(item["owner"])
+    user.present? && FlightOperationCrewMember::SIGNERS.key?(owner) && crew_members.any? { |member| member.role == owner && member.user_id == user.id }
   end
 
   def suggested_value(item)

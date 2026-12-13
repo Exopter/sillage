@@ -48,7 +48,7 @@
         </ol>
       </section>
       <section class="workspace-panel"><h2>Crew</h2>
-        <dl class="workspace-details"><% FlightOperationCrewMember::ROLES.each do |role, title| %><% if @test_flight.crew[role].present? %><div><dt><%= title %></dt><dd><%= @test_flight.crew[role] %></dd></div><% end %><% end %></dl>
+        <dl class="workspace-details"><% FlightOperationCrewMember::LOG_ROLES.each do |role, title| %><% if @test_flight.crew[role].present? %><div><dt><%= title %></dt><dd><%= @test_flight.crew[role] %></dd></div><% end %><% end %></dl>
       </section>
     </div>
   </div>

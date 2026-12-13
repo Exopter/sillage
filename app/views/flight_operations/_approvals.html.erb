@@ -8,11 +8,11 @@
         <span class="flight-operation-heading"><strong><%= document %> <%= current[:version] %></strong><small>Edited <%= l(Date.iso8601(current[:edited_on]), format: "%-d %b %Y") %></small></span>
         <% if approval %>
           <span class="flight-operation-signature"><%= operation_signature(operation, approval.signer_name, approval.approved_at) %></span>
-        <% elsif editable && operation.chief_pilot?(Current.user) %>
+        <% elsif editable && operation.operator?(Current.user) %>
           <%= button_to "Approve", approve_flight_operation_path(operation), params: { document: }, class: "button-primary exds-btn exds-btn--primary",
                 form: { data: { turbo_confirm: "Approve #{document} #{current[:version]} for this operation?" } } %>
         <% else %>
-          <span class="flight-operation-signature">Waiting for <%= operation.crew_names["chiefPilot"] || "the chief pilot" %></span>
+          <span class="flight-operation-signature">Waiting for <%= operation.crew_names["flightOperator"] || "the operator" %></span>
         <% end %>
       </li>
     <% end %>
