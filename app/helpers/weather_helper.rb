@@ -17,7 +17,7 @@ module WeatherHelper
   end
 
   def weather_freezing_level(outlook)
-    "#{outlook.freezing_levels.map { |value| number_with_delimiter(value) }.join(" to ")} m"
+    "#{outlook.freezing_levels.join(" to ")} m"
   end
 
   def weather_rain(outlook)

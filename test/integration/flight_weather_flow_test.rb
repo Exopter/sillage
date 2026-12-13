@@ -32,7 +32,7 @@ class FlightWeatherFlowTest < ActionDispatch::IntegrationTest
       assert_select "small", "Forecast at 13:30"
       assert_select "dd", text: /−2 °C/
       assert_select "dt", "0 °C level"
-      assert_select "dd", "2,200 m"
+      assert_select "dd", "2200 m"
       assert_select "dd", text: /18 km\/h\s+SE/
       assert_select "[style='--wind-heading: 315deg']"
     end
