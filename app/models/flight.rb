@@ -166,7 +166,7 @@ class Flight < ApplicationRecord
   end
 
   def display_started_at
-    started_at || (created_at unless flight_import)
+    started_at
   end
 
   # The description when a person wrote one.

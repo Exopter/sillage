@@ -62,6 +62,8 @@ module FlightBrowserHelper
 
   # Day header text. Instants are written in UTC, then regrouped in the viewer's zone by local_time.js.
   def browser_day(entry)
+    return "Unscheduled" if entry.is_a?(Flight) && entry.preparation? && !entry.display_flown_on
+
     date = browser_instant(entry)&.utc&.to_date || (entry.flown_on if entry.is_a?(Flight))
     date ? date.strftime(ApplicationHelper::LOCAL_TIME_FORMATS.fetch(:day)) : "Date not recorded"
   end
@@ -76,6 +78,7 @@ module FlightBrowserHelper
   # Muted text of the description cell: the recording type, or what stands in for a missing description.
   def browser_detail(entry)
     return entry.failed? ? entry.error_message : entry.import_type.upcase if entry.is_a?(FlightImport)
+    return "Needs review" if entry.flight_import&.needs_activity_review?
     return if entry.display_description
 
     entry.description&.match?(Flight::GENERATED_DESCRIPTION) ? "FlySight recording" : "No description"

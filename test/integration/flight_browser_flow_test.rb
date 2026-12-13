@@ -141,11 +141,13 @@ class FlightBrowserFlowTest < ActionDispatch::IntegrationTest
       assert_select ".exds-browser-cell.is-flown", text: "01:43"
     end
     @flight.update!(status: "preparation", started_at: nil, flight_import: nil, aircraft: nil, duration_seconds: nil, exit_at: nil, opening_at: nil, description: "Draft flight")
-    get flights_path(folder: @folder.id)
-    assert_select ".exds-browser-entry[data-entry=?][data-day-at]", "flight:#{@flight.id}" do
+    get flights_path(folder: @folder.id, selected: "flight:#{@flight.id}")
+    assert_select "summary[aria-label='Edit date']", text: "Unscheduled"
+    assert_select "input[name='flight[flown_on]'][value]:not([value=''])", count: 0
+    assert_select ".exds-browser-entry[data-entry=?][data-day='Unscheduled']:not([data-day-at])", "flight:#{@flight.id}" do
       assert_select ".exds-browser-entry-link > *", 7
       assert_select ".exds-browser-entry-meta .status-dot", text: "Planned"
-      assert_select ".exds-browser-entry-time[title='Creation time'] time[data-local-time='clock'][datetime]", 1
+      assert_select ".exds-browser-entry-time", text: "--:--"
       # A placeholder description names nothing and is not shown as one.
       assert_select ".exds-browser-entry-copy strong", count: 0
       assert_select ".exds-browser-entry-detail", text: "No description"
@@ -153,6 +155,13 @@ class FlightBrowserFlowTest < ActionDispatch::IntegrationTest
       assert_select ".exds-browser-cell.is-aircraft .exds-browser-cell-blank .sr-only", text: "Not recorded"
       assert_select ".exds-browser-cell.is-flown .exds-browser-cell-blank .sr-only", text: "Not recorded"
     end
+  end
+
+  test "a planned day without a time stays date only" do
+    @flight.update!(status: "preparation", started_at: nil, flight_import: nil, flown_on: Date.new(2026, 12, 14), flown_at: nil)
+    get flights_path(folder: @folder.id, selected: "flight:#{@flight.id}")
+    assert_select "summary[aria-label='Edit date']", text: "14 Dec 2026"
+    assert_select ".exds-browser-entry[data-entry=?] .exds-browser-entry-time", "flight:#{@flight.id}", text: "--:--"
   end
 
   test "tunnel flight times of the page come from one query" do
