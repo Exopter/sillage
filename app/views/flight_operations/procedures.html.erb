@@ -8,11 +8,13 @@
       <div class="workspace-panel-header"><h2><%= @operation.checklist.title(entry) %></h2></div>
       <p class="workspace-muted"><%= entry["scope"] || phase["scope"] %></p>
       <% if entry["warning"] %><p class="flight-operation-notice is-caution"><%= entry["warning"] %></p><% end %>
-      <% entry["items"].chunk { |item| item["block"] || item["group"] || "custom" }.each do |id, items| %>
-        <% block = FlightProcedures::BLOCKS[id] || { "title" => "Checklist" } %>
+      <% grouped = @operation.checklist.french? || entry["sections"] %>
+      <% groups = grouped ? ChecklistLayout.new(entry).groups : entry["items"].chunk { |item| item["block"] || "custom" } %>
+      <% groups.each do |id, items| %>
+        <% block = FlightProcedures::BLOCKS[grouped ? items.first&.dig("block") : id] || { "title" => "Checklist" } %>
         <div class="flight-operation-block">
-          <% if @operation.checklist.french? %>
-            <% if items.first["group"] %><h3><%= items.first["group"] %></h3><% end %>
+          <% if grouped %>
+            <% if id %><h3><%= id %></h3><% end %>
           <% else %>
             <h3><%= block["title"] %></h3>
           <% end %>

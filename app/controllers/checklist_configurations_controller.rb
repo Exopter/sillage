@@ -1,11 +1,16 @@
 class ChecklistConfigurationsController < ApplicationController
-  before_action :require_editor, unless: -> { action_name == "show" && params[:item].blank? && params[:version] != "draft" }
+  before_action :require_editor, unless: -> { action_name == "show" && params[:item].blank? && params[:section].blank? && params[:version] != "draft" }
   around_action :with_draft, only: %i[update publish discard]
 
   def show
     load_version
-    return if params[:item].blank?
+    @layout = ChecklistLayout.new(@phase)
+    return if params[:item].blank? && params[:section].blank?
     return redirect_to checklist_configuration_path(phase: @phase["key"]), alert: "Open a draft to edit checklist items." unless @editable
+    if params[:section].present?
+      @section = @layout.heading(params[:section]) unless params[:section] == "new"
+      return
+    end
     return if params[:item] == "new"
 
     @item = @phase["items"].find { |item| item["id"] == params[:item] && item["mode"] == "manual" }
@@ -29,14 +34,15 @@ class ChecklistConfigurationsController < ApplicationController
 
     first_edit = @version.new_record?
     key = @phase["key"]
-    item_id = params.require(:item)
-    if request.format.json?
-      @version.move!(key, item_id, params.require(:position))
+    if params[:section].present?
+      @version.revise_section!(key, params[:section], title: params[:title], position: params[:position].to_i, remove: params[:remove] == "1")
+    elsif request.format.json?
+      @version.move!(key, params.require(:item), params.require(:position), with_headings: params[:with_headings] == true)
       return render json: { revision: @version.revision, draft_url: (draft_path if first_edit && @version.persisted?) }
+    else
+      attributes = params.permit(:title, :detail, :owner, :position, :row_position, :note_prompt)
+      @version.revise!(key, attributes, item_id: params.require(:item), remove: params[:remove] == "1")
     end
-
-    attributes = params.permit(:title, :detail, :owner, :position, :note_prompt)
-    @version.revise!(key, attributes, item_id:, remove: params[:remove] == "1")
     return redirect_to checklist_configuration_path(phase: key), status: :see_other unless @version.persisted?
 
     redirect_to draft_path, status: :see_other, notice: "Draft saved."
@@ -61,7 +67,7 @@ class ChecklistConfigurationsController < ApplicationController
     # A bookmark or a version switch may refer to a phase omitted from this release.
     key = params[:phase] || "phase_00"
     @phase = @version.phases.find { |phase| phase["key"] == key }
-    if !@phase && action_name == "show" && params[:item].blank? && ChecklistVersion.baseline.phases.any? { |phase| phase["key"] == key }
+    if !@phase && action_name == "show" && params[:item].blank? && params[:section].blank? && ChecklistVersion.baseline.phases.any? { |phase| phase["key"] == key }
       @phase = @version.phases.first
     end
     raise ActiveRecord::RecordNotFound unless @phase

@@ -76,7 +76,7 @@
 
 .flight-operation-section { padding: 0; scroll-margin-top: var(--sp-4); }
 
-.flight-operation-section > summary, .flight-operation-emergency > summary {
+.flight-operation-section > summary {
   display: flex;
   align-items: center;
   gap: var(--sp-3);
@@ -85,7 +85,7 @@
   list-style: none;
 }
 
-.flight-operation-section > summary::-webkit-details-marker, .flight-operation-emergency > summary::-webkit-details-marker { display: none; }
+.flight-operation-section > summary::-webkit-details-marker { display: none; }
 .flight-operation :is(summary, button, a):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .flight-operation-section[open] > summary { border-bottom: 1px solid var(--border-rule); }
 .flight-operation-section > .flight-operation-lines { padding: 0 var(--ex-panel-padding) var(--sp-2); }
@@ -103,6 +103,35 @@ details[open] > summary > .flight-operation-chevron { transform: rotate(180deg);
 .flight-operation-heading { display: grid; min-width: 0; flex: 1 1 12rem; gap: 2px; }
 .flight-operation-heading strong { color: var(--text-strong); font-size: var(--fs-text); }
 .flight-operation-heading small { color: var(--text-muted); font-size: var(--fs-sm); line-height: 1.4; }
+
+.workspace-panel-header.checklist-phase-header { align-items: center; flex-wrap: wrap; gap: var(--sp-3); }
+.checklist-phase-header .workspace-actions { gap: var(--sp-2); }
+.checklist-section {
+  margin-top: var(--sp-4);
+  background: var(--surface-selected);
+  border-inline-start: 3px solid var(--selection-marker);
+  border-radius: var(--radius-compact);
+}
+.checklist-section h3 { margin: 0; font: 600 var(--fs-text)/1.4 var(--font-ui); color: var(--text-strong); }
+.checklist-section :is(h3 > span, a) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  min-height: 44px;
+  padding: var(--sp-2) var(--sp-3);
+  color: inherit;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.checklist-section svg { flex: none; color: var(--text-muted); }
+.checklist-section a:hover span { text-decoration: underline; }
+.checklist-section a:hover svg { color: var(--text-strong); }
+@media (max-width: 720px) {
+  .workspace-panel-header.checklist-phase-header { align-items: stretch; }
+  .checklist-phase-header .workspace-actions { width: 100%; }
+  .checklist-phase-header .workspace-actions a { flex: 1; }
+}
 
 .checklist-editor-actions .exds-iconbtn--danger { margin-inline-start: auto; }
 
@@ -286,11 +315,6 @@ details[open] > summary > .flight-operation-chevron { transform: rotate(180deg);
 .flight-operation-block dl > div { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: var(--sp-4); padding: var(--sp-2) 0; border-top: 1px solid var(--border-rule); font-size: var(--fs-text); line-height: 1.43; }
 .flight-operation-block dt { color: var(--text-strong); font-weight: 600; }
 .flight-operation-block dd, .flight-operation-procedure { margin: 0; white-space: pre-line; }
-.flight-operation-emergency { margin-top: var(--sp-3); border: 1px solid var(--border-rule); border-left: 3px solid var(--state-fault); border-radius: var(--radius); }
-.flight-operation-emergency > summary { padding: var(--sp-3) var(--sp-4); }
-.flight-operation-emergency > summary strong { flex: 1; min-width: 0; font-size: var(--fs-text); }
-.flight-operation-emergency > :is(h4, p) { margin: 0; padding: 0 var(--sp-4) var(--sp-3); font-size: var(--fs-text); line-height: 1.5; }
-.flight-operation-code { color: var(--status-fault-text); font: 700 var(--fs-text)/1 var(--font-data); }
 
 @media (max-width: 900px) {
   .flight-operation-columns { grid-template-columns: minmax(0, 1fr); gap: 0; }

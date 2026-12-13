@@ -64,6 +64,69 @@ class ChecklistConfigurationsControllerTest < ActionDispatch::IntegrationTest
     assert_empty ChecklistVersion.all
   end
 
+  test "section boundaries survive new items, moves, renames and removing a heading" do
+    sign_in_as_admin users(:julien)
+    path = checklist_configuration_path
+    phase = "phase_0"
+    original = ChecklistVersion.current.phase(phase)["items"]
+    get path, params: { phase:, section: "new" }
+    assert_select "input[name=title]"
+    assert_select "select[name=position] option[selected]", text: "End of phase"
+    values = { phase:, revision: "baseline", section: "new", title: "Morning", position: 2 }
+    patch path, params: values.merge(title: " ")
+    assert_response :unprocessable_entity
+    assert_empty ChecklistVersion.drafts
+    patch path, params: values
+    draft = ChecklistVersion.drafts.sole
+    section = draft.phase(phase)["sections"].sole["id"]
+    get path, params: { version: "draft", phase:, section: }
+    assert_select "input[name=title][value=Morning]"
+    assert_select "button[name=remove][data-turbo-confirm]"
+    patch path, params: values.merge(section:, title: "Daily checks", revision: draft.revision)
+    assert_equal "Daily checks", draft.reload.phase(phase)["items"].second["group"]
+    get path, params: { version: "draft", phase:, item: "new" }
+    assert_select "select[name=row_position] optgroup[label='Daily checks']"
+    patch path, params: { phase:, revision: draft.revision, item: "new", title: "Test", owner: "pilot", row_position: 3 }
+    assert_equal "Daily checks", draft.reload.phase(phase)["items"].second["group"]
+    patch path, params: { phase:, revision: draft.revision, item: original.first["id"], position: 2, with_headings: true }, as: :json
+    assert_response :success
+    assert_equal "Daily checks", draft.reload.phase(phase)["items"].first["group"]
+    ids = draft.phase(phase)["items"].pluck("id")
+    patch path, params: values.merge(section:, revision: draft.revision, remove: "1")
+    assert_empty draft.reload.phase(phase)["sections"]
+    assert_equal ids, draft.phase(phase)["items"].pluck("id")
+    assert_nil draft.phase(phase)["items"].first["group"]
+    assert_equal original, ChecklistVersion.current.phase(phase)["items"]
+  end
+
+  test "saving an unchanged imported heading keeps the published view" do
+    sign_in_as_admin users(:julien)
+    load Rails.root.join("db/seeds/exowing_v06_fr.rb")
+    version = ChecklistVersion.current
+    phase = "flight_1"
+    item = version.phase(phase)["items"].first
+    patch checklist_configuration_path, params: { phase:, revision: version.revision, section: item["id"], title: item["group"], position: 1 }
+    assert_redirected_to checklist_configuration_path(phase:)
+    assert_empty ChecklistVersion.drafts
+  end
+
+  test "empty sections are editable in drafts and read-only after publication" do
+    sign_in_as_admin users(:julien)
+    path = checklist_configuration_path
+    phase = "debrief"
+    patch path, params: { phase:, revision: "baseline", section: "new", title: "Review", position: 1 }
+    draft = ChecklistVersion.drafts.sole
+    get path, params: { phase:, version: "draft" }
+    assert_select "h3 a", text: "Review"
+    assert_select "li[data-item]", count: 0
+    assert_select "a", text: "Add section"
+    draft.publish!("1.1", users(:julien))
+    get path, params: { phase:, version: draft.id }
+    assert_select "h3", text: "Review"
+    assert_select "h3 a", count: 0
+    assert_select "a", text: "Add section", count: 0
+  end
+
   test "operators cannot reorder any checklist" do
     path = checklist_configuration_path
     user = users(:operator)
@@ -71,6 +134,9 @@ class ChecklistConfigurationsControllerTest < ActionDispatch::IntegrationTest
     sign_in_as user
     get path
     assert_select ".checklist-sort-handle", count: 0
+    assert_select "a", text: "Add section", count: 0
+    patch path, params: { phase: "phase_0", revision: "baseline", section: "new", title: "Test", position: 1 }
+    assert_response :forbidden
     patch path, params: { phase: "flight_1", revision: "baseline", item: "park.wing", position: 4 }, as: :json
     assert_response :forbidden
     assert_empty ChecklistVersion.all

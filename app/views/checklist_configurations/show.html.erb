@@ -29,14 +29,19 @@
         <% end %>
       </aside>
       <div id="phase-checklist">
-        <% if params[:item].present? %>
+        <% if params[:section].present? %>
+          <%= render "section_editor" %>
+        <% elsif params[:item].present? %>
           <%= render "editor" %>
         <% else %>
           <section class="workspace-panel">
-            <div class="workspace-panel-header">
+            <div class="workspace-panel-header checklist-phase-header">
               <h2><%= @version.title(@phase) %></h2>
               <% if @editable %>
-                <%= link_to "Add item", checklist_configuration_path(version: @selection, phase: @phase["key"], item: "new"), class: "button-secondary exds-btn exds-btn--secondary" %>
+                <div class="workspace-actions">
+                  <%= link_to "Add item", checklist_configuration_path(version: @selection, phase: @phase["key"], item: "new"), class: "button-secondary exds-btn exds-btn--secondary" %>
+                  <%= link_to "Add section", checklist_configuration_path(version: @selection, phase: @phase["key"], section: "new"), class: "button-secondary exds-btn exds-btn--secondary" %>
+                </div>
               <% end %>
             </div>
             <p class="workspace-muted"><%= @phase["scope"] || case @phase["key"]
@@ -44,10 +49,26 @@
               when "phase_0" then "Once at the start of each local day, shared by every flight that day."
               else "A fresh checklist for each flight, from Park through Debrief."
             end %></p>
-            <% sortable = @editable && @phase["items"].size > 1 %>
+            <% sortable = @editable && @layout.rows.size > 1 %>
             <ul class="flight-operation-lines" data-controller="<%= "checklist-sort" if sortable %>"
                 data-phase="<%= @phase["key"] %>" data-revision="<%= @version.revision %>" data-url="<%= checklist_configuration_path %>">
-              <% @phase["items"].each_with_index do |item, index| %>
+              <% index = -1 %>
+              <% @layout.rows.each do |item| %>
+                <% if item.is_a?(ChecklistLayout::Heading) %>
+                  <li class="checklist-section" data-section="<%= item.id %>">
+                    <h3>
+                      <% if @editable %>
+                        <%= link_to checklist_configuration_path(version: @selection, phase: @phase["key"], section: item.id), aria: { label: "Edit section: #{item.title}" } do %>
+                          <span><%= item.title %></span><%= sillage_icon "pencil", size: 16 %>
+                        <% end %>
+                      <% else %>
+                        <span><%= item.title %></span>
+                      <% end %>
+                    </h3>
+                  </li>
+                  <% next %>
+                <% end %>
+                <% index += 1 %>
                 <% editable = @editable && item["mode"] == "manual" %>
                 <li class="checklist-sort-row" data-item="<%= item["id"] %>">
                   <% if sortable %>
@@ -72,7 +93,9 @@
             <% if @phase["items"].empty? %><p class="workspace-muted">No items in this phase yet.</p><% end %>
           </section>
         <% end %>
-        <% if @editable %><p class="workspace-muted">Reorder items or edit manual checks. Supervised checks are defined in code.</p><% end %>
+        <% if @editable && params[:item].blank? && params[:section].blank? && @phase["items"].any? { |item| item["mode"] == "supervised" } %>
+          <p class="workspace-muted">Supervised checks are defined in code.</p>
+        <% end %>
       </div>
     </div>
   </div>

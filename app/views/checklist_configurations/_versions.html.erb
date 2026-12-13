@@ -27,7 +27,7 @@
         <span class="exds-select-wrap__chev"><%= sillage_icon "chevron-down", size: 16 %></span>
       </label>
     <% end %>
-    <% if @version.draft? && params[:item].blank? %>
+    <% if @version.draft? && params[:item].blank? && params[:section].blank? %>
       <%= form_with url: publish_checklist_configuration_path, class: "checklist-publish", data: { turbo_confirm: "Publish this draft for new campaigns? Published versions cannot be edited." } do |form| %>
         <%= hidden_field_tag :phase, @phase["key"], id: nil %>
         <%= hidden_field_tag :revision, @version.revision, id: nil %>

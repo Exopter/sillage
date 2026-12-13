@@ -29,6 +29,21 @@ module FlightOperationsHelper
     [ name, (l(local, format: "%-d %b") unless local.to_date == operation.today), local.strftime("%H:%M") ].compact.join(" · ")
   end
 
+  def checklist_positions(layout, current)
+    groups = [ [ "Before sections", [] ] ]
+    rows = layout.rows.excluding(current)
+    rows.each_with_index do |row, index|
+      if row.is_a?(ChecklistLayout::Heading)
+        groups.last.last << [ "End · #{groups.last.first}", index + 1 ]
+        groups << [ row.title, [] ]
+      else
+        groups.last.last << [ "Before #{row["title"]}", index + 1 ]
+      end
+    end
+    groups.last.last << [ "End · #{groups.last.first}", rows.size + 1 ]
+    groups
+  end
+
   def checklist_metadata(version, item)
     role = FlightOperationCrewMember.owner(item["owner"])
     if version.french?

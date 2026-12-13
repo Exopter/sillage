@@ -1,0 +1,23 @@
+<section class="workspace-panel">
+  <div class="workspace-panel-header"><h2><%= @section ? "Edit" : "New" %> section · <%= @version.title(@phase) %></h2></div>
+  <%= form_with url: checklist_configuration_path, method: :patch, class: "workspace-form" do |form| %>
+    <%= hidden_field_tag :revision, @version.revision %>
+    <%= hidden_field_tag :phase, @phase["key"] %>
+    <%= hidden_field_tag :section, params[:section] %>
+    <label><span>Section name</span><%= form.text_field :title, value: params[:title] || @section&.title, required: true, maxlength: 200, autofocus: true %></label>
+    <% positions = @phase["items"].map.with_index { |item, i| ["#{i + 1} · #{item["title"]}", i + 1] } %>
+    <% positions << ["End of phase", positions.size + 1] %>
+    <label><span>Start at</span><%= form.select :position, positions, selected: params[:position] || @layout.start_position(@section) %></label>
+    <div class="workspace-actions checklist-editor-actions">
+      <%= form.submit "Save", class: "button-primary exds-btn exds-btn--primary" %>
+      <%= link_to "Cancel", checklist_configuration_path(phase: @phase["key"], version: @selection), class: "button-secondary exds-btn exds-btn--secondary" %>
+      <% if @section %>
+        <%= form.button name: "remove", value: "1", formnovalidate: true, class: "exds-iconbtn exds-iconbtn--danger",
+              title: "Remove section", aria: { label: "Remove section" },
+              data: { turbo_confirm: "Remove the “#{@section.title}” heading? All items will stay in their current order." } do %>
+          <%= sillage_icon "trash", size: 18 %>
+        <% end %>
+      <% end %>
+    </div>
+  <% end %>
+</section>

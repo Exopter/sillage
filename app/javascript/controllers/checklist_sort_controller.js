@@ -112,7 +112,7 @@ export default class extends Controller {
       const response = await fetch(url, {
         method: "PATCH",
         headers: { "Content-Type": "application/json", Accept: "application/json", "X-CSRF-Token": token },
-        body: JSON.stringify({ phase, revision, item: source.dataset.item, position })
+        body: JSON.stringify({ phase, revision, item: source.dataset.item, position, with_headings: !!list.querySelector("[data-section]") })
       })
       if (!response.ok) throw new Error()
       const data = await response.json()
@@ -137,9 +137,10 @@ export default class extends Controller {
   /** @param {HTMLLIElement[]} rows @param {HTMLLIElement} source */
   display(rows, source) {
     this.element.replaceChildren(...rows)
-    rows.forEach((row, i) => {
+    let number = 0
+    rows.forEach(row => {
       const count = row.querySelector(".flight-operation-count")
-      if (count) count.textContent = String(i + 1)
+      if (count) count.textContent = String(++number)
     })
     source.querySelector("button")?.focus({ preventScroll: true })
     source.scrollIntoView({ block: "nearest" })

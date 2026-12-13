@@ -106,12 +106,43 @@ class ChecklistVersion < ApplicationRecord
     phases.reject { |entry| PREPARATION.key?(entry["key"]) }
   end
 
-  def move!(key, item_id, position)
+  def revise_section!(key, id, title:, position:, remove: false)
+    raise ActiveRecord::ReadOnlyRecord unless draft?
+
+    entry = phase(key)
+    layout = ChecklistLayout.new(entry)
+    section = layout.heading(id) unless id == "new"
+    raise ActiveRecord::RecordNotFound if remove && !section
+
+    title = title.to_s.strip
+    unless remove
+      errors.add(:base, "Enter a section name (up to 200 characters)") unless title.length.in?(1..200)
+      errors.add(:base, "Choose a starting item") unless position.between?(1, entry["items"].size + 1)
+      raise ActiveRecord::RecordInvalid, self if errors.any?
+    end
+
+    layout.revise(section, (title unless remove), position)
+    layout.apply
+    save_changes!
+  end
+
+  def move!(key, item_id, position, with_headings: false)
     raise ActiveRecord::ReadOnlyRecord unless draft?
 
     items = phase(key).fetch("items")
     source = items.index { |item| item["id"] == item_id }
     raise ActiveRecord::RecordNotFound unless source
+    if with_headings || phase(key)["sections"]
+      layout = ChecklistLayout.new(phase(key))
+      item = items.fetch(source)
+      unless with_headings
+        raise ActionController::BadRequest unless position.is_a?(Integer) && position.between?(1, items.size)
+        position = layout.rows.index(items.fetch(position - 1)) + 1
+      end
+      layout.place(item, position)
+      layout.apply
+      return save_changes!
+    end
     raise ActionController::BadRequest unless position.is_a?(Integer) && position.between?(1, items.size)
 
     items.insert(position - 1, items.delete_at(source))
@@ -125,14 +156,19 @@ class ChecklistVersion < ApplicationRecord
     item = item_id == "new" ? { "id" => SecureRandom.uuid, "mode" => "manual" } : items.find { |i| i["id"] == item_id }
     raise ActiveRecord::RecordNotFound unless item && item["mode"] == "manual"
 
+    layout = ChecklistLayout.new(phase(key))
     if remove
       errors.add(:base, "Keep at least one preparation item") if PREPARATION.key?(key) && items.one?
-      items.delete(item)
+      layout.rows.delete(item)
     else
-      edit_item(items, item, attributes)
+      edit_item(item, attributes)
+      field = layout.headings.any? ? :row_position : :position
+      position = attributes[field].presence&.to_i || (layout.rows.index(item) || layout.rows.size) + 1
+      layout.place(item, position)
     end
     raise ActiveRecord::RecordInvalid, self if errors.any?
 
+    layout.apply
     save_changes!
   end
 
@@ -144,7 +180,7 @@ class ChecklistVersion < ApplicationRecord
     save!
   end
 
-  def edit_item(items, item, attributes)
+  def edit_item(item, attributes)
     item["notePrompt"] = attributes[:note_prompt].to_s.strip
     %w[title detail owner].each { |field| item[field] = attributes[field].to_s.strip }
     item.delete("notePrompt") if item["notePrompt"].blank?
@@ -152,8 +188,5 @@ class ChecklistVersion < ApplicationRecord
     errors.add(:base, "Enter a title (up to 200 characters)") unless item["title"].length.in?(1..200)
     errors.add(:base, "Instructions exceed 2,000 characters") if item["detail"].length > 2_000
     errors.add(:base, "Select a crew role") unless FlightOperationCrewMember::SIGNERS.key?(item["owner"])
-    position = attributes[:position].presence&.to_i || (items.index(item) || items.size) + 1
-    items.delete(item)
-    items.insert(position.clamp(1, items.size + 1) - 1, item)
   end
 end

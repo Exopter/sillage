@@ -2,6 +2,6 @@
 <span class="flight-operation-heading">
   <strong><%= item["title"] %></strong>
   <small><%= checklist_detail(item) %></small>
-  <small><%= [ *checklist_metadata(@version, item), ChecklistVersion::SOURCES[item["source"]], (item["group"] if @version.french?) ].compact.join(" · ") %></small>
+  <small><%= [ *checklist_metadata(@version, item), ChecklistVersion::SOURCES[item["source"]] ].compact.join(" · ") %></small>
 </span>
 <%= sillage_icon "chevron-right", size: 16 if editable %>

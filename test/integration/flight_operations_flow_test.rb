@@ -62,7 +62,8 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
 
     sign_in_as users(:julien)
     get checklist_configuration_path(phase: "flight_1", version: "draft")
-    assert_select "#phase-checklist li", count: 44
+    assert_select "#phase-checklist li[data-item]", count: 44
+    assert_select "#phase-checklist h3 a", count: 3
     assert_no_match(/Conditions initiales/, response.body)
 
     moved = park.first["id"]

@@ -14,9 +14,10 @@
   <% if phase["warning"] %><p class="flight-operation-notice is-caution"><%= phase["warning"] %></p><% end %>
   <ul class="flight-operation-lines">
     <% if items.empty? %><li class="flight-operation-line">No items configured for this phase.</li><% end %>
-    <% items.each_with_index do |item, index| %>
-      <% if operation.checklist.french? && item["group"] && (index.zero? || item["group"] != items[index - 1]["group"]) %>
-        <li class="section-eyebrow"><%= item["group"] %></li>
+    <% ChecklistLayout.new(phase).rows.each do |item| %>
+      <% if item.is_a?(ChecklistLayout::Heading) %>
+        <% if operation.checklist.french? || phase["sections"] %><li class="section-eyebrow"><%= item.title %></li><% end %>
+        <% next %>
       <% end %>
       <% check = checks[item["id"]] %>
       <% owner = FlightOperationCrewMember.owner(item["owner"]) %>
