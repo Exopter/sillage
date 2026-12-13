@@ -741,6 +741,26 @@ await assert.rejects(importClient.controlImport(1, 277, 42), /rejected this sele
   assert.ok(Date.now() - began >= 600)
   assert.match(protocol.formatUsbErrorDetails(failure), /no EXS1 answer · .*DIST/)
 }
+// A Display in normal use ignores the greeting and answers text: name it at once instead of timing out.
+{
+  const status = "v2-display/0.2.0 DISPLAY barometer=1 paired=1 frame=1 " + "field=1 ".repeat(120) + "\n"
+  let output
+  const sent = []
+  const readable = new ReadableStream({ start(controller) { output = controller } })
+  const writable = new WritableStream({ write(bytes) {
+    const text = new TextDecoder().decode(bytes)
+    if (!text.endsWith("\nSTATUS\n")) return
+    sent.push(text)
+    output.enqueue(new TextEncoder().encode(status))
+  } })
+  const display = new protocol.UsbFdrClient({ readable, writable, open: async () => {}, close: async () => {} })
+  const began = Date.now()
+  const failure = await display.connect().then(() => null, error => error)
+  assert.equal(failure.message, protocol.USB_DISPLAY_MESSAGE)
+  assert.equal(failure.usbConnectionTimedOut, undefined, "a recognized Display is not retried")
+  assert.equal(sent.length, 1)
+  assert.ok(Date.now() - began < protocol.USB_CONNECTION_TIMEOUT_MS / 2)
+}
 // The USB identity readback contains the exact signed command body, including the installation revision.
 {
   const stored = Uint8Array.from({ length: 41 }, (_, index) => index)

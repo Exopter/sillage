@@ -31,6 +31,12 @@ export const USB_HELLO_RESEND_MS = 800
 export const USB_HELLO_RESENDS = 2
 export const USB_SECURITY_TIMEOUT_MS = 8_000
 export const USB_TEXT_ONLY_MIN_BYTES = 256
+// A V2 Display in normal use only understands text on USB-C. Once the greetings are over,
+// ask for its text status: its first line names the board.
+export const USB_TEXT_PROBE_DELAY_MS = 2_000
+const USB_TEXT_PROBE = new TextEncoder().encode("\nSTATUS\n")
+const USB_TEXT_DISPLAY = /\bv2-display\/\S+ DISPLAY /
+export const USB_DISPLAY_MESSAGE = "This is a Display. It has no recordings to synchronize. Link it to your phone in the Exopter app, under Recorders."
 // ExoFDR boards enumerate under Espressif or Seeed. The port chooser lists only these.
 export const USB_FDR_PORT_FILTERS = Object.freeze([{ usbVendorId: 0x303a }, { usbVendorId: 0x2886 }])
 export const USB_SERIAL_BUFFER_SIZE = 64 * 1024
@@ -240,6 +246,8 @@ export class UsbFdrClient {
   } = {}) {
     let timedOut = false
     let timeoutId
+    /** @type {ReturnType<typeof setInterval> | undefined} */
+    let probeId
     /** @type {"opening" | "handshake"} */
     let stage = "opening"
     const connection = (async () => {
@@ -266,11 +274,27 @@ export class UsbFdrClient {
         reject(error)
       }, timeoutMs)
     })
+    const display = new Promise((_, reject) => {
+      let probedAt = Date.now()
+      probeId = globalThis.setInterval(() => {
+        const reader = this.frameReader
+        if (stage !== "handshake" || !reader || reader.frames) { probedAt = Date.now(); return }
+        if (USB_TEXT_DISPLAY.test(reader.preamble)) {
+          globalThis.clearInterval(probeId)
+          void this.close()
+          reject(new Error(USB_DISPLAY_MESSAGE))
+        } else if (Date.now() - probedAt >= USB_TEXT_PROBE_DELAY_MS) {
+          probedAt = Date.now()
+          void this.writer?.write(USB_TEXT_PROBE).catch(() => {})
+        }
+      }, 100)
+    })
 
     try {
-      return await Promise.race([connection, timeout])
+      return await Promise.race([connection, timeout, display])
     } finally {
       globalThis.clearTimeout(timeoutId)
+      globalThis.clearInterval(probeId)
     }
   }
 
@@ -669,7 +693,7 @@ export class FrameReader {
       const { value, done } = await this.reader.read()
       if (done) throw new Error("The recorder disconnected during synchronization.")
       this.received += value.length
-      if (!this.frames) this.preamble = (this.preamble + new TextDecoder().decode(value)).slice(-600)
+      if (!this.frames) this.preamble = (this.preamble + new TextDecoder().decode(value)).slice(-2000)
       this.buffer = joinBytes(this.buffer, value)
     }
   }
