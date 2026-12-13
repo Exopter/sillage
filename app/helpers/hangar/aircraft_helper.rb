@@ -18,6 +18,7 @@ module Hangar::AircraftHelper
     if asset.is_a?(Assembly)
       return {
         "in_preparation" => [ "pending", "In preparation" ],
+        "in_maintenance" => [ "caution", "In maintenance" ],
         "serviceable" => [ "ready", "Serviceable" ],
         "quarantined" => [ "caution", "Quarantined" ],
         "retired" => [ "unknown", "Retired" ]

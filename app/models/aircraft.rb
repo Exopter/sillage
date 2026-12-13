@@ -22,6 +22,11 @@ class Aircraft < ApplicationRecord
       .recent.includes(:installable).each_with_object({}) { |installation, names| names[installation.aircraft_id.to_s] ||= installation.installable.display_name }
   end
 
+  def installed_wing(at: nil)
+    history = at ? installations.covering(at) : installations.active
+    Assembly.where(assembly_type: "Exowing").joins(:installations).merge(history.recent).first
+  end
+
   def installed_fdr
     Assembly.where(assembly_type: "ExoFDR").joins(:installations).merge(installations.active.recent).first
   end

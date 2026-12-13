@@ -172,15 +172,33 @@ class FlightOperation < ApplicationRecord
   end
 
   def wing
-    return unless aircraft
-
-    Assembly.where(assembly_type: "Exowing").joins(:installations).merge(aircraft.installations.active.recent).first
+    aircraft&.installed_wing
   end
 
-  # Signed today, and after the end of the last flight.
-  def current_release(now = Time.current)
-    release = wing_releases.max_by(&:released_at)
-    return unless release && today(release.released_at) == today(now)
+  def wing_revision
+    installed = wing
+    return "" unless installed
+
+    [ installed.cache_key_with_version, current_release(Time.current, installed:)&.id ].join("/")
+  end
+
+  def wing_in_use?
+    return true if active_flight || aircraft.flights.exists?(status: "live")
+
+    # An outstanding debrief belongs to its own campaign. Only a flight still
+    # in progress can block a different campaign using the same aircraft.
+    TestFlight.joins(:flight_operation).where(flight_operations: { aircraft_id: }, debriefed_at: nil)
+      .includes(:actions).any? { |flight| !flight.state.ended? }
+  end
+
+  # A release follows one installation, one campaign and one flight for up to 24 hours.
+  def current_release(now = Time.current, installed: wing)
+    return unless installed&.serviceability_state == "serviceable"
+
+    release = installed.wing_releases.order(released_at: :desc, id: :desc).first
+    return unless release && release.flight_operation_id == id && release.valid_at?(now)
+    return if installed.wing_returns.where("returned_at >= ?", release.released_at).exists?
+    return unless installed.installations.active.where(aircraft_id:).covering(release.released_at).exists?
 
     last = test_flights.max_by(&:started_at)
     release unless last && release.released_at <= (last.state.ended_at || last.started_at)

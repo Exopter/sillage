@@ -68,7 +68,7 @@ class FlightOperationsController < ApplicationController
   # What open pages compare to know that someone else changed the operation.
   def state
     no_store
-    render json: { revision: @operation.revision, day: @operation.today.iso8601 }
+    render json: { revision: @operation.revision, day: @operation.today.iso8601, wing: @operation.wing_revision }
   end
 
   def procedures; end
@@ -119,17 +119,25 @@ class FlightOperationsController < ApplicationController
   end
 
   def release
-    if @operation.active_flight
-      return redirect_to_operation(alert: "The wing is released again after the flight in progress.")
-    end
-
     @operation.record do
       return head :forbidden unless @operation.signer?("maintenance", Current.user)
+      wing = @operation.wing
+      return redirect_to_operation(alert: "The installed Exowing changed. Review it in Hangar.") unless wing && wing.id.to_s == params[:assembly_id].to_s
 
-      @operation.wing_releases.create!(uid: SecureRandom.uuid, signer_name: helpers.signature_name, released_at: Time.current,
-        seat_setting: params[:seat_setting].to_s.squish, remarks: params[:remarks].to_s.strip, recorded_by: Current.user)
+      wing.with_lock do
+        unless wing.releasable? && @operation.wing == wing && !@operation.closed? && !@operation.wing_in_use?
+          return redirect_to_operation(alert: "This wing cannot be released right now.")
+        end
+        return redirect_to_operation(alert: "Review the latest wing status before signing.") unless params[:wing_revision] == wing.cache_key_with_version
+        return redirect_to_operation if @operation.current_release
+
+        @operation.wing_releases.create!(assembly: wing, uid: SecureRandom.uuid, signer_name: helpers.signature_name, released_at: Time.current,
+          seat_setting: params[:seat_setting].to_s.squish, remarks: params[:remarks].to_s.strip, recorded_by: Current.user)
+      end
     end
-    redirect_to_operation
+    redirect_to_operation(notice: "Exowing released for service.")
+  rescue ActiveRecord::RecordInvalid => error
+    redirect_to_operation(alert: error.record.errors.full_messages.to_sentence)
   end
 
   def close

@@ -1,0 +1,60 @@
+<section class="workspace-panel" id="wing-service">
+  <div class="workspace-panel-header">
+    <h2>Release for service</h2>
+    <% tone, label = hangar_asset_status(@assembly) %>
+    <span class="status-dot is-<%= tone %>"><span></span><%= label %></span>
+  </div>
+  <% if @campaigns.empty? %>
+    <p class="workspace-muted">No open campaign for this wing.</p>
+  <% elsif @campaigns.many? %>
+    <%= form_with url: hangar_assembly_path(@assembly, anchor: "wing-service"), method: :get, class: "workspace-form", data: { controller: "auto-submit" } do %>
+      <label><span>Campaign</span>
+        <%= select_tag :campaign_id, options_for_select(@campaigns.map { |c| ["#{c.name} · #{operation_dates(c)}", c.id] }, @campaign&.id),
+              include_blank: "Select a campaign", data: { action: "change->auto-submit#submit" } %>
+      </label>
+    <% end %>
+  <% end %>
+  <% if @campaign %>
+    <p><%= link_to @campaign.name, flight_operation_path(@campaign), class: "exds-back-link" %></p>
+    <% if (release = @campaign.current_release) %>
+      <p>Released by <%= operation_signature(@campaign, release.signer_name, release.released_at) %> · Valid until <%= local_time(release.expires_at, :long) %> for one flight</p>
+    <% elsif !@assembly.releasable? %>
+      <p class="workspace-muted">Release unavailable while this wing is <%= @assembly.serviceability_label.downcase %>.</p>
+    <% elsif @campaign.wing_in_use? %>
+      <p class="workspace-muted">Release available after the flight and debrief.</p>
+    <% elsif @campaign.signer?("maintenance", Current.user) %>
+      <%= form_with url: release_flight_operation_path(@campaign), class: "workspace-form",
+            data: { turbo_confirm: "Release #{@assembly.selection_label} for #{@campaign.name} as #{signature_name}?" } do %>
+        <%= hidden_field_tag :assembly_id, @assembly.id %>
+        <%= hidden_field_tag :wing_revision, @assembly.cache_key_with_version %>
+        <div class="workspace-form-grid">
+          <label><span>Seat setting</span><%= text_field_tag :seat_setting, @assembly.wing_releases.order(released_at: :desc).first&.seat_setting, maxlength: 200, autocomplete: "off" %></label>
+          <label class="is-wide"><span>Remarks</span><%= text_area_tag :remarks, nil, rows: 2, maxlength: 4000 %></label>
+        </div>
+        <div class="workspace-actions">
+          <button class="button-primary exds-btn exds-btn--primary">Release for service</button>
+          <span class="workspace-muted"><%= signature_name %> · One flight within 24 hours</span>
+        </div>
+      <% end %>
+    <% else %>
+      <p class="workspace-muted">Waiting for <%= @campaign.qualified_member("maintenance")&.name || "a certified engineer" %>.</p>
+    <% end %>
+  <% end %>
+  <% if @service_history.any? %>
+    <h3>Recent service history</h3>
+    <dl class="workspace-details">
+      <% @service_history.each do |entry| %>
+        <% if entry.is_a?(WingRelease) %>
+          <div><dt><%= local_time(entry.released_at, :long) %></dt>
+            <dd>Released by <%= entry.signer_name %> · <%= entry.flight_operation.name %>
+              <% if entry.seat_setting.present? %> · Seat <%= entry.seat_setting %><% end %>
+              <% if entry.remarks.present? %><p class="workspace-preserve-lines"><%= entry.remarks %></p><% end %>
+            </dd>
+          </div>
+        <% else %>
+          <div><dt><%= local_time(entry.returned_at, :long) %></dt><dd>Flight ended · <%= entry.flight_code %></dd></div>
+        <% end %>
+      <% end %>
+    </dl>
+  <% end %>
+</section>

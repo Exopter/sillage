@@ -7,7 +7,7 @@ class Assembly < ApplicationRecord
   FDR_COMPONENT_TYPES = { "SYSTEMS" => "Systems", "SEAT" => "Seat", "CENTRAL" => "Central", "AIRSPEED" => "AirSpeed", "DISPLAY" => "Display", "LITE" => "ExoFDR Lite V1" }.freeze
   FDR_MODULE_TYPES = %w[SEAT CENTRAL AIRSPEED DISPLAY].freeze
   include FdrAssemblyHierarchy
-  SERVICEABILITY_STATES = %w[in_preparation serviceable quarantined retired].freeze
+  SERVICEABILITY_STATES = %w[in_preparation serviceable in_maintenance quarantined retired].freeze
 
   belongs_to :parent, class_name: "Assembly", optional: true, inverse_of: :children
   belongs_to :fdr_functional_configuration, optional: true
@@ -20,6 +20,7 @@ class Assembly < ApplicationRecord
   has_many :fdr_board_installations, dependent: :restrict_with_error
   has_one :active_fdr_board_installation, -> { active }, class_name: "FdrBoardInstallation"
   has_many :flights, foreign_key: :fdr_id, inverse_of: :fdr, dependent: :restrict_with_error
+  has_many :wing_returns, dependent: :restrict_with_error
   has_many :wing_releases, dependent: :restrict_with_error
 
   normalizes :internal_number, with: ->(number) { number.to_s.strip.upcase.presence }
@@ -159,6 +160,29 @@ class Assembly < ApplicationRecord
     controlled_fdr? ? display_name : "#{name} · #{identity_label}"
   end
 
+  def wing?
+    assembly_type == "Exowing"
+  end
+
+  def releasable?
+    wing? && serviceability_state.in?(%w[in_preparation in_maintenance serviceable])
+  end
+
+  def apply_release!(release)
+    raise ArgumentError unless release.persisted? && release.assembly_id == id && releasable?
+
+    self.serviceability_state = "serviceable"
+    self.updated_at = Time.current
+    save!(context: :wing_release)
+  end
+
+  def serviceability_options
+    SERVICEABILITY_STATES.reject do |state|
+      (state == "in_maintenance" && !wing?) ||
+        (persisted? && wing? && state == "serviceable" && serviceability_state_in_database != "serviceable")
+    end
+  end
+
   def serviceability_label
     serviceability_state.humanize
   end
@@ -188,6 +212,7 @@ class Assembly < ApplicationRecord
       blockers << "board installation history" if fdr_board_installations.exists?
       blockers << "system membership history" if system_memberships.exists? || module_memberships.exists?
       blockers << "flight history" if flights.exists?
+      blockers << "wing returns" if wing_returns.exists?
       blockers << "wing releases" if wing_releases.exists?
     end
   end
@@ -283,7 +308,14 @@ class Assembly < ApplicationRecord
   end
 
   def serviceable_assembly_has_controlled_identity
+    if serviceability_state == "in_maintenance" && !wing?
+      errors.add(:serviceability_state, "is reserved for Exowing maintenance")
+    end
     return unless serviceability_state == "serviceable"
+
+    if persisted? && wing? && will_save_change_to_serviceability_state? && validation_context != :wing_release
+      errors.add(:serviceability_state, "requires a signed release for service")
+    end
 
     errors.add(:assembly_type, "must be selected before the assembly is serviceable") unless assembly_type.in?(ASSEMBLY_TYPES)
   end

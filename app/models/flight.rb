@@ -51,6 +51,7 @@ class Flight < ApplicationRecord
   validate :validate_operation
   before_validation :assign_tunnel_location
   before_validation :deduce_fdr_from_aircraft
+  after_save :return_wing_after_flight, if: :flight_operation_id?
   after_create :create_initial_comment
   validates :initial_comment, length: { maximum: FlightComment::MAX_LENGTH }, allow_blank: true
   validate :validate_initial_comment_images, if: :new_record?
@@ -312,6 +313,14 @@ class Flight < ApplicationRecord
     return unless flight_operation_id
 
     self.checklist_version_id = FlightOperation.lock.where(id: flight_operation_id).pick(:checklist_version_id)
+  end
+
+  def return_wing_after_flight
+    if saved_change_to_ended_at?(from: nil) && ended_at
+      WingReturn.record!(self, at: ended_at)
+    elsif saved_change_to_status? && status_before_last_save.in?(%w[live preparation]) && status.in?(%w[completed waiting_for_recording])
+      WingReturn.record!(self, at: ended_at || Time.current)
+    end
   end
 
   def apply_operation

@@ -283,13 +283,16 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     assert_predicate operation.reload, :crew_complete?
     assert_empty operation.pilot_seat_setting
     get flight_operation_path(operation)
-    assert_select "#wing_release button[aria-controls=wing-editor]", text: "Release for service"
-    assert_select "#wing-editor form[data-turbo-confirm]", count: 1
+    wing = operation.wing
+    path = hangar_assembly_path(wing, campaign_id: operation.id, anchor: "wing-service")
+    assert_select "#wing_release a[href=?]", path
+    get path
+    assert_select "#wing-service form[data-turbo-confirm]", count: 1
     FlightProcedures::DOCUMENTS.each_key { |document| post approve_flight_operation_path(operation), params: { document: } }
     %w[phase_00 phase_0].each do |list|
       operation.checklist.phase(list)["items"].each { |item| post flight_operation_checks_path(operation), params: { list:, day: ("2026-12-14" if list == "phase_0"), item_key: item["id"], note: "Seen" } }
     end
-    post release_flight_operation_path(operation), params: { seat_setting: "4", remarks: "" }
+    post release_flight_operation_path(operation), params: { assembly_id: wing.id, wing_revision: wing.cache_key_with_version, seat_setting: "4", remarks: "" }
 
     operation = FlightOperation.find(operation.id)
     assert_empty operation.gates
@@ -297,7 +300,7 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     get flight_operation_path(operation)
     assert_response :success
     assert_select ".flight-operation-next h2", "Ready for F1"
-    assert_select ".campaign-overview #wing_release strong", "Released for service"
+    assert_select ".campaign-overview #wing_release small", /Released by Olga Perez/
     assert_select "#wing-editor", count: 0
     assert_select ".flight-operation-notice", text: /Seat settings differ/, count: 0
   end
@@ -370,11 +373,12 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     assert_equal 1, operation.checks.in_force.count
   end
 
-  test "a release is used up by one flight and by the end of the day" do
+  test "a release is used up by one flight or after 24 hours across midnight" do
     operation = create_operation
     operation.wing_releases.create!(uid: "r", signer_name: "Dan", released_at: Time.current)
     assert FlightOperation.find(operation.id).current_release
-    travel 1.day
+    assert operation.current_release(23.hours.from_now)
+    travel 24.hours
     assert_nil FlightOperation.find(operation.id).current_release
     travel(-1.day)
     create_flight(operation, started_at: 1.hour.from_now)
@@ -438,7 +442,7 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     patch close_flight_operation_path(operation)
     assert_predicate operation.reload, :closed?
     get state_flight_operation_path(operation, format: :json)
-    assert_equal({ "revision" => 1, "day" => "2026-12-14" }, response.parsed_body)
+    assert_equal({ "revision" => 1, "day" => "2026-12-14", "wing" => operation.wing_revision }, response.parsed_body)
     patch reopen_flight_operation_path(operation)
     assert_not operation.reload.closed?
   end

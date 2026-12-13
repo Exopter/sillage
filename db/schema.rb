@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_13_170000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_13_180000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -1087,10 +1087,23 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_170000) do
     t.bigint "recorded_by_id"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.index ["assembly_id", "released_at"], name: "index_wing_releases_on_assembly_id_and_released_at"
     t.index ["assembly_id"], name: "index_wing_releases_on_assembly_id"
     t.index ["flight_operation_id", "uid"], name: "index_wing_releases_on_flight_operation_id_and_uid", unique: true
     t.index ["flight_operation_id"], name: "index_wing_releases_on_flight_operation_id"
     t.index ["recorded_by_id"], name: "index_wing_releases_on_recorded_by_id"
+  end
+
+  create_table "wing_returns", force: :cascade do |t|
+    t.bigint "assembly_id", null: false
+    t.bigint "flight_id"
+    t.string "flight_code", null: false
+    t.datetime "returned_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["assembly_id", "returned_at"], name: "index_wing_returns_on_assembly_id_and_returned_at"
+    t.index ["assembly_id"], name: "index_wing_returns_on_assembly_id"
+    t.index ["flight_id"], name: "index_wing_returns_on_flight_id", unique: true
   end
 
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
@@ -1201,4 +1214,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_170000) do
   add_foreign_key "wing_releases", "assemblies"
   add_foreign_key "wing_releases", "flight_operations"
   add_foreign_key "wing_releases", "users", column: "recorded_by_id", on_delete: :nullify
+  add_foreign_key "wing_returns", "assemblies"
+  add_foreign_key "wing_returns", "flights", on_delete: :nullify
 end
