@@ -242,6 +242,40 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     assert_select "#crew .campaign-roster dt", count: 3
   end
 
+  test "operators share a role while each assignment and signature remains personal" do
+    campaign = create_operation
+    other = users(:julien)
+    other.update!(first_name: "Sam", last_name: "Smith")
+    certification = other.user_certifications.create!(code: "operator", granted_by: other)
+    path = crew_flight_operation_path(campaign)
+    names = [ other.full_name, @user.full_name ]
+    patch path, params: { crew: { pilot: @user.full_name, maintenance: @user.full_name, flightOperator: names + [ "", "olga perez" ] } }
+    assert campaign.reload.crew_complete?
+    assert_equal names, campaign.crew_by_role.fetch("flightOperator").map(&:name)
+    assert_not campaign.crew_members.build(role: "pilot", name: @user.full_name).valid?
+    campaign.reload
+    [ other, @user ].each do |account|
+      assert campaign.owns_item?({ "owner" => "chiefPilot" }, account)
+      assert_equal 7, FlightOperations::DisplayAccess.rights(campaign)[account.id]
+    end
+    get flight_operation_path(campaign)
+    assert_select "#crew-editor [aria-label='Assigned operators'] li", count: 2
+    assert_select ".campaign-roster dt", text: "Operators"
+
+    patch path, params: { crew: { flightOperator: [ "Unknown Person" ] } }
+    assert flash[:alert]
+    assert_equal names, campaign.reload.crew_by_role.fetch("flightOperator").map(&:name)
+    certification.revoke!(other)
+    assert campaign.reload.crew_complete?
+    assert_not campaign.signer?("flightOperator", other)
+    assert campaign.signer?("flightOperator", @user)
+    patch path, params: { crew: { flightOperator: [ @user.full_name, "" ] } }
+    assert_equal @user, campaign.reload.crew_by_role.fetch("flightOperator").sole.user
+    patch path, params: { crew: { flightOperator: [ "" ] } }
+    assert_not campaign.reload.crew_complete?
+    assert_not campaign.signer?("flightOperator", @user)
+  end
+
   test "certifications filter suggestions and are rechecked on assignment and signature" do
     operation = create_operation
     roles = FlightOperationCrewMember::SIGNERS.keys.index_with { @user.full_name }

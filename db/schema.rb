@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_13_220000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_14_090000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -422,7 +422,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_220000) do
     t.bigint "user_id"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
-    t.index ["flight_operation_id", "role"], name: "index_operation_crew_on_role", unique: true
+    t.index ["flight_operation_id", "role"], name: "index_operation_crew_on_single_role", unique: true, where: "((role)::text <> 'flightOperator'::text)"
+    t.index ["flight_operation_id", "user_id"], name: "index_operation_crew_on_operator", unique: true, where: "((role)::text = 'flightOperator'::text)"
     t.index ["user_id"], name: "index_flight_operation_crew_members_on_user_id"
   end
 

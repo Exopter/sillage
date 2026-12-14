@@ -4,6 +4,7 @@
 <% phase = checklist.phase(list) %>
 <% items = phase["items"] %>
 <% crew = operation.crew_names %>
+<% multiple_operators = operation.crew_members.count { |member| member.role == "flightOperator" } > 1 %>
 <% checks = operation.checks_for(list, day, flight:, include_skipped: true) %>
 <% done = items.count { |item| (check = checks[item["id"]]) && check.skipped_reason.blank? } %>
 <details class="workspace-panel flight-operation-section" id="<%= list %>" <%= "open" if expanded && (flight || done.positive?) %>>
@@ -37,7 +38,7 @@
       <% name = crew[owner] || (checklist.french? ? "Non attribué" : "Unassigned") %>
       <%# Signed by its owner, the line shows one photo: beside the time. %>
       <% own_signature = check && check.signer_name == crew[owner] %>
-      <% metadata = crew[owner] && !own_signature ? person_tag(campaign_person(operation, name), "#{role} (#{name})") : "#{role} (#{name})" %>
+      <% metadata = crew[owner] && !own_signature && !(owner == "flightOperator" && multiple_operators) ? person_tag(campaign_person(operation, name), "#{role} (#{name})") : "#{role} (#{name})" %>
       <li class="flight-operation-line" <%= "data-pending-check" unless check %>>
         <% if check %>
           <% skipped = check.skipped_reason.present? %>

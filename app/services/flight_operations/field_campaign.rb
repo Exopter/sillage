@@ -33,7 +33,8 @@ module FlightOperations
       release = @operation.current_release
       blockers = wing && !release ? wing.release_blockers.map(&:display_name) : []
       summary.merge(
-        roles:, actor: @user.full_name, crew: @operation.crew_names, team: team_names, people: people_payload, pilotId: @operation.pilot&.id,
+        roles:, actor: @user.full_name, crew: @operation.crew_names, operators: @operation.crew_by_role.fetch("flightOperator", []).map(&:name),
+        team: team_names, people: people_payload, pilotId: @operation.pilot&.id,
         revision: @operation.revision, version: version.label, day: @operation.today, zone: @operation.time_zone,
         aircraft: @operation.aircraft&.registration, mothership: @operation.mothership, gates: @operation.gates,
         displayPass: DisplayAccess.new(@operation, @user).id,
@@ -99,7 +100,7 @@ module FlightOperations
       release = @operation.current_release
       records = [ *@operation.checks, @operation.approval_of("Check-list"), release ].compact
       names = records.to_h { |record| [ People.signer(record.signer_name), record.recorded_by_id ] }
-      accounts = [ *@operation.crew_names.values, *team_names, @user.full_name ].compact_blank.index_with(nil).merge(names)
+      accounts = [ *@operation.crew_members.map(&:name), *team_names, @user.full_name ].compact_blank.index_with(nil).merge(names)
         .filter_map { |name, id| (account = cited.find(name, id:)) && [ name, account ] }.to_h
       accounts.transform_values { |account| { initials: account.initials, tone: account.avatar_tone, photo: account.avatar_attachment&.id } }
     end

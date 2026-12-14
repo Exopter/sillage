@@ -62,7 +62,8 @@ module FlightOperationsHelper
     end
     return [] if roles.any? { |role| operation.signer?(role, Current.user) }
 
-    roles.filter_map { |role| operation.qualified_member(role) }.uniq(&:name).map { |member| campaign_person(operation, member.name, id: member.user_id) }
+    operation.crew_members.select { |member| roles.include?(member.role) && member.qualified? }
+      .uniq(&:user_id).map { |member| campaign_person(operation, member.name, id: member.user_id) }
   end
 
   # The name that goes beside what this person signs.

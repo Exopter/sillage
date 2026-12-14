@@ -78,6 +78,23 @@ class Api::App::V1::FlightOperationsControllerTest < ActionDispatch::Integration
     assert_equal 1, response.parsed_body["revision"], "an unchanged log is not a new revision"
   end
 
+  test "a single-slot log shows its operator and cannot overwrite the other assignments" do
+    other = users(:member)
+    other.user_certifications.create!(code: "operator", granted_by: users(:julien))
+    names = [ other.full_name, @user.full_name ]
+    @operation.replace_operators!(names)
+    get api_app_v1_flight_operation_path(@operation), headers: headers
+    log = response.parsed_body.fetch("log")
+    assert_equal @user.full_name, log["crew"]["flightOperator"]
+    write(log, base: 0)
+    assert_response :success
+    assert_equal 0, response.parsed_body["revision"]
+    log["crew"].delete("flightOperator")
+    write(log, base: 0)
+    assert_response :conflict
+    assert_equal names, @operation.reload.crew_by_role.fetch("flightOperator").map(&:name)
+  end
+
   test "a log neither carries nor erases the onboard systems engineer" do
     @user.user_certifications.create!(code: "onboard_systems_engineer", granted_by: users(:julien))
     @operation.crew_members.create!(role: "onboardSystems", name: @user.full_name)

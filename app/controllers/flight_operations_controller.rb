@@ -84,9 +84,11 @@ class FlightOperationsController < ApplicationController
   def procedures; end
 
   def crew
-    names = params.require(:crew).permit(*FlightOperationCrewMember::ROLES.keys).to_h.transform_values(&:squish)
+    names = params.require(:crew).permit(*FlightOperationCrewMember::ROLES.keys, flightOperator: []).to_h
     @operation.record do
+      @operation.replace_operators!(Array(names.delete("flightOperator"))) if names.key?("flightOperator")
       names.each do |role, name|
+        name = name.squish
         # A role left empty must not be built: the operation would fail to save with it.
         next @operation.crew_members.where(role:).destroy_all if name.empty?
 

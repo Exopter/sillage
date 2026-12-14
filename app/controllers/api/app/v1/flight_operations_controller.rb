@@ -22,7 +22,7 @@ module Api
           return render_error(:unprocessable_entity, "operation_closed", "This operation is closed in Sillage.") if @operation.closed?
 
           log = params.require(:log).to_unsafe_h
-          FlightOperations::Log.new(@operation).write!(log, base_revision: params.require(:base_revision).to_i, user: current_user)
+          FlightOperations::Log.new(@operation, viewer: current_user).write!(log, base_revision: params.require(:base_revision).to_i)
           render json: payload
         rescue FlightOperations::Log::Conflict
           render json: payload, status: :conflict
@@ -43,7 +43,7 @@ module Api
         end
 
         def payload
-          summary(@operation.reload).merge(log: FlightOperations::Log.new(@operation).as_json)
+          summary(@operation.reload).merge(log: FlightOperations::Log.new(@operation, viewer: current_user).as_json)
         end
 
         def summary(operation)

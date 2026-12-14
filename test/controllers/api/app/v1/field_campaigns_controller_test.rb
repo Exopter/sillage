@@ -37,6 +37,20 @@ class Api::App::V1::FieldCampaignsControllerTest < ActionDispatch::IntegrationTe
     assert_equal @campaign.checklist.phase("flight_1")["items"].pluck("id"), body["phases"][2]["items"].pluck("id")
   end
 
+  test "a second operator gets the full roster and signs with their own identity" do
+    second = users(:member)
+    second.update!(role: "operator")
+    second.user_certifications.create!(code: "operator", granted_by: @pilot)
+    @campaign.crew_members.create!(role: "flightOperator", name: second.full_name)
+    get @path, headers: auth(second)
+    assert_response :success
+    assert_equal [ @operator.full_name, second.full_name ], response.parsed_body["operators"]
+    assert_includes response.parsed_body["people"], second.full_name
+    submit(second, kind: "checks", changes: [ item("flight_1").merge(by: "#{second.full_name} pour Field Pilot") ])
+    assert_response :success
+    assert_equal second, @campaign.checks.in_force.sole.recorded_by
+  end
+
   test "each phase names its sections and their Display activation" do
     get @path, headers: auth(@operator)
     phase = response.parsed_body["phases"].find { |entry| entry["key"] == "flight_2" }

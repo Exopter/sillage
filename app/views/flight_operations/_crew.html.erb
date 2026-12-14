@@ -1,4 +1,5 @@
 <section id="crew">
+  <% by_role = operation.crew_by_role %>
   <% names = operation.crew_names %>
   <% qualified = FlightOperationCrewMember::CERTIFIED.keys.select { |role| operation.qualified_member(role) } %>
   <div class="workspace-panel-header">
@@ -23,8 +24,17 @@
     <% FlightOperationCrewMember::ROLES.each do |role, title| %>
       <% optional = !FlightOperationCrewMember::SIGNERS.key?(role) %>
       <% next if optional && names[role].blank? %>
-      <dt><%= title %></dt>
-      <dd><%= names[role].present? ? person_tag(campaign_person(operation, names[role])) : "Unassigned" %><% if editable && FlightOperationCrewMember::CERTIFIED.key?(role) && names[role].present? && !qualified.include?(role) %> <span class="crew-reassign">Reassign</span><% end %></dd>
+      <% members = by_role.fetch(role, []) %>
+      <dt><%= members.many? ? title.pluralize : title %></dt>
+      <dd>
+        <%= "Unassigned" if members.empty? %>
+        <% members.each do |member| %>
+          <%= person_tag(campaign_person(operation, member.name, id: member.user_id)) %>
+          <% if editable && FlightOperationCrewMember::CERTIFIED.key?(role) && !member.qualified? %>
+            <span class="crew-reassign">Reassign</span>
+          <% end %>
+        <% end %>
+      </dd>
     <% end %>
   </dl>
   <%= render "team", operation:, editable: %>
@@ -38,10 +48,12 @@
         <%= form_with url: crew_flight_operation_path(operation), method: :patch, class: "workspace-form flight-operation-crew", autocomplete: "off" do %>
           <% directory = FlightOperationCrewMember.suggested_accounts %>
           <div class="workspace-form-grid">
-            <% FlightOperationCrewMember::CERTIFIED.each do |role, title| %>
+            <% FlightOperationCrewMember::CERTIFIED.slice("flightOperator", "pilot", "maintenance", "onboardSystems").each do |role, title| %>
+              <% multiple = role == "flightOperator" %>
+              <% title = title.pluralize if multiple %>
               <% field = "crew_#{role}" %>
               <% people = directory.fetch(role) %>
-              <% invalid = names[role].present? && !qualified.include?(role) %>
+              <% invalid = !multiple && names[role].present? && !qualified.include?(role) %>
               <div class="exds-browser-autocomplete" data-controller="suggestions" data-action="focusout->suggestions#leave">
                 <div class="crew-role">
                   <label for="<%= field %>"><span><%= title %><%= " (optional)" unless FlightOperationCrewMember::SIGNERS.key?(role) %></span></label>
@@ -56,8 +68,16 @@
                     </div>
                   </div>
                 </div>
-                <%= text_field_tag "crew[#{role}]", names[role], id: field, maxlength: 100, autocomplete: "off", spellcheck: false, role: "combobox",
-                      placeholder: people.empty? ? "No eligible account" : "Search by name", readonly: people.empty? && names[role].blank?,
+                <% if multiple %>
+                  <ul class="exds-browser-member-list" aria-label="Assigned operators" data-suggestions-target="list">
+                    <% by_role.fetch(role, []).each do |member| %>
+                      <%= render "operator", operation:, member: %>
+                    <% end %>
+                  </ul>
+                  <template data-suggestions-target="template"><%= render "operator", operation:, member: nil %></template>
+                <% end %>
+                <%= text_field_tag (multiple ? "crew[flightOperator][]" : "crew[#{role}]"), (names[role] unless multiple), id: field, maxlength: 100, autocomplete: "off", spellcheck: false, role: "combobox",
+                      placeholder: people.empty? ? "No eligible account" : (multiple ? "Add an operator" : "Search by name"), readonly: people.empty? && (multiple || names[role].blank?),
                       aria: { autocomplete: "list", describedby: "#{field}_help", invalid: invalid, expanded: "false", controls: "#{field}_options" },
                       data: { directory: "crew", suggestions_target: "input", action: "input->suggestions#search focus->suggestions#search click->suggestions#search keydown->suggestions#navigate" } %>
                 <% if invalid %><strong class="crew-reassign">Reassign this role. The account is no longer eligible.</strong><% end %>

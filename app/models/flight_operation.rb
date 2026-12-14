@@ -101,7 +101,26 @@ class FlightOperation < ApplicationRecord
   end
 
   def crew_names
-    crew_members.to_h { |member| [ member.role, member.name ] }
+    crew_by_role.transform_values { |members| members.map(&:name).join(", ") }
+  end
+
+  def crew_by_role
+    crew_members.sort_by(&:id).group_by(&:role)
+  end
+
+  def replace_operators!(names)
+    requested = names.map(&:squish).compact_blank.index_by(&:downcase)
+    crew_members.where(role: "flightOperator").each do |member|
+      if requested.delete(member.name.downcase)
+        unless member.qualified?
+          member.errors.add(:base, "Reassign the Operator role.")
+          raise ActiveRecord::RecordInvalid, member
+        end
+      else
+        member.destroy!
+      end
+    end
+    requested.each_value { |name| crew_members.create!(role: "flightOperator", name:) }
   end
 
   def crew_complete?
@@ -123,7 +142,7 @@ class FlightOperation < ApplicationRecord
   end
 
   def signer?(role, user)
-    user.present? && qualified_member(role)&.user_id == user.id
+    user.present? && crew_members.any? { |member| member.role == role && member.user_id == user.id && member.qualified? }
   end
 
   def checklist

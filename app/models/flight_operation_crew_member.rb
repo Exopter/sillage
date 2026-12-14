@@ -30,7 +30,9 @@ class FlightOperationCrewMember < ApplicationRecord
   before_validation :link_user, if: -> { will_save_change_to_name? || will_save_change_to_role? }
   validate :eligible_assignment, if: :assignment_changed?
 
-  validates :role, inclusion: { in: ALL_ROLES.keys }, uniqueness: { scope: :flight_operation_id }
+  validates :role, inclusion: { in: ALL_ROLES.keys }
+  validates :role, uniqueness: { scope: :flight_operation_id }, unless: -> { role == "flightOperator" }
+  validates :user_id, uniqueness: { scope: [ :flight_operation_id, :role ] }, if: -> { role == "flightOperator" }
   validates :name, presence: true, length: { maximum: 100 }
 
   def self.eligible?(account, role)
@@ -75,5 +77,6 @@ class FlightOperationCrewMember < ApplicationRecord
   def link_user
     matches = User.available_as_pilot.where("lower(concat_ws(' ', first_name, last_name)) = ?", name.downcase).limit(2).to_a
     self.user = matches.one? ? matches.first : nil
+    self.name = user.full_name if user && role == "flightOperator"
   end
 end

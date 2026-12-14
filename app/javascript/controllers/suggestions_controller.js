@@ -1,10 +1,10 @@
 import { Controller } from "@hotwired/stimulus"
 
-/** @typedef {{inputTarget: HTMLInputElement, resultsTarget: HTMLElement, optionTargets: HTMLButtonElement[], statusTarget: HTMLElement}} Bindings */
+/** @typedef {{inputTarget: HTMLInputElement, resultsTarget: HTMLElement, optionTargets: HTMLButtonElement[], statusTarget: HTMLElement, hasListTarget: boolean, listTarget: HTMLUListElement, templateTarget: HTMLTemplateElement}} Bindings */
 const TypedController = /** @type {new (context: import('@hotwired/stimulus').Context) => Controller<HTMLElement> & Bindings} */ (/** @type {unknown} */ (Controller))
 
 export default class extends TypedController {
-  static targets = ["input", "results", "option", "status"]
+  static targets = ["input", "results", "option", "status", "list", "template"]
   /** @type {HTMLButtonElement[]} */
   matches = []
   activeIndex = -1
@@ -23,9 +23,10 @@ export default class extends TypedController {
 
   search() {
     const people = this.inputTarget.dataset?.directory === "crew"
+    const selected = this.hasListTarget ? new Set(Array.from(this.listTarget.querySelectorAll("input"), input => input.value.toLowerCase())) : null
     const query = normalize(this.inputTarget.value.trim())
     this.matches = this.optionTargets.filter((option) => {
-      option.hidden = !normalize(option.value || option.textContent || "").includes(query)
+      option.hidden = selected?.has(option.value.toLowerCase()) || !normalize(option.value || option.textContent || "").includes(query)
       option.setAttribute("aria-selected", "false")
       return !option.hidden
     })
@@ -82,11 +83,32 @@ export default class extends TypedController {
 
   /** @param {HTMLButtonElement} option */
   choose(option) {
-    this.inputTarget.value = option.value || option.textContent || ""
+    const name = option.value || option.textContent || ""
+    if (this.hasListTarget) {
+      const row = /** @type {HTMLElement} */ (this.templateTarget.content.firstElementChild?.cloneNode(true))
+      const avatar = option.querySelector(".sillage-avatar")
+      if (avatar) row.prepend(avatar.cloneNode(true))
+      const label = row.querySelector("span.exds-browser-member-email")
+      if (label) label.textContent = name
+      const input = row.querySelector("input")
+      if (input) input.value = name
+      row.querySelector("button")?.setAttribute("aria-label", `Remove ${name}`)
+      this.listTarget.append(row)
+      this.listTarget.scrollTop = this.listTarget.scrollHeight
+    }
+    this.inputTarget.value = this.hasListTarget ? "" : name
     this.inputTarget.dispatchEvent(new Event("input", { bubbles: true }))
     this.inputTarget.dispatchEvent(new Event("change", { bubbles: true }))
     this.close()
-    this.statusTarget.textContent = `${this.inputTarget.value} selected.`
+    this.statusTarget.textContent = `${name} selected.`
+  }
+
+  /** @param {MouseEvent} event */
+  remove(event) {
+    if (!(event.currentTarget instanceof HTMLButtonElement)) return
+    event.currentTarget.closest("li")?.remove()
+    this.inputTarget.focus()
+    this.search()
   }
 
   /** @param {FocusEvent} event */

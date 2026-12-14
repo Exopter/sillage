@@ -9,14 +9,15 @@ module FlightOperations
     LISTS = { "phase0" => "phase_0", "equipment" => "equipment" }.freeze
     MAX_ENTRIES = 5_000
 
-    def initialize(operation)
+    def initialize(operation, viewer:)
       @operation = operation
+      @viewer = viewer
     end
 
     def as_json(*)
       {
         "format" => FORMAT,
-        "crew" => @operation.crew_names.slice(*FlightOperationCrewMember::LOG_ROLES.keys),
+        "crew" => log_crew,
         "pilotSeatSetting" => @operation.pilot_seat_setting,
         "approvals" => @operation.procedure_approvals.select { |approval| @operation.documents.key?(approval.document) }.sort_by(&:id).map do |approval|
           { "document" => approval.document, "version" => approval.version, "editedAt" => approval.source_edited_on,
@@ -36,12 +37,12 @@ module FlightOperations
 
     # Writes a document built on `base_revision`. Nothing is written when someone else changed
     # the operation since, or when any part of the document is not valid.
-    def write!(document, base_revision:, user:)
+    def write!(document, base_revision:)
       @operation.with_lock do
         raise Conflict unless @operation.revision == base_revision
 
         before = as_json
-        apply(document, user)
+        apply(document, @viewer)
         @operation.reload
         @operation.update!(revision: @operation.revision + 1) unless as_json == before
       end
@@ -64,16 +65,29 @@ module FlightOperations
       list(document, "flights").each { |flight| apply_flight(flight, user) unless flight["isRehearsal"] }
     end
 
+    # Format 1 has one slot per role. Show assigned operators their own name on older phones.
+    def log_crew
+      @operation.crew_by_role.slice(*FlightOperationCrewMember::LOG_ROLES.keys).transform_values do |members|
+        (members.find { |member| member.user_id == @viewer.id } || members.first).name
+      end
+    end
+
     def apply_crew(crew)
       names = crew.slice(*FlightOperationCrewMember::LOG_ROLES.keys).transform_values { |name| name.to_s.squish }.compact_blank
-      @operation.crew_members.where(role: FlightOperationCrewMember::LOG_ROLES.keys - names.keys).destroy_all
+      roles = FlightOperationCrewMember::LOG_ROLES.keys
+      if @operation.crew_members.where(role: "flightOperator").many?
+        raise Conflict unless names.delete("flightOperator") == log_crew["flightOperator"]
+
+        roles -= [ "flightOperator" ]
+      end
+      @operation.crew_members.where(role: roles - names.keys).destroy_all
       names.each { |role, name| @operation.crew_members.find_or_initialize_by(role:).update!(name:) }
     end
 
     # Offline signatures belong to the named assignee. The uploader is recorded separately.
     def verify_signature!(role, item)
-      member = @operation.qualified_member(role)
-      unless member && member.user.full_name&.casecmp?(item.fetch("by").to_s.squish)
+      name = item.fetch("by").to_s.squish
+      unless @operation.crew_members.any? { |member| member.role == role && member.qualified? && member.user.full_name&.casecmp?(name) }
         raise Invalid, "Signature does not match the certified crew assignment."
       end
     end

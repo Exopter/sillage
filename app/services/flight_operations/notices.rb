@@ -80,7 +80,7 @@ module FlightOperations
     end
 
     def approval
-      return unless soon? && gates.include?("procedures") && (pilot = signers["pilot"])
+      return unless soon? && gates.include?("procedures") && (pilot = signers.assoc("pilot")&.last)
 
       notice("approval/#{@operation.checklist.label}/#{@operation.checklist.revision}", pilot, "Checklist #{@operation.checklist.label} is yours to approve",
         "Review it before #{name_of(next_flight)}.", "/ops/action/approve")
@@ -101,7 +101,7 @@ module FlightOperations
 
     def wing
       installed = @operation.wing
-      engineer = signers["maintenance"]
+      engineer = signers.assoc("maintenance")&.last
       return unless soon? && engineer && installed&.releasable? && gates.include?("wing_release")
 
       back = installed.wing_returns.order(returned_at: :desc, id: :desc).first
@@ -116,7 +116,7 @@ module FlightOperations
     # The server accepts a new release only once the current one is over.
     def expiring_release
       release = @operation.current_release(@now)
-      engineer = signers["maintenance"]
+      engineer = signers.assoc("maintenance")&.last
       departure = next_flight && departure_of(next_flight)
       return unless release && engineer && soon? && departure && departure > release.expires_at && release.expires_at - @now <= EXPIRY_WARNING
 
@@ -129,7 +129,7 @@ module FlightOperations
     def all_met
       return unless next_flight&.flown_on == today && gates.empty?
 
-      signers.values.uniq.reject { |user| user.id == last_signer_id }.map do |user|
+      signers.map(&:last).uniq.reject { |user| user.id == last_signer_id }.map do |user|
         notice("met/#{next_flight.id}", user, "#{name_of(next_flight).delete_prefix("the ").upcase_first}: 5 of 5 prerequisites met",
           "Crew, checklist, #{LISTS["phase_00"]}, #{LISTS["phase_0"]} and wing release are in place.", "/ops/flight/#{next_flight.id}")
       end
@@ -138,7 +138,7 @@ module FlightOperations
     # Only after a Taxi list signed in full: a skipped item is for people to talk about first.
     def welcome_back
       flights.filter_map do |flight|
-        next unless flight.pilot == signers["pilot"] && all_signed?(flight, "flight_7") && flight.operational_status == "landed"
+        next unless flight.pilot == signers.assoc("pilot")&.last && all_signed?(flight, "flight_7") && flight.operational_status == "landed"
         next if flight.flight_debriefs.any?
 
         ended = checks_of(flight).select { |check| check.list == "flight_7" }.map(&:signed_at).max
@@ -160,7 +160,7 @@ module FlightOperations
 
         body = [ flown.one? ? "The debrief is in." : "All debriefs are in.", following(day) ].compact.join(" ")
         title = "Day #{(day - @operation.starts_on).to_i + 1} complete · #{flown.size} #{"flight".pluralize(flown.size)}"
-        (signers.values + @operation.team).uniq.map { |user| notice("day/#{day}", user, title, body, nil, lasts: DAY_WINDOW) }
+        (signers.map(&:last) + @operation.team).uniq.map { |user| notice("day/#{day}", user, title, body, nil, lasts: DAY_WINDOW) }
       end
     end
 
@@ -182,7 +182,9 @@ module FlightOperations
     def gates = @gates ||= @operation.gates(@now)
 
     def signers
-      @signers ||= FlightOperationCrewMember::SIGNERS.keys.filter_map { |role| (member = @operation.qualified_member(role)) && [ role, member.user ] }.to_h
+      @signers ||= FlightOperationCrewMember::SIGNERS.keys.flat_map do |role|
+        @operation.crew_members.filter_map { |member| [ role, member.user ] if member.role == role && member.qualified? }
+      end
     end
 
     def flights

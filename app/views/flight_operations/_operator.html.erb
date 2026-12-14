@@ -1,0 +1,6 @@
+<li class="exds-browser-member">
+  <%= person_avatar(campaign_person(operation, member.name, id: member.user_id), labelled: false) if member %>
+  <span class="exds-browser-member-email"><%= member&.name %><% if member && !member.qualified? %> (no longer eligible)<% end %></span>
+  <%= hidden_field_tag "crew[flightOperator][]", member&.name, id: nil %>
+  <button type="button" class="exds-browser-icon-button is-quiet" aria-label="Remove <%= member&.name %>" data-action="suggestions#remove"><%= sillage_icon "x", size: 17 %></button>
+</li>

@@ -27,6 +27,15 @@ class FlightOperations::NoticesTest < ActiveSupport::TestCase
 
   teardown { Rails.cache = @previous_cache }
 
+  test "both operators receive the evening reminder" do
+    @follower.update!(role: "operator")
+    @follower.user_certifications.create!(code: "operator", granted_by: @pilot)
+    @campaign.crew_members.create!(role: "flightOperator", name: @follower.full_name)
+    plan(15, "09:20")
+    recipients = due(at(14, 18)).select { |notice| notice.key.start_with?("eve/") }.map(&:user)
+    assert_equal [ @pilot, @operator, @follower, @engineer ].to_set, recipients.to_set
+  end
+
   test "the evening before names the flight, its weather and what is left" do
     plan(15, "09:20")
     plan(15, "14:00")
