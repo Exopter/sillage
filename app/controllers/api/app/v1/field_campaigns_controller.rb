@@ -31,6 +31,10 @@ module Api
         end
 
         def update
+          if params[:kind] == "debrief" && params[:submissionId].present?
+            return render json: @campaign.submit_debrief!(params)
+          end
+
           @campaign.apply!(params)
           set_campaign
           show

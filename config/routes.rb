@@ -191,6 +191,7 @@ Rails.application.routes.draw do
     member { patch :color, action: :update_color }
   end
   resources :flights do
+    resource :weather, controller: "flight_weathers", only: %i[show edit update]
     resources :debriefs, controller: "flight_debriefs", only: %i[create show update destroy] do
       member do
         post :upload

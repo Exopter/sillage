@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_14_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_14_193000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -474,6 +474,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_120000) do
     t.datetime "updated_at", null: false
     t.index ["flight_operation_id", "document", "version", "source_edited_on", "recorded_by_id"], name: "index_procedure_approvals_on_version_and_pilot", unique: true
     t.index ["recorded_by_id"], name: "index_flight_procedure_approvals_on_recorded_by_id"
+  end
+
+  create_table "flight_weathers", force: :cascade do |t|
+    t.bigint "flight_id", null: false
+    t.jsonb "observation", default: {}, null: false
+    t.jsonb "revisions", default: [], null: false
+    t.integer "lock_version", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["flight_id"], name: "index_flight_weathers_on_flight_id", unique: true
   end
 
   create_table "flights", force: :cascade do |t|
@@ -1203,6 +1213,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_120000) do
   add_foreign_key "flight_operations", "users", column: "created_by_id", on_delete: :nullify
   add_foreign_key "flight_procedure_approvals", "flight_operations"
   add_foreign_key "flight_procedure_approvals", "users", column: "recorded_by_id", on_delete: :nullify
+  add_foreign_key "flight_weathers", "flights", on_delete: :cascade
   add_foreign_key "flights", "aircraft"
   add_foreign_key "flights", "assemblies", column: "fdr_id"
   add_foreign_key "flights", "checklist_versions"

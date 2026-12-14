@@ -248,6 +248,32 @@ class Api::App::V1::FieldCampaignsControllerTest < ActionDispatch::IntegrationTe
     assert_empty @campaign.checks
   end
 
+  test "an offline voice debrief returns the same receipt after a lost response" do
+    submit(@operator, kind: "checks", changes: [ item("flight_1"), item("flight_3"), item("flight_7") ])
+    assert_response :success
+    uuid = SecureRandom.uuid
+    params = { kind: "debrief", flightId: @flight_id, submissionId: uuid, version: "V0.7", pilotId: @pilot.id }
+    submit(@operator, **params, summary: "Not the pilot")
+    assert_response :forbidden
+    submit(@pilot, **params, version: "V0.6", summary: "Old")
+    assert_response :conflict
+
+    wav = [ "RIFF", 3236, "WAVE", "fmt ", 16, 1, 1, 16_000, 32_000, 2, 16, "data", 3200 ].pack("a4Va4a4VvvVVvva4V") + "\0" * 3200
+    file = ->(bytes) { Rack::Test::UploadedFile.new(StringIO.new(bytes), "audio/wav", original_filename: "memo.wav") }
+    patch @path, params: params.merge(audio: file.call(wav.chop)), headers: auth(@pilot)
+    assert_response :conflict
+    assert_difference "FlightDebrief.count", 1 do
+      2.times do
+        patch @path, params: params.merge(audio: file.call(wav)), headers: auth(@pilot)
+        assert_response :success
+        assert_equal({ "receipt" => uuid, "flightId" => @flight_id }, response.parsed_body)
+      end
+    end
+    assert_equal wav, @flight.flight_debriefs.sole.audio.download
+    submit(@pilot, **params, submissionId: SecureRandom.uuid, summary: "Duplicate")
+    assert_response :conflict
+  end
+
   private
 
   def auth(user)
