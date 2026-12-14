@@ -375,7 +375,7 @@ assert.equal(gate.worker.commands[0].type,"init-capture")
 assert.equal(gate.applied,1)
 gate.handleWorkerMessage(frame({name:"imu_quality",deviceId:"ECU-FFFFFFFFFFFF"}))
 assert.equal(gate.acquisitionAuthorized,false,"switching the selected ECU stops capture")
-assert.match(gate.warning,/not the one this flight started with/)
+assert.match(gate.warning,/Wrong recorder/)
 gate.port = {}; gate.mavlinkSystemId=null; gate.worker.commands=[]
 globalThis.signalIdentityLookup = async () => ({canAcquire:false,assemblyId:null})
 gate.handleWorkerMessage(identity); await tick()

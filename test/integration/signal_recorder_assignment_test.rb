@@ -7,39 +7,19 @@ class SignalRecorderAssignmentTest < ActionDispatch::IntegrationTest
     @assembly = create_exofdr_assembly
   end
 
-  test "a session needs an identified recorder but no registration or assembly" do
+  test "an unknown recorder can preview but cannot attach" do
     assert_no_difference [ "SignalSession.count", "EmbeddedController.count" ] do
-      post api_v1_signal_sessions_path, params: { device_id: nil, uuid: SecureRandom.uuid }, as: :json
+      post api_v1_signal_sessions_path, params: { device_id: @device_id, token: SecureRandom.uuid }, as: :json
       assert_response :unprocessable_entity
     end
-
-    assert_no_difference "EmbeddedController.count" do
-      post api_v1_signal_sessions_path, params: { device_id: @device_id, uuid: SecureRandom.uuid }, as: :json
-      assert_response :created
-    end
-    session = SignalSession.find_by!(uuid: response.parsed_body.fetch("uuid"))
-    assert_equal @device_id, session.station_metadata["recorder_device_id"]
-    assert_nil session.station_metadata["recorder_assembly_id"]
-    assert_nil session.flight.fdr
-    assert_predicate session.flight, :live?
-
-    post batches_api_v1_signal_session_path(session.uuid), params: {
-      sequence: 0, device_id: @device_id, samples: [ { kind: "gps", recorded_at: 1.minute.ago.iso8601, latitude: 44.2, longitude: 5.7 } ]
-    }, as: :json
-    assert_response :success
-
-    get signal_path(session: session.uuid, join: 1)
-    assert_response :success
-    get flight_path(session.flight)
-    assert_response :success
   end
 
-  test "a registered recorder without an assembly can start from the Signal home" do
+  test "a registered recorder without an assembly cannot start from the Signal home" do
     EmbeddedController.create!(device_id: @device_id)
     get api_v1_fdr_registration_path, params: { device_id: @device_id }, as: :json
     assert_equal true, response.parsed_body.dig("recorder", "acquisition_allowed")
     assert_nil response.parsed_body.dig("recorder", "assembly_id")
-    assert_difference "SignalSession.count", 1 do
+    assert_no_difference "SignalSession.count" do
       post signal_sessions_path, params: { device_id: @device_id }
     end
     assert_response :redirect
@@ -55,7 +35,9 @@ class SignalRecorderAssignmentTest < ActionDispatch::IntegrationTest
     assert_equal "signal", recorder.device_activities.find_by!(event_type: "fdr_bound").source
     get api_v1_fdr_registration_path, params: { device_id: @device_id }, as: :json
     assert_equal true, response.parsed_body.dig("recorder", "acquisition_allowed")
-    post api_v1_signal_sessions_path, params: { device_id: @device_id }, as: :json
+    flight = users(:julien).flights.create!(status: "live", fdr: @assembly)
+    token = SecureRandom.uuid
+    post api_v1_signal_sessions_path, params: { device_id: @device_id, flight_id: flight.id, token: }, as: :json
     assert_response :created
     session = SignalSession.find_by!(uuid: response.parsed_body.fetch("uuid"))
     assert_equal @device_id, session.station_metadata["recorder_device_id"]
@@ -109,13 +91,15 @@ class SignalRecorderAssignmentTest < ActionDispatch::IntegrationTest
 
   test "removing the assignment stops new batches but retains existing samples" do
     assign(assembly_id: @assembly.id)
-    post api_v1_signal_sessions_path, params: { device_id: @device_id }, as: :json
+    flight = users(:julien).flights.create!(status: "live", fdr: @assembly)
+    token = SecureRandom.uuid
+    post api_v1_signal_sessions_path, params: { device_id: @device_id, flight_id: flight.id, token: }, as: :json
     uuid = response.parsed_body.fetch("uuid")
-    post batches_api_v1_signal_session_path(uuid), params: { sequence: 0, device_id: @device_id, samples: [] }, as: :json
+    post batches_api_v1_signal_session_path(uuid), params: { sequence: 0, device_id: @device_id, samples: [] }, headers: { "X-Signal-Gateway" => token }, as: :json
     assert_response :success
     EmbeddedController.find_by!(device_id: @device_id).active_fdr_board_installation.update!(removed_at: 1.second.from_now)
     assert_no_difference "SignalBatch.count" do
-      post batches_api_v1_signal_session_path(uuid), params: { sequence: 1, device_id: @device_id, samples: [] }, as: :json
+      post batches_api_v1_signal_session_path(uuid), params: { sequence: 1, device_id: @device_id, samples: [] }, headers: { "X-Signal-Gateway" => token }, as: :json
       assert_response :unprocessable_entity
       assert_equal "recorder_assignment_required", response.parsed_body["code"]
     end
@@ -135,10 +119,11 @@ class SignalRecorderAssignmentTest < ActionDispatch::IntegrationTest
   end
 
   test "a different assigned recorder cannot take over the current live acquisition" do
-    session = Signal::StartSession.new(user: users(:julien), device_id: signal_recorder.device_id).call
+    flight = users(:julien).flights.create!(status: "live", fdr: signal_recorder.assembly)
+    session = Signal::StartSession.new(user: users(:julien), device_id: signal_recorder.device_id, flight_id: flight.id, token: SecureRandom.uuid).call
     assign(assembly_id: @assembly.id)
     assert_no_difference "SignalSession.count" do
-      post api_v1_signal_sessions_path, params: { device_id: @device_id }, as: :json
+      post api_v1_signal_sessions_path, params: { device_id: @device_id, flight_id: flight.id, token: SecureRandom.uuid }, as: :json
       assert_response :unprocessable_entity
     end
     assert_equal signal_recorder.device_id, session.reload.station_metadata["recorder_device_id"]

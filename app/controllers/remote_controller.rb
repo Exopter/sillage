@@ -29,14 +29,17 @@ class RemoteController < ApplicationController
     # A flight is filed where its pilot can find it.
     return render json: { error: "#{pilot.full_name || pilot.email_address} cannot access this folder." }, status: :unprocessable_entity if folder && !folder.visible_to?(pilot)
 
+    station = SignalStation.for_remote(Current.user)
+    aircraft = Aircraft.active.find_by(id: params[:aircraft_id])
+    assembly = EmbeddedController.find_by(device_id: station.device_id)&.assembly if !aircraft && station&.ready && station.device_id.present?
     flight = Current.user.flights.create!(
       status: "preparation",
       # A tunnel flight is team work: it is shared unless the operator asks to keep it private.
       folder:, visibility: destination == "private" ? "private" : "team",
-      aircraft: Aircraft.active.find_by(id: params[:aircraft_id]),
+      aircraft:, fdr: aircraft&.installed_fdr || assembly&.fdr_system_at || assembly,
       pilot:,
       # The remote follows the ground station; alone, it is the tunnel remote.
-      environment: (station = SignalStation.for_remote(Current.user))&.environment || "tunnel",
+      environment: station&.environment || "tunnel",
       tunnel_glide_ratio: station&.tunnel_glide_ratio,
       remote_start_requested_at: Time.current
     )
@@ -50,7 +53,10 @@ class RemoteController < ApplicationController
   def finish
     flight = remote_flights.find(params[:id])
     session = flight.signal_sessions.where(status: %w[live syncing]).order(:id).last
-    if session
+    if session&.passive?
+      SignalSession.finish_telemetry!(flight, Time.current)
+      flight.reload
+    elsif session
       session.with_lock { session.update!(stop_requested_at: Time.current) unless session.stop_requested_at }
     elsif flight.preparation?
       flight.update!(status: "waiting_for_recording", started_at: flight.remote_start_requested_at, ended_at: Time.current)
@@ -61,7 +67,7 @@ class RemoteController < ApplicationController
   # Withdraws a flight the ground station has not picked up yet.
   def cancel
     flight = remote_flights.find(params[:id])
-    return render json: { error: "The flight has already started." }, status: :conflict unless flight.preparation?
+    return render json: { error: "The flight has already started." }, status: :conflict unless flight.preparation? && !flight.signal_sessions.exists?
 
     flight.update!(remote_start_requested_at: nil)
     render json: state_payload(nil)
@@ -142,7 +148,7 @@ class RemoteController < ApplicationController
         id: flight.id, code: flight.code, pilot: flight.display_pilot, aircraft: flight.aircraft&.display_name || "No aircraft",
         destination: flight.folder&.name || (flight.visibility == "team" ? "Public" : "Private"),
         aircraft_id: flight.aircraft_id, pilot_id: flight.pilot_id,
-        started_at: flight.remote_start_requested_at.iso8601, recording: flight.live?,
+        started_at: flight.remote_start_requested_at.iso8601, recording: flight.live? || session&.status == "live",
         debrief_url: debrief_remote_flight_path(flight), cancel_url: remote_flight_path(flight),
         end_url: end_remote_flight_path(flight)
       },

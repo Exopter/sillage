@@ -7,6 +7,7 @@ module RoleAccess
     "flight_imports" => %w[show],
     "flight_comments" => %w[index],
     "signal" => %w[index],
+    "api/v1/signal_sessions" => %w[shared_state],
     "signal_radio_histories" => %w[show],
     "attachments" => %w[show]
   }.freeze
@@ -62,7 +63,7 @@ module RoleAccess
     return if can_manage_operations? || ACCOUNT_CONTROLLERS.include?(controller_path)
     return if FLIGHT_ACTIONS.fetch(controller_path, []).include?(action_name)
     return if (request.get? || request.head?) && READ_ACTIONS.fetch(controller_path, []).include?(action_name) &&
-      (!controller_path.start_with?("signal") || can_access_signal?)
+      (!controller_path.start_with?("signal", "api/v1/signal_sessions") || can_access_signal?)
     return if (request.get? || request.head?) && TEAM_ACTIONS.fetch(controller_path, []).include?(action_name) && can_follow_campaigns?
 
     deny_role_access

@@ -2,7 +2,7 @@ require "test_helper"
 
 class SignalIngestBatchTest < ActiveSupport::TestCase
   test "rejects malformed batch envelopes without acknowledging or persisting them" do
-    session = Signal::StartSession.new(device_id: signal_recorder.device_id, user: users(:julien)).call
+    session = create_signal_session
     [ nil, [], {}, { samples: {} } ].each do |payload|
       assert_no_difference [ -> { SignalBatch.count }, -> { TrackPoint.count }, -> { SensorSample.count } ] do
         assert_raises(Signal::IngestBatch::InvalidBatch) do

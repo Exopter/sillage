@@ -21,6 +21,36 @@ class SignalSession < ApplicationRecord
     user&.signal_access? ? where(flight_id: Flight.visible_to(user).select(:id)).or(where(user:, flight_id: nil)) : none
   }
 
+  def passive?
+    station_metadata["source"] == "telemetry"
+  end
+
+  def retire_stream!(time)
+    update!(status: "completed", ended_at: time, materialization_status: "complete",
+      station_metadata: station_metadata.merge("closed_without_gateway" => true))
+  end
+
+  def self.finish_telemetry!(flight, time)
+    return unless flight
+
+    transaction do
+      streams = flight.signal_sessions.where("station_metadata ->> 'source' = 'telemetry'").order(:id).lock.to_a
+      return if streams.empty?
+
+      active = streams.select { |stream| stream.status == "live" }
+      return if active.empty?
+
+      active.each { |stream| stream.retire_stream!(time) }
+      flight.with_lock do
+        next if flight.flight_import_id || flight.cancelled?
+
+        flight.update!(status: "waiting_for_recording", ended_at: time, started_at: flight.started_at || streams.first.started_at,
+          sample_count: flight.track_points.count, sensor_sample_count: flight.sensor_samples.count)
+        streams.each { |stream| SignalReconciliationJob.perform_later(stream) }
+      end
+    end
+  end
+
   def acknowledge!(sequence)
     return if sequence.to_i <= last_acknowledged_sequence
 

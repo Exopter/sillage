@@ -4,14 +4,13 @@ import { AircraftConnectionTransport, setAircraftConnection, observeRecorderConn
 import { clamp, signalLayoutPreset, parseSignalLayout } from "signal_layout"
 import { ImuHealth } from "imu_health"
 import { NATIVE_MOUNT, interpretImu, mountName, mountZero } from "imu_mount"
-import { SignalTelemetry, groundStationHeartbeat, seatModeCommand } from "signal_telemetry"
+import { SignalTelemetry, groundStationHeartbeat } from "signal_telemetry"
 import { directTelemetryPort, parkTelemetryLink, claimTelemetryLink, closeTelemetryLink } from "signal_transport"
 import { resolveRadioIdentity } from "signal_radio_link"
 import { SignalMap } from "signal_map"
 import { registerUsbPageRelease } from "usb_page_lifecycle"
 
 import { OUTBOX_STORE, META_STORE, openDatabase, putOutbox, writeOutbox, deleteOutbox, readOutbox, oldestOutbox, writeMetadata, readMetadata, transactionRequest } from "signal_outbox"
-class CommandKeyUnavailable extends Error {}
 const BATCH_INTERVAL_MS = 2_000
 const CHART_WINDOW_MS = 30_000
 // Interrupted telemetry is a caution first; past this delay the link is lost, which is a fault.
@@ -21,6 +20,7 @@ const LINK_LOST_AFTER_MS = 10_000
 /**
  * Stimulus accessors are installed at runtime.
  * @typedef {Object} StimulusBindings
+ * @property {HTMLElement} contextTarget
  * @property {HTMLElement} boardTarget
  * @property {HTMLElement} widgetTarget
  * @property {HTMLElement[]} widgetTargets
@@ -43,8 +43,6 @@ const LINK_LOST_AFTER_MS = 10_000
  * @property {HTMLElement} preflightDetailTarget
  * @property {HTMLElement} preflightStatusTarget
  * @property {boolean} hasTriggerStatusTarget
- * @property {number} startBootValue
- * @property {string} triggerValue
  * @property {string} flightIdValue
  * @property {Record<string,string>} mountProfilesValue
  * @property {Record<string,number[]|null>} mountZerosValue
@@ -71,35 +69,14 @@ const LINK_LOST_AFTER_MS = 10_000
  * @property {string} flightCodeValue
  * @property {string} batchUrlValue
  * @property {string} eventUrlValue
- * @property {HTMLDialogElement} exitDialogTarget
- * @property {HTMLElement} telemetryOnlyTarget
- * @property {boolean} telemetryOnlyValue
- * @property {HTMLElement} exitErrorTarget
- * @property {HTMLElement} exitStatusTarget
- * @property {HTMLInputElement} flightNameTarget
- * @property {HTMLButtonElement[]} exitActionTargets
- * @property {boolean} hasExitDialogTarget
- * @property {boolean} hasFlightNameTarget
- * @property {boolean} reviewValue
  * @property {string} homeUrlValue
- * @property {string} completeUrlValue
  * @property {HTMLElement} aircraftStatusTarget
  * @property {HTMLElement} standbyAircraftTarget
- * @property {HTMLFormElement} startFormTarget
- * @property {HTMLInputElement} startDeviceTarget
- * @property {HTMLInputElement} startTransportTarget
- * @property {HTMLInputElement} startGlideRatioTarget
- * @property {boolean} hasStartGlideRatioTarget
  * @property {boolean} hasMapSceneTarget
  * @property {boolean} hasHeadingTarget
  * @property {boolean} hasAltitudeTarget
  * @property {boolean} hasLatestEventTarget
- * @property {HTMLSelectElement} startFlightTarget
- * @property {HTMLButtonElement} startButtonTarget
  * @property {HTMLElement} startHintTarget
- * @property {HTMLButtonElement[]} modeButtonTargets
- * @property {HTMLElement} modeGroupTarget
- * @property {boolean} hasModeGroupTarget
  */
 const LINK_TYPE_KEY = "signal-link-type"
 const LINK_TYPES = ["ground-radio", "usb-c", "ble", "wifi"]
@@ -140,9 +117,6 @@ export default class extends TypedController {
   /** @type {number|undefined} */ radioTimer = undefined
   /** @type {WritableStreamDefaultWriter<Uint8Array>|null} */ radioWriter = null
   /** @type {Promise<void>|null} */ radioWrite = null
-  commandKeyUnavailable = false
-  triggerBusy = false
-  triggerAttemptAt = 0
   radioHeartbeatSequence = 0
   /** @type {ReadableStreamDefaultReader<Uint8Array>|null} */
   reader = null
@@ -175,13 +149,7 @@ export default class extends TypedController {
   nextSequence = 0
   syncing = false
   ended = false
-  returnHomeAfterSync = false
   ending = false
-  leaving = false
-  exitDestination = ""
-  /** @type {{form: HTMLFormElement, submitter: HTMLElement|null}|null} */ exitForm = null
-  pageUrl = ""
-  /** @type {unknown} */ pageHistoryState = null
   /** @type {"save"|"discard"|null} */ completionDisposition = null
   openingPort = false
   choosingPort = false
@@ -201,26 +169,12 @@ export default class extends TypedController {
   identityLoading = false
   standbySignature = ""
   standbyAt = 0
-  starting = false
-  modeChanging = false
-  modeNotice = ""
 
-  /** Standby: the link is open and telemetry is shown, but no flight exists and nothing is stored. */
+  /** Local preview until a verified stream is attached. */
   get standby() { return !this.sessionValue }
 
   boundOnline = () => { this.flushOutbox() }
   boundOffline = () => { this.refreshCloudStatus() }
-  boundBeforeUnload = (/** @type {BeforeUnloadEvent} */ event) => this.warnBeforeUnload(event)
-  boundLinkClick = (/** @type {MouseEvent} */ event) => this.interceptLink(event)
-  boundSubmit = (/** @type {SubmitEvent} */ event) => this.interceptSubmit(event)
-  boundVisit = (/** @type {Event} */ event) => this.interceptVisit(event)
-  boundPopState = (/** @type {PopStateEvent} */ event) => {
-    if (this.leaving || (this.ended && !this.completionDisposition)) return
-    const destination = window.location.href
-    event.stopImmediatePropagation()
-    history.pushState(this.pageHistoryState, "", this.pageUrl)
-    this.requestExit(destination)
-  }
   boundPageHide = () => { if (!this.ended) void this.releaseCapture().catch(() => {}) }
   boundVisibility = () => {
     if (document.visibilityState !== "hidden" || this.ended) return
@@ -249,33 +203,30 @@ export default class extends TypedController {
     return this.db
   }
 
-  static targets = ["triggerStatus",
+  static targets = ["triggerStatus", "context",
     "board", "widget", "mapCanvas", "instrumentCanvas", "chartCanvas",
     "mapScene", "mapCredits", "mapStatus", "mapFollow",
     "radioStatus", "recorderStatus", "cloudStatus", "warning",
     "heading", "airspeed", "altitude", "verticalSpeed", "glide", "dataStatus",
     "qualityAttitude", "qualityHeading", "attitudeDetail", "headingDetail", "preflightDetail", "preflightStatus",
-    "exitDialog", "telemetryOnly", "exitError", "exitStatus", "flightName", "exitAction",
     "parserStatus", "aircraftMarker", "aircraftLabel", "latestEvent", "sensorValue", "streamBadge", "mountLabel", "sensorAxes",
-    "aircraftStatus", "standbyAircraft", "startForm", "startDevice", "startTransport", "startFlight", "startButton", "startHint", "modeButton", "modeGroup", "startGlideRatio"
+    "aircraftStatus", "standbyAircraft", "startHint"
   ]
 
   static values = {
     cesiumToken: String,
     cesiumBaseUrl: String,
     completed: Boolean,
-    review: Boolean,
     session: String,
     recorderDeviceId: String,
     recorderAssemblyId: Number,
     mountProfiles: Object,
     mountZeros: Object,
     flightCode: String,
-    telemetryOnly: Boolean, trigger: String, startBoot: Number, flightId: String,
+    flightId: String,
     batchUrl: String,
     eventUrl: String,
     homeUrl: String,
-    completeUrl: String
   }
 
   /** @type {symbol|null} */
@@ -283,6 +234,7 @@ export default class extends TypedController {
 
   async connect() {
     const generation = this.connectionGeneration = Symbol("signal")
+    this.checkingContext = false
     this.imuHealth = new ImuHealth()
     this.preflight = null; this.preflightInvalidated = false; this.qualityContextKey = ""; this.qualitySignature = ""; this.qualityContextAt = 0
     this.measurements = new SignalTelemetry()
@@ -297,13 +249,7 @@ export default class extends TypedController {
     this.mavlinkComponentId = null
     this.syncing = false
     this.ended = false
-    this.returnHomeAfterSync = false
-    this.leaving = false
     this.completionDisposition = null
-    this.exitDestination = ""
-    this.exitForm = null
-    this.pageUrl = window.location.href
-    this.pageHistoryState = history.state
     this.ending = false
     this.batchWrite = Promise.resolve()
     this.unregisterUsbPageRelease = registerUsbPageRelease(() => this.releaseCapture())
@@ -314,11 +260,9 @@ export default class extends TypedController {
     this.parkedLink = null
     this.standbyIdentity = null; this.identityKey = ""; this.identityAt = 0; this.identityLoading = false
     this.standbySignature = ""
-    this.starting = false
     const linkType = readLinkType()
     if (linkType) this.connectionKind = linkType
-    if (this.startBootValue && linkType === "usb-c") this.usbRecoveryUntil = Date.now() + 30000
-    const review = this.reviewValue && new URL(this.pageUrl).searchParams.get("review") === "1"
+    if (linkType === "usb-c") this.usbRecoveryUntil = Date.now() + 30000
     try {
       const database = await openDatabase()
       if (generation !== this.connectionGeneration) { database.close(); return }
@@ -347,18 +291,12 @@ export default class extends TypedController {
     window.addEventListener("offline", this.boundOffline)
     window.addEventListener("resize", this.boundResize)
     window.addEventListener("sillage:ground-radio-toggle", this.boundRadioToggle)
-    // Nothing is at stake in standby: leaving the page needs no confirmation.
-    if (!this.standby) {
-      window.addEventListener("beforeunload", this.boundBeforeUnload)
-      document.addEventListener("click", this.boundLinkClick, true)
-      document.addEventListener("submit", this.boundSubmit, true)
-      document.addEventListener("turbo:before-visit", this.boundVisit)
-      window.addEventListener("popstate", this.boundPopState, true)
-    }
     document.addEventListener("visibilitychange", this.boundVisibility)
     window.addEventListener("pagehide", this.boundPageHide)
     navigator.serial?.addEventListener("connect", this.boundSerialConnect)
     navigator.serial?.addEventListener("disconnect", this.boundSerialDisconnect)
+    this.contextTimer = window.setInterval(() => void this.followFlight(), 2000)
+    this.replayTimer = window.setInterval(() => void this.replayPrevious(), 10000)
     this.restoreLayout()
     // Signal Tunnel has no map: nothing there depends on GPS.
     if (this.hasMapSceneTarget) {
@@ -382,14 +320,7 @@ export default class extends TypedController {
     await this.prepareLocalStorage()
     await this.flushOutbox()
     if (generation === this.connectionGeneration) {
-      if (review) {
-        const resumeUrl = new URL(this.pageUrl)
-        resumeUrl.searchParams.delete("review")
-        this.pageUrl = resumeUrl.href
-        history.replaceState(this.pageHistoryState, "", this.pageUrl)
-      }
-      if (review || this.completionDisposition || (this.ended && !this.flightIdValue)) this.requestExit()
-      else await this.resumeLink()
+      await this.resumeLink()
     }
   }
 
@@ -404,16 +335,13 @@ export default class extends TypedController {
     window.clearInterval(this.renderTimer)
     window.removeEventListener("online", this.boundOnline)
     window.removeEventListener("offline", this.boundOffline)
-    window.removeEventListener("beforeunload", this.boundBeforeUnload)
+    window.clearInterval(this.contextTimer)
+    window.clearInterval(this.replayTimer)
     window.removeEventListener("resize", this.boundResize)
     window.removeEventListener("sillage:ground-radio-toggle", this.boundRadioToggle)
     window.clearTimeout(this.resizeTimer)
-    document.removeEventListener("click", this.boundLinkClick, true)
-    document.removeEventListener("submit", this.boundSubmit, true)
-    document.removeEventListener("turbo:before-visit", this.boundVisit)
     document.removeEventListener("visibilitychange", this.boundVisibility)
     window.removeEventListener("pagehide", this.boundPageHide)
-    window.removeEventListener("popstate", this.boundPopState, true)
     navigator.serial?.removeEventListener("connect", this.boundSerialConnect)
     navigator.serial?.removeEventListener("disconnect", this.boundSerialDisconnect)
     this.releaseCapture().catch((error) => this.showWarning(`Local storage failed: ${error.message}`))
@@ -469,7 +397,7 @@ export default class extends TypedController {
     const generation = this.connectionGeneration
     if (this.parkedLink) return this.resumeLink()
     if (this.connectionKind === "usb-c") return this.recoverUsb()
-    if (this.connectionKind !== "ground-radio" || !navigator.serial || this.ended || this.ending || (this.hasExitDialogTarget && this.exitDialogTarget.open && !(this.triggerValue && localStorage.getItem(this.stopTriggerKey()))) || !generation) return
+    if (this.connectionKind !== "ground-radio" || !navigator.serial || this.ended || this.ending || !generation) return
     const ports = (await navigator.serial.getPorts()).filter(isGroundRadio)
     const lastPort = await readMetadata(this.database, "last-authorized-port")
     const port = ports.find((candidate) => samePort(candidate.getInfo(), lastPort)) || (ports.length === 1 ? ports[0] : null)
@@ -564,7 +492,7 @@ export default class extends TypedController {
     this.frameTimes = []
     this.mavlinkSystemId = null
     this.mavlinkComponentId = null
-    this.worker = new Worker("/signal_serial_worker.js?v=module-status-42002")
+    this.worker = new Worker("/signal_serial_worker.js?v=seat-state-42000")
     this.worker.onmessage = ({ data }) => this.handleWorkerMessage(data)
     this.worker.onerror = () => this.showWarning("Telemetry decoding stopped. Reconnect the link.")
     if (!this.standby) this.setStatus(this.recorderStatusTarget, "Checking the recorder", "idle")
@@ -578,26 +506,105 @@ export default class extends TypedController {
     void this.sendRadioHeartbeat()
   }
 
-  /** Declares this computer as the one recording the flight, and listens for a stop asked from a phone. */
   async joinGateway() {
-    if (!this.recorderDeviceIdValue) throw new Error("This flight has no recorder. Start a new flight.")
-    const tokenKey = `signal-gateway:${this.sessionValue}`
-    let token = localStorage.getItem(tokenKey)
-    if (!token) { token = crypto.randomUUID(); localStorage.setItem(tokenKey, token) }
-    const gatewayUrl = `/api/v1/signal_sessions/${this.sessionValue}/gateway`
+    const token = localStorage.getItem(`signal-gateway:${this.sessionValue}`)
+    if (!token) throw new Error("Missing gateway identity. Reopen Signal to reconnect.")
     const heartbeat = async () => {
-      const response = await fetch(gatewayUrl, { method: "POST", headers: { "X-Signal-Gateway": localStorage.getItem(`signal-gateway:${this.sessionValue}`) || "", "Content-Type": "application/json", "X-CSRF-Token": document.querySelector("meta[name='csrf-token']")?.getAttribute("content") || "" }, body: JSON.stringify({ token }) })
-      if (!response.ok) throw new Error("Another device is recording this flight, or access was revoked.")
-      const state = await response.json()
-      if (state.stop_requested && !this.ending && !this.ended) {
-        // Back to standby, link open, ready for the next start from the phone.
-        this.exitDestination = this.homeUrlValue
-        await this.finishSession("save")
-      }
+      const response = await fetch(`/api/v1/signal_sessions/${this.sessionValue}/gateway`, {
+        method: "POST", headers: this.jsonHeaders(), body: JSON.stringify({ token })
+      })
+      if (!response.ok) throw new Error("Gateway unavailable.")
     }
     await heartbeat()
-    if (this.ended || this.ending) return
-    const timer = window.setInterval(() => { if (this.port && !this.ended) void heartbeat().catch(() => this.showWarning("Connection to Sillage interrupted. The phone remote cannot end this flight for now.")); else window.clearInterval(timer) }, 3000)
+    const timer = window.setInterval(() => {
+      if (!this.port || !this.connectionGeneration) window.clearInterval(timer)
+      else void heartbeat().catch(() => this.refreshCloudStatus())
+    }, 3000)
+  }
+
+  jsonHeaders() {
+    return { "Content-Type": "application/json", Accept: "application/json",
+      "X-CSRF-Token": document.querySelector("meta[name='csrf-token']")?.getAttribute("content") || "" }
+  }
+
+  replayTimer = 0
+  replaying = false
+
+  // Keep old batches bound to the original gateway, even after landing or takeover.
+  async replayPrevious() {
+    if (!this.db || !navigator.onLine || this.replaying) return
+    this.replaying = true
+    try {
+      for (const key of Object.keys(localStorage)) {
+        if (!key.startsWith("signal-pending:")) continue
+        const session = key.slice("signal-pending:".length)
+        if (session === this.sessionValue || !/^[a-f0-9-]{36}$/.test(session)) continue
+        const records = await readOutbox(this.db, session)
+        if (!records.length) { localStorage.removeItem(key); continue }
+        for (const record of records) {
+          if (record.kind === "complete" || !record.url.startsWith(`/api/v1/signal_sessions/${session}/`)) break
+          const response = await fetch(record.url, {method: record.method, headers: {...this.jsonHeaders(),
+            "X-Signal-Gateway": localStorage.getItem(`signal-gateway:${session}`) || ""},
+            body: JSON.stringify(record.body), signal: AbortSignal.timeout(8000)})
+          if (!response.ok || response.redirected) break
+          await deleteOutbox(this.db, record.id)
+        }
+      }
+    } catch { /* Retry without removing any unacknowledged record. */ }
+    finally { this.replaying = false }
+  }
+
+  contextTimer = 0
+  checkingContext = false
+
+  async followFlight() {
+    const generation = this.connectionGeneration
+    if (!generation || this.checkingContext || this.ending) return
+    this.checkingContext = true
+    try {
+      const quality = this.imuHealth.quality
+      const heard = this.port && quality && Date.now() - this.imuHealth.qualityAt < 3000 ? quality.deviceId : ""
+      const url = "/signal" + (heard ? "?device_id=" + encodeURIComponent(heard) : "")
+      const response = await fetch(url, {headers: {Accept: "application/json"}, cache: "no-store", signal: AbortSignal.timeout(6000)})
+      if (!response.ok) throw new Error()
+      const state = await response.json()
+      if (generation !== this.connectionGeneration) return
+      const banner = this.contextTarget
+      banner.hidden = !!state.flight_id && !state.problem
+      banner.textContent = state.problem || "No active flight · Ground test only. Telemetry is not attached to a flight."
+      if (state.problem && !this.standby && state.flight_id && String(state.flight_id) === this.flightIdValue) {
+        this.acquisitionAuthorized = false
+        if (this.port) await this.stopSerial()
+        return
+      }
+      if (!state.problem && state.flight_id && !state.session && heard && this.standby &&
+          this.imuHealth.quality?.deviceId === heard && Date.now() - this.imuHealth.qualityAt < 3000) {
+        const token = crypto.randomUUID()
+        const result = await fetch("/api/v1/signal_sessions", {method: "POST", headers: this.jsonHeaders(),
+          signal: AbortSignal.timeout(6000), body: JSON.stringify({device_id: heard, token, flight_id: state.flight_id, transport: this.connectionKind})})
+        const stream = await result.json()
+        if (!result.ok) {
+          banner.hidden = false
+          banner.textContent = stream.error || "Waiting for telemetry gateway."
+          return
+        }
+        localStorage.setItem(`signal-gateway:${stream.uuid}`, token)
+        state.session = stream.uuid
+      }
+      if (generation !== this.connectionGeneration || (String(state.flight_id || "") === this.flightIdValue &&
+          (state.session || "") === this.sessionValue && !state.observer)) return
+      this.ending = true
+      await this.releaseCapture(true)
+      await this.flushOutbox()
+      if (generation !== this.connectionGeneration) return
+      if (this.parkedLink && window.Turbo && !state.observer) { parkTelemetryLink(this.parkedLink); this.parkedLink = null }
+      if (window.Turbo) window.Turbo.visit(url)
+      else window.location.replace(url)
+    } catch {
+      this.ending = false
+      this.contextTarget.hidden = false
+      this.contextTarget.textContent = "Flight status unknown · Sillage unavailable. Retrying automatically."
+    } finally { this.checkingContext = false }
   }
 
   async sendRadioHeartbeat() {
@@ -639,7 +646,10 @@ export default class extends TypedController {
   /** @param {boolean} [park] */
   async releaseCapture(park = false) {
     await this.stopSerial(park)
-    if (!this.standby) await this.queuePendingBatch()
+    if (!this.standby) {
+      localStorage.setItem(`signal-pending:${this.sessionValue}`, "1")
+      await this.queuePendingBatch()
+    }
   }
 
   /** @param {boolean} [park] Stop reading but keep the link open for the next screen. */
@@ -727,7 +737,7 @@ export default class extends TypedController {
   handleWorkerMessage(message) {
     if (this.standby && message.type !== "frame") return
     if (message.type === "capture-ready") {
-      this.setStatus(this.recorderStatusTarget, "Recording locally", "nominal")
+      this.setStatus(this.recorderStatusTarget, "Local capture", "nominal")
       return
     }
     if (message.type === "capture-closed") {
@@ -742,10 +752,12 @@ export default class extends TypedController {
     if (message.type !== "frame") return
     if (!this.standby && message.decoded.name === "imu_quality" && message.decoded.deviceId !== this.recorderDeviceIdValue &&
         (this.mavlinkSystemId == null || (String(message.systemId) === this.mavlinkSystemId && String(message.componentId) === this.mavlinkComponentId))) {
-      this.showWarning("The connected recorder is not the one this flight started with. End this flight and start a new one.")
+      this.showWarning("Wrong recorder. Telemetry isolated. Check the SEAT assignment in Ops.")
       void this.stopSerial()
       return
     }
+    if (!this.standby && this.acquisitionAuthorized && message.decoded.name !== "imu_quality" &&
+        this.imuHealth.quality && Date.now() - this.imuHealth.qualityAt > 3000) return
     if (!this.standby && !this.acquisitionAuthorized) {
       if (message.decoded.name === "imu_quality" && message.decoded.deviceId === this.recorderDeviceIdValue) void this.authorizeCapture(message)
       return
@@ -1002,7 +1014,7 @@ export default class extends TypedController {
     this.preflightStatusTarget.dataset.state = !check ? "unknown" : check.invalidated_at || this.preflightInvalidated || !sameBoot || check.outcome !== "passed" ? "degraded" : hasWarning ? "warning" : "consistent"
     let preflightDetail
     if (!check) {
-      preflightDetail = !this.flightIdValue ? "A preflight check belongs to a flight. Start one, or open a prepared flight."
+      preflightDetail = !this.flightIdValue ? "A preflight check belongs to a flight. Open the prepared flight in Ops."
         : this.qualityContextLoading ? "Loading the flight preflight check."
         : "No preflight check is available for this flight and recorder. Select the status to run a check."
     } else if (check.invalidated_at || this.preflightInvalidated || !sameBoot) {
@@ -1090,170 +1102,11 @@ export default class extends TypedController {
   async setGlideRatio(event) {
     const ratio = event.detail.ratio, changed = this.glideRatio !== 0 && ratio !== this.glideRatio
     this.glideRatio = ratio
-    if (this.hasStartGlideRatioTarget) this.startGlideRatioTarget.value = ratio.toFixed(2)
     if (!changed || this.standby || this.ending || this.ended || !this.db) return
     const eventUuid = crypto.randomUUID()
     await writeOutbox(this.database, { id: `${this.sessionValue}:event:${eventUuid}`, session: this.sessionValue, kind: "event", url: this.eventUrlValue, method: "POST",
       body: { event_uuid: eventUuid, event_type: "note", occurred_at: new Date().toISOString(), label: `Tunnel glide ratio ${ratio.toFixed(2)}`, metadata: { source: "tunnel_glide_ratio", glide_ratio: ratio } }, queuedAt: Date.now() })
     await this.flushOutbox()
-  }
-
-  endSession() { this.requestExit() }
-
-  /** @param {string} [destination] */
-  requestExit(destination = this.homeUrlValue) {
-    if (this.leaving) return
-    this.exitDestination = destination
-    this.exitForm = null
-    if (this.ended && this.flightIdValue && !this.completionDisposition) {
-      this.returnHomeAfterSync = true
-      void this.flushOutbox()
-      return
-    }
-    this.telemetryOnlyTarget.hidden = true
-    this.exitErrorTarget.hidden = true
-    this.exitStatusTarget.hidden = !this.completionDisposition
-    this.exitStatusTarget.textContent = this.completionDisposition ? "Finalizing the previous decision. Synchronization will resume automatically." : ""
-    if (!this.exitDialogTarget.open) this.exitDialogTarget.showModal()
-    if (this.completionDisposition) {
-      this.returnHomeAfterSync = true
-      this.setExitBusy(true)
-      void this.flushOutbox()
-    }
-  }
-
-  /** @param {Event} [event] */
-  continueSession(event) {
-    event?.preventDefault()
-    if (this.ending || this.completionDisposition) return
-    this.exitDialogTarget.close()
-    this.exitDestination = ""
-    this.exitForm = null
-    void this.autoReconnect()
-  }
-
-  saveTelemetryOnly() {
-    if (this.commandKeyUnavailable && !this.telemetryOnlyTarget.hidden) return this.finishSession("save", true)
-  }
-
-  saveSession() { return this.finishSession("save") }
-  discardSession() { return this.finishSession("discard") }
-
-  /** @param {MouseEvent} event */
-  interceptLink(event) {
-    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || this.leaving) return
-    const link = event.target instanceof Element ? event.target.closest("a[href]") : null
-    if (!(link instanceof HTMLAnchorElement) || link.hasAttribute("download") || (link.target && link.target !== "_self")) return
-    const destination = new URL(link.href, window.location.href)
-    if (!/^https?:$/.test(destination.protocol) || (destination.pathname === window.location.pathname && destination.search === window.location.search && destination.hash)) return
-    if (this.ended && !this.completionDisposition) return
-    event.preventDefault()
-    event.stopImmediatePropagation()
-    this.requestExit(destination.href)
-  }
-
-  /** @param {Event} event */
-  interceptVisit(event) {
-    if (this.leaving || (this.ended && !this.completionDisposition)) return
-    const visit = /** @type {CustomEvent<{url: string}>} */ (event)
-    event.preventDefault()
-    this.requestExit(visit.detail.url)
-  }
-
-  /** @param {SubmitEvent} event */
-  interceptSubmit(event) {
-    if (event.defaultPrevented || this.leaving || (this.ended && !this.completionDisposition)) return
-    const form = event.target
-    if (!(form instanceof HTMLFormElement) || form.method === "dialog" || (form.target && form.target !== "_self")) return
-    event.preventDefault()
-    event.stopImmediatePropagation()
-    this.requestExit()
-    this.exitForm = {form, submitter: event.submitter}
-  }
-
-  /** @param {boolean} busy */
-  setExitBusy(busy) {
-    if (!this.hasExitDialogTarget) return
-    for (const button of this.exitActionTargets) button.disabled = busy
-  }
-
-  /** @param {"save"|"discard"} disposition */
-  async finishSession(disposition, telemetryOnly = false) {
-    if (this.ending || this.completionDisposition) return
-    this.ending = true
-    this.setExitBusy(true)
-    if (this.hasExitDialogTarget) {
-      this.exitErrorTarget.hidden = true
-      this.telemetryOnlyTarget.hidden = true
-      this.exitStatusTarget.hidden = false
-      this.exitStatusTarget.textContent = disposition === "save" ? "Saving the flight…" : "Discarding the recording…"
-    }
-    try {
-      if (this.triggerValue && !this.ended && !telemetryOnly) {
-        localStorage.setItem(this.stopTriggerKey(), disposition)
-        const q = this.imuHealth.quality
-        if (!q?.trigger || Date.now() - this.imuHealth.qualityAt > 3000) throw new Error("Stop pending. Reconnect the SEAT to confirm file closure.")
-        if (!this.observedGroundAfterFlight()) await this.sendFlightCommand("stop")
-      }
-      // The link stays open: standby takes it over once the flight is saved.
-      await this.releaseCapture(true)
-      const id = `${this.sessionValue}:complete`
-      const endedAt = new Date().toISOString()
-      const body = { ended_at: endedAt, disposition, seat_stop_unconfirmed: telemetryOnly || undefined, flight_name: this.hasFlightNameTarget ? this.flightNameTarget.value.trim() : undefined }
-      await transactionRequest(this.database, [OUTBOX_STORE, META_STORE], "readwrite", (_store, transaction) => {
-        transaction.objectStore(META_STORE).put({ key: `${this.sessionValue}:ended-at`, value: endedAt })
-        transaction.objectStore(META_STORE).put({ key: `${this.sessionValue}:recovery`, value: {active: false, disposition} })
-        return putOutbox(transaction.objectStore(OUTBOX_STORE), { id, session: this.sessionValue, kind: "complete", url: this.completeUrlValue, method: "PATCH", body, queuedAt: Date.now() })
-      })
-      this.ended = true
-      if (this.triggerValue) localStorage.removeItem(this.stopTriggerKey())
-      this.completionDisposition = disposition
-      this.returnHomeAfterSync = true
-      this.renderRadioControl()
-      await this.flushOutbox()
-      this.dataStatusTarget.textContent = "Flight ended locally"
-    } catch (caught) {
-      const error = caught instanceof Error ? caught : new Error(String(caught))
-      if (this.hasExitDialogTarget) {
-        this.exitStatusTarget.hidden = true
-        this.exitStatusTarget.textContent = ""
-        this.telemetryOnlyTarget.hidden = !(error instanceof CommandKeyUnavailable && disposition === "save")
-        this.exitErrorTarget.hidden = false
-        this.exitErrorTarget.textContent = !this.telemetryOnlyTarget.hidden
-          ? "SEAT command key unavailable. Saving telemetry only ends the Signal session. The SEAT may still be recording."
-          : `The flight could not be finalized: ${error.message.replace(/\.$/, "")}. Retry without closing this page.`
-        this.setExitBusy(false)
-      } else this.showWarning(`The flight could not be saved: ${error.message}`)
-    } finally {
-      this.ending = false
-    }
-  }
-
-  async leaveAfterSync() {
-    if (this.leaving) return
-    this.leaving = true
-    try {
-      if (this.completionDisposition === "discard" && navigator.storage?.getDirectory) {
-        const root = await navigator.storage.getDirectory()
-        try { await root.removeEntry(`${this.flightCodeValue}-${this.sessionValue}.mavcap`) }
-        catch (error) { if (!(error instanceof DOMException) || error.name !== "NotFoundError") throw error }
-      }
-      await writeMetadata(this.database, `${this.sessionValue}:recovery`, {active: false})
-      this.returnHomeAfterSync = false
-      this.completionDisposition = null
-      const destination = this.exitDestination || (this.flightIdValue ? `/flights/${this.flightIdValue}` : this.homeUrlValue)
-      const link = this.parkedLink
-      if (this.exitForm) this.exitForm.form.requestSubmit(this.exitForm.submitter || undefined)
-      else if (link && window.Turbo && new URL(destination, window.location.href).href === new URL(this.homeUrlValue, window.location.href).href) {
-        // Back to standby without a reload: the open link is handed to the next screen.
-        this.parkedLink = null
-        parkTelemetryLink(link)
-        window.Turbo.visit(destination)
-      } else window.location.assign(destination)
-    } catch (error) {
-      this.leaving = false
-      this.showWarning(`Flight saved; local cleanup failed: ${error instanceof Error ? error.message : String(error)}. Keep this page open to retry.`)
-    }
   }
 
   async flushOutbox() {
@@ -1273,7 +1126,7 @@ export default class extends TypedController {
           headers: { "X-Signal-Gateway": localStorage.getItem(`signal-gateway:${this.sessionValue}`) || "", "Content-Type": "application/json", "X-CSRF-Token": document.querySelector("meta[name='csrf-token']")?.getAttribute("content") || "" },
           body: JSON.stringify(record.body)
         })
-        if (!response.ok) {
+        if (!response.ok || response.redirected) {
           const body = await response.json().catch(() => null)
           if (body?.code === "recorder_assignment_required") {
             this.showWarning(body.error || "Recorder assignment is required.")
@@ -1297,9 +1150,6 @@ export default class extends TypedController {
   async refreshCloudStatus() {
     if (this.standby) return
     const oldest = this.db ? await oldestOutbox(this.db, this.sessionValue) : null
-    if (this.hasExitDialogTarget && this.exitDialogTarget.open && this.completionDisposition) {
-      this.exitStatusTarget.textContent = !navigator.onLine ? "Saved locally. Waiting for an Internet connection to finalize." : this.cloudError ? `Synchronization blocked: ${this.cloudError}. Retrying automatically.` : "Finalizing the flight…"
-    }
     const age = oldest ? Math.max(1, Math.round((Date.now() - oldest.queuedAt) / 1000)) : 0
     if (!navigator.onLine) {
       this.setStatus(this.cloudStatusTarget, oldest ? `${age} s behind` : "Offline", "caution")
@@ -1310,45 +1160,23 @@ export default class extends TypedController {
     } else {
       this.setStatus(this.cloudStatusTarget, this.ended ? "Synced" : "Live", "nominal")
       this.cloudError = null
-      if (this.ended && this.returnHomeAfterSync) {
-        await this.leaveAfterSync()
-      }
     }
   }
 
-  /** Standby status: what the link hears, and why Start flight is or is not available.
-   * @param {boolean} live @param {number} now */
+  /** @param {boolean} live @param {number} now */
   renderStandby(live, now) {
     const deviceId = this.imuHealth.quality?.deviceId || ""
     if (live && deviceId && !this.identityLoading && (deviceId !== this.identityKey || now - this.identityAt > 30_000)) void this.loadStandbyIdentity(deviceId)
     const identity = this.standbyIdentity?.deviceId === deviceId ? this.standbyIdentity : null
     const name = identity?.aircraftLabel || identity?.recorderLabel || deviceId
     const connected = Boolean(this.port && !this.openingPort)
-    // The recording checks the same identity before it stores anything: do not start a flight it would refuse.
-    const missingKey = Boolean(this.imuHealth.quality?.trigger && !identity?.flightControl)
-    const monitorOnly = missingKey && this.autonomousTrigger()
-    const ready = (!missingKey || monitorOnly) && !this.triggerBusy && live && identity?.canAcquire === true && !this.starting
-    const [aircraft, hint] = this.starting ? [name || "Starting", "Starting the flight."]
-      : !connected ? ["Waiting for the link", this.connectionKind === "ground-radio" && !navigator.serial
-        ? "The radio needs Chrome or Edge on desktop." : "Not connected to the recorder. Connect with the link button in the top bar to enable Start flight."]
-      : !this.lastFrameAt ? ["Listening", "Link open, no telemetry yet. Power the recorder and check that both radios share the same settings."]
-      : !live ? [this.linkLost(live, now) ? "Link lost" : "Telemetry stale", "No recent telemetry. Check the aircraft and the link."]
-      : !deviceId ? ["Identifying", "Telemetry received. Waiting for the recorder identity."]
-      : !identity ? [name, "Aircraft heard. Checking the recorder with Sillage."]
-      : !identity.canAcquire ? [name, "This recorder cannot be recorded. Check its assembly in Hangar."]
-      : monitorOnly ? [name, "Telemetry only. Signal cannot control the SEAT or verify its SD recording."]
-      : missingKey ? [name, "SEAT command key unavailable. Check initialization in Forge before starting a flight."]
-      : [name, "Ready. What you see is live and not saved: Start flight records from that moment."]
-    this.setStatus(this.aircraftStatusTarget, aircraft, this.starting || !connected || !this.lastFrameAt ? "idle"
-      : !live ? (this.linkLost(live, now) ? "fault" : "caution")
-      : !deviceId || !identity ? "idle" : identity.canAcquire && !missingKey ? "nominal" : "caution")
+    const ready = live && identity?.canAcquire === true && now - this.imuHealth.qualityAt < 3000
+    this.setStatus(this.aircraftStatusTarget, live ? name || "Identifying" : !connected ? "Waiting for the link" :
+      this.lastFrameAt ? "Telemetry stale" : "Listening", ready ? "nominal" : !live && this.lastFrameAt ? "caution" : "idle")
+    this.setStatus(this.recorderStatusTarget, this.flightIdValue ? "Matching SEAT" : "Local only", "idle")
     this.standbyAircraftTarget.textContent = live && deviceId ? name : "No aircraft heard"
-    this.startHintTarget.textContent = this.modeNotice || hint
-    this.startButtonTarget.disabled = !ready
-    // Only an initialized module holds the key that makes a mode change acceptable.
-    const modeAvailable = live && !this.imuHealth.quality?.trigger?.groundFirst && identity?.modeControl === true && !this.starting
-    for (const button of this.modeButtonTargets) { button.hidden = !modeAvailable; button.disabled = this.modeChanging }
-    if (this.hasModeGroupTarget) this.modeGroupTarget.hidden = !modeAvailable
+    this.startHintTarget.textContent = !connected ? "Connect the telemetry link in the top bar." :
+      !live ? "Waiting for telemetry." : this.flightIdValue ? "Checking recorder assignment." : "Local preview · Waiting for Ops."
     const detail = {connected, live, ready, deviceId, label: name, identified: Boolean(identity),
       registered: identity?.registered === true, assemblyId: identity?.assemblyId ?? null}
     const signature = JSON.stringify(detail)
@@ -1370,248 +1198,23 @@ export default class extends TypedController {
     finally { this.identityAt = Date.now(); this.identityLoading = false }
   }
 
-  stopTriggerKey() { return `signal:stop-seat:${this.sessionValue}` }
-
-  autonomousTrigger() {
-    const trigger = this.imuHealth.quality?.trigger
-    return Boolean(trigger && !trigger.signal && !trigger.groundFirst)
-  }
-
-  canSendTrigger() {
-    return Boolean(this.port && (this.connectionKind === "usb-c" || this.port.writable ||
-      (this.imuHealth.quality?.trigger?.groundFirst && ["ble", "wifi"].includes(this.connectionKind))))
-  }
-
-  /** @param {Event} event */
-  async chooseTrigger(event) {
-    const mode = event.currentTarget instanceof HTMLElement && event.currentTarget.dataset.triggerMode
-    if (!this.standby || this.triggerBusy || !(mode === "signal" || mode === "power")) return
-    try { await this.sendFlightCommand(mode) }
-    catch (error) { this.showWarning(error instanceof Error ? error.message : String(error)) }
-  }
+  refreshIdentity() { this.identityKey = "" }
 
   /** @param {boolean} live @param {number} now */
   renderTrigger(live, now) {
-    const q = this.imuHealth.quality
-    const state = live && now - this.imuHealth.qualityAt < 3000 ? q?.trigger : undefined
-    const capable = Boolean(state && this.canSendTrigger())
-    const selector = this.element.querySelector("[data-trigger-selector]")
-    if (selector instanceof HTMLElement) selector.style.display = q?.trigger?.groundFirst ? "none" : ""
-    for (const button of this.element.querySelectorAll("button[data-trigger-mode]")) {
-      if (!(button instanceof HTMLButtonElement)) continue
-      const selected = state && state.signal === (button.dataset.triggerMode === "signal")
-      button.setAttribute("aria-pressed", String(Boolean(selected)))
-      button.disabled = !capable || !this.standbyIdentity?.modeControl || this.triggerBusy || Boolean(state?.flight)
-    }
+    const q = live && now - this.imuHealth.qualityAt < 3000 ? this.imuHealth.quality : null
     const label = this.element.querySelector("[data-flight-trigger-status]")
-    if (label) {
-      let text = ""
-      if (this.telemetryOnlyValue) text = "Telemetry only · SEAT recording unconfirmed"
-      else if (this.triggerBusy) text = "Waiting for SEAT confirmation…"
-      else if (state?.flight && state.index) {
-        const prefix = state.flight <= 99999999 ? "FL" : ""
-        const file = `${prefix}${state.flight}-${state.index.toString(36).toUpperCase().padStart(4,"0")}.BIN`
-        text = `SEAT recording · Flight ${state.flight} · ${file}`
-      } else if (this.startBootValue && !this.ended && !this.standby) text = "Waiting for SEAT recording confirmation over radio or USB-C"
-      else if (this.triggerValue && !this.ended) text = "Waiting for SEAT recording"
-      else if (state) text = state.signal ? "SEAT waits for Start flight" : "SEAT records at power-on"
-      else if (this.standby) text = "FDR trigger unavailable"
-      if (label.textContent !== text) label.textContent = text
+    const mode = q?.seatMode || 0
+    const text = ["REC unknown", "STBY", "Starting", "REC", "Saving late data", "Storage unavailable", "Paused · USB"][mode]
+    if (label instanceof HTMLElement) {
+      this.setStatus(label, "SEAT · " + text + (mode === 3 && q?.fileIndex ? " · File " + q.fileIndex : ""),
+        mode === 3 ? "nominal" : mode === 5 ? "fault" : mode === 2 || mode === 4 || mode === 6 ? "caution" : "idle")
     }
-    if (this.triggerValue && !this.standby) {
-      const confirmed = Boolean(state && state.flight === Number(this.flightIdValue) && state.index && !this.ended)
-      const header = this.element.querySelector(".signal-command-bar")
-      if (header instanceof HTMLElement) header.dataset.signalState = confirmed ? "recording" : "pending"
-      this.element.querySelector("[data-flight-session-label]")?.classList.toggle("signal-recording-label", confirmed)
-    }
-    if (this.commandKeyUnavailable || !state || !this.triggerValue || this.ended || this.ending || this.standby || !this.acquisitionAuthorized ||
-        !capable || this.triggerBusy || now - this.triggerAttemptAt < 5000) return
-    if (this.observedGroundAfterFlight()) {
-      this.triggerAttemptAt = now
-      void this.finishSession(localStorage.getItem(this.stopTriggerKey()) === "discard" ? "discard" : "save")
-      return
-    }
-    const stop = localStorage.getItem(this.stopTriggerKey())
-    if (stop === "save" || stop === "discard") {
-      this.triggerAttemptAt = now
-      void this.finishSession(stop)
-    } else if (!state.flight) {
-      this.triggerAttemptAt = now
-      void this.sendFlightCommand("start").catch(error => this.showWarning(String(error)))
-    }
-  }
-
-  observedGroundAfterFlight() {
-    const q = this.imuHealth.quality
-    return Boolean(this.startBootValue && q?.trigger?.groundFirst && !q.trigger.flight &&
-      q.deviceId === this.recorderDeviceIdValue && q.bootId !== this.startBootValue &&
-      Date.now() - this.imuHealth.qualityAt < 3000)
-  }
-
-  /** @param {"power"|"signal"|"start"|"stop"} operation */
-  async sendFlightCommand(operation) {
-    const q = this.imuHealth.quality, state = q?.trigger, port = this.port
-    if (this.triggerBusy || !q || !state || !port) throw new Error("Wait for current SEAT telemetry.")
-    this.triggerBusy = true
-    try {
-      const response = await fetch("/api/v1/fdr-flight-commands", {method: "POST", credentials: "same-origin",
-        headers: {"Content-Type": "application/json", "X-CSRF-Token": document.querySelector("meta[name=csrf-token]")?.getAttribute("content") || ""},
-        signal: AbortSignal.timeout(8000), body: JSON.stringify({operation, transport: this.connectionKind, device_id: q.deviceId, boot_id: q.bootId, revision: state.revision, session_uuid: this.sessionValue})})
-      if (!response.ok) {
-        const problem = await response.json().catch(() => null)
-        if (response.status === 409 && problem?.code === "command_key_unavailable") {
-          this.commandKeyUnavailable = true
-          throw new CommandKeyUnavailable("SEAT command key unavailable. Check initialization in Forge.")
-        }
-        throw new Error(problem?.error || `Sillage could not authorize the SEAT command (${response.status}).`)
-      }
-      this.commandKeyUnavailable = false
-      const result = await response.json()
-      if (!/^[0-9a-f]{90}$/.test(result.payload)) throw new Error("Invalid SEAT command.")
-      // Wi-Fi delivers the signed start in the next live telemetry response.
-      // renderTrigger confirms recording from the flight ID and durable SD index.
-      if (this.connectionKind === "wifi") return
-      if (state.groundFirst && this.connectionKind === "usb-c") this.usbRecoveryUntil = Date.now() + 30000
-      const bytes = Uint8Array.from(String(result.payload).match(/../g) || [], b => parseInt(b, 16))
-      for (let attempt = 0; attempt < 4; ++attempt) {
-        if (this.port !== port || this.imuHealth.quality?.bootId !== q.bootId) break
-        if (this.connectionKind === "usb-c" || this.connectionKind === "ble") {
-          const link = /** @type {import("../lib/signal_transport").PollingTelemetryPort} */ (/** @type {unknown} */ (port))
-          if (!link.connection?.command) break
-          await link.connection.command(bytes)
-        } else {
-          await this.radioWrite
-          if (!port.writable) break
-          const writer = port.writable.getWriter()
-          this.radioWrite = writer.write(seatModeCommand(this.radioHeartbeatSequence++, bytes, 42004, 103)).finally(() => writer.releaseLock())
-          try { await this.radioWrite } finally { this.radioWrite = null }
-        }
-        await new Promise(resolve => setTimeout(resolve, 1200))
-        const observed = this.imuHealth.quality
-        if (state.groundFirst && operation === "start") return
-        if (operation === "stop" && this.observedGroundAfterFlight()) return
-        if (observed?.bootId !== q.bootId || observed.deviceId !== q.deviceId) break
-        const ack = observed.trigger
-        if (!ack || ack.revision === state.revision) continue
-        if (operation === "start" ? ack.flight === Number(this.flightIdValue) && ack.index > 0 :
-          operation === "stop" ? !ack.flight : !ack.flight && ack.signal === (operation === "signal")) return
-      }
-      throw new Error("The SEAT has not confirmed the command. Check its link and microSD.")
-    } finally { this.triggerBusy = false }
-  }
-
-  /** Asks the Seat to restart into a ground session (Wi-Fi and BLE, no recording) or back into flight mode.
-   * @param {Event} event */
-  async changeMode(event) {
-    const button = event.currentTarget
-    if (!(button instanceof HTMLButtonElement) || this.modeChanging || !this.standby) return
-    const ground = button.dataset.mode === "ground"
-    if (ground && !window.confirm("Restart the Seat into ground mode? It stops recording, leaves the module group and connects to Wi-Fi to synchronize with Sillage. It returns to flight mode on request, or by itself after 3 minutes without a connection.")) return
-    const generation = this.connectionGeneration
-    const current = () => generation === this.connectionGeneration
-    this.modeChanging = true
-    this.modeNotice = ""
-    try {
-      const bootId = await this.sendMode(ground ? "ground" : "flight")
-      this.modeNotice = `${ground ? "Ground" : "Flight"} mode requested. Waiting for the Seat to restart…`
-      // The restart shows as a new boot on the link; without it the request did not take effect.
-      const deadline = Date.now() + 25_000
-      while (current() && Date.now() < deadline && (this.imuHealth.quality?.bootId ?? bootId) === bootId) await new Promise(resolve => window.setTimeout(resolve, 500))
-      if (!current()) return
-      this.modeNotice = (this.imuHealth.quality?.bootId ?? bootId) === bootId
-        ? "The Seat did not restart. It may be out of range, on firmware without this command, or not initialized with its Sillage key."
-        : `The Seat restarted${ground ? " into ground mode" : ""}.`
-    } catch (error) {
-      this.modeNotice = error instanceof Error ? error.message : String(error)
-    } finally {
-      this.modeChanging = false
-      window.setTimeout(() => { if (current()) this.modeNotice = "" }, 12_000)
-    }
-  }
-
-  /** Sillage signs the request for the module's current boot; the link only carries it.
-   * @param {"ground"|"flight"} mode @returns {Promise<number>} */
-  async sendMode(mode) {
-    const deviceId = this.imuHealth.quality?.deviceId, bootId = this.imuHealth.quality?.bootId
-    if (!this.port?.writable || !deviceId || !bootId) throw new Error("Wait for the aircraft telemetry on the radio before changing its mode.")
-    const response = await fetch("/api/v1/fdr-mode-commands", {method: "POST", credentials: "same-origin", cache: "no-store",
-      signal: AbortSignal.timeout(10000), headers: {"Content-Type": "application/json", Accept: "application/json",
-        "X-CSRF-Token": document.querySelector("meta[name='csrf-token']")?.getAttribute("content") || ""},
-      body: JSON.stringify({device_id: deviceId, boot_id: bootId, mode})})
-    const result = await response.json().catch(() => ({}))
-    if (!response.ok || typeof result.payload !== "string" || !/^[0-9a-f]{74}$/.test(result.payload)) throw new Error(result.error || "Sillage could not sign the mode change.")
-    const payload = Uint8Array.from(result.payload.match(/../g) || [], byte => Number.parseInt(byte, 16))
-    await this.radioWrite
-    const writable = this.port?.writable
-    if (!writable) throw new Error("The link closed before the mode change was sent.")
-    // The link is lossy and the command is idempotent for one boot: send it three times.
-    this.radioWrite = (async () => {
-      const writer = this.radioWriter = writable.getWriter()
-      try {
-        for (let attempt = 0; attempt < 3; attempt++) {
-          await writer.write(seatModeCommand(this.radioHeartbeatSequence++, payload))
-          await new Promise(resolve => window.setTimeout(resolve, 150))
-        }
-      } finally { writer.releaseLock(); this.radioWriter = null }
-    })()
-    try { await this.radioWrite } finally { this.radioWrite = null }
-    return bootId
-  }
-
-  /** Hangar changed what it knows about the heard recorder. */
-  refreshIdentity() { this.identityKey = "" }
-
-  /** Starts recording: by the button, or for a flight a phone remote asked for.
-   * The link is kept open and handed to the recording screen.
-   * @param {Event} [event] */
-  async startFlight(event) {
-    const deviceId = this.imuHealth.quality?.deviceId
-    const live = Boolean(this.port && this.lastFrameAt && Date.now() - this.lastFrameAt < 1_500)
-    if (!this.standby || this.starting || this.triggerBusy || !deviceId || !live || this.standbyIdentity?.deviceId !== deviceId || !this.standbyIdentity.canAcquire) return
-    if (this.imuHealth.quality?.trigger && !this.standbyIdentity.flightControl && !this.autonomousTrigger()) return
-    const requested = event instanceof CustomEvent ? Number(event.detail?.flightId) || 0 : 0
-    if (requested) {
-      if (!Array.from(this.startFlightTarget.options).some(option => option.value === String(requested))) this.startFlightTarget.add(new Option(event instanceof CustomEvent && event.detail?.code || "Remote flight", String(requested)))
-      this.startFlightTarget.value = String(requested)
-    }
-    this.starting = true
-    const q = this.imuHealth.quality
-    const boot = this.startFormTarget.elements?.namedItem("start_boot_id")
-    if (boot && boot instanceof HTMLInputElement) boot.value = q?.trigger?.groundFirst ? String(q.bootId) : ""
-    const trigger = this.startFormTarget.elements?.namedItem("flight_trigger")
-    if (trigger && trigger instanceof HTMLInputElement) {
-      if (q?.trigger && (!this.canSendTrigger() || q.trigger.flight || Date.now() - this.imuHealth.qualityAt > 3000)) {
-        this.showWarning("Wait for current telemetry from the idle SEAT before starting a flight.")
-        this.starting = false
-        return
-      }
-      trigger.value = q?.trigger ? (q.trigger.signal ? "signal" : "power") : ""
-    }
-    this.startDeviceTarget.value = deviceId
-    this.startTransportTarget.value = this.connectionKind
-    const generation = this.connectionGeneration
-    await this.stopSerial(true)
-    if (generation !== this.connectionGeneration) return
-    if (this.parkedLink) { parkTelemetryLink(this.parkedLink); this.parkedLink = null }
-    this.startFormTarget.requestSubmit()
-    // The server did not answer: take the link back and stay in standby.
-    window.setTimeout(() => {
-      if (generation !== this.connectionGeneration) return
-      this.starting = false
-      void this.resumeLink()
-    }, 10_000)
   }
 
   async acquireWakeLock() {
     if (!navigator.wakeLock?.request) return
     try { this.wakeLock = await navigator.wakeLock.request("screen") } catch (_) { /* Non-fatal. */ }
-  }
-
-  /** @param {BeforeUnloadEvent} event */
-  warnBeforeUnload(event) {
-    if (this.leaving || (this.ended && !this.completionDisposition)) return
-    event.preventDefault()
-    event.returnValue = ""
   }
 
   /** @param {string} message */

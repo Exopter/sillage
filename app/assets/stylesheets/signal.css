@@ -1484,33 +1484,13 @@ textarea {
 .signal-assignment-fields { display: grid; grid-template-columns: 1fr; gap: var(--ex-space-3); margin: 12px 0 0; padding: 0; border: 0; }
 .signal-assignment-fields[hidden] { display: none; }
 
-/* Standby and recording share one screen: only the command bar says which it is. */
-.signal-command-bar[data-signal-state="recording"] { box-shadow: inset 0 2px 0 var(--ex-nominal-500); }
-.signal-recording-label { display: flex; align-items: center; gap: 8px; color: var(--status-nominal-text); }
-.signal-recording-label::before { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--ex-nominal-500); box-shadow: var(--ex-shadow-nominal); animation: ex-nominal-breathe 2s var(--ease-in-out) infinite; content: ""; }
-@media (prefers-reduced-motion: reduce) { .signal-recording-label::before { animation: none; } }
-@media (min-width: 1200px) {
-  .signal-command-bar[data-signal-state="standby"] { grid-template-columns: minmax(170px, .6fr) minmax(220px, .7fr) minmax(200px, .6fr) minmax(480px, 1.3fr); }
-}
-.signal-start { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 7px; }
-.signal-start { align-items: end; }
-.signal-start-field { display: grid; gap: 5px; min-width: 0; }
-.signal-start .exds-selection-field select { width: auto; max-width: 15rem; }
-.signal-start .signal-mode-buttons { align-items: stretch; }
-.signal-start .signal-mode-buttons :is(button, a) { display: grid; place-items: center; min-width: 44px; height: 30px; padding-inline: 8px; }
-.signal-start .signal-mode-buttons :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
-@media (max-width: 600px) {
-  .signal-command-actions .signal-start { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
-  .signal-start .signal-mode-buttons > * { flex: 1; min-height: 40px; }
-  .signal-start .signal-tool-button span { display: inline; }
-  .signal-start .exds-selection-field select { width: 100%; }
-}
-/* Standby commands sit in labelled groups: what will be recorded, then what acts on the recorder. */
-.signal-command-group { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: 7px; }
-.signal-command-group[hidden] { display: none; }
-.signal-command-group:not([hidden]) ~ .signal-start,
-.signal-remote:not([hidden]) ~ .signal-start { padding-left: var(--sp-3); border-left: 1px solid var(--ex-carbon-700); }
-/* A status, not a control: this computer records the flights a phone starts. */
+/* SEAT status is independent of flight progress and gateway connectivity. */
+.signal-session-identity [data-flight-trigger-status][data-state="nominal"] { color: var(--status-nominal-text); }
+.signal-session-identity [data-flight-trigger-status][data-state="caution"] { color: var(--status-caution-text); }
+.signal-session-identity [data-flight-trigger-status][data-state="fault"] { color: var(--status-fault-text); }
+.signal-session-identity a { overflow-wrap: anywhere; }
+.signal-environment a { display: grid; place-items: center; min-width: 44px; min-height: 36px; }
+@media (pointer: coarse) { .signal-environment a { min-height: 44px; } }
 .signal-remote { display: flex; align-items: center; gap: 7px; color: var(--ex-graphite-400); font-size: var(--fs-caption); white-space: nowrap; }
 .signal-remote[hidden] { display: none; }
 
@@ -1548,40 +1528,6 @@ textarea {
   .signal-watch { padding: var(--sp-5) var(--sp-4); }
 }
 
-/* Signal on a phone: the remote first, live telemetry second. */
-.signal-phone {
-  display: flex;
-  min-height: calc(100dvh - var(--ex-shell-header-height));
-  flex-direction: column;
-  gap: var(--sp-4);
-  padding: var(--sp-5) var(--sp-4);
-  background: var(--ex-carbon-950);
-  color: var(--ex-vapor-50);
-}
-.signal-phone > * { min-width: 0; margin-block: 0; }
-.signal-phone-head { display: grid; gap: 6px; margin-bottom: var(--sp-2); }
-.signal-phone-head h1 { margin: 0; font-size: var(--fs-page); font-weight: 600; line-height: 1.17; letter-spacing: var(--ls-tight); }
-.signal-phone-head p { margin: 0; color: var(--ex-graphite-400); font-size: var(--fs-sm); line-height: 1.55; }
-.signal-phone-station, .signal-phone-live { font: 600 var(--fs-xs)/1 var(--font-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--ex-graphite-400); }
-.signal-phone-station[data-state="ready"], .signal-phone-live { color: var(--status-nominal-text); }
-.signal-phone-live { display: inline-flex; align-items: center; gap: 8px; }
-.signal-phone-live > span { width: 8px; height: 8px; border-radius: 50%; background: currentColor; box-shadow: var(--ex-shadow-nominal); }
-.signal-phone-primary, .signal-phone-secondary { display: flex; align-items: center; gap: var(--sp-4); border-radius: 12px; text-decoration: none; }
-.signal-phone-primary { min-height: 88px; padding: var(--sp-4); background: var(--control-primary); color: var(--control-primary-text); }
-.signal-phone-primary-icon { display: grid; width: 44px; height: 44px; flex-shrink: 0; place-items: center; border-radius: 50%; background: var(--control-primary-text); color: var(--control-primary); }
-.signal-phone-secondary { min-height: 64px; justify-content: space-between; padding: var(--sp-3) var(--sp-4); border: 1px solid var(--ex-carbon-700); color: inherit; }
-.signal-phone-secondary[aria-disabled="true"] { color: var(--ex-graphite-400); }
-.signal-phone :is(.signal-phone-primary, .signal-phone-secondary) strong { display: block; font-size: var(--fs-card); font-weight: 700; line-height: 1.25; }
-.signal-phone :is(.signal-phone-primary, .signal-phone-secondary) small { display: block; margin-top: 2px; font-size: var(--fs-sm); line-height: 1.4; opacity: .8; }
-.signal-phone-foot { margin-top: auto; color: var(--ex-graphite-400); font-size: var(--fs-caption); line-height: 1.5; text-align: center; }
-.signal-phone-foot a { color: var(--ex-vapor-50); }
-.signal-watch-remote { display: none; }
-@media (max-width: 920px) {
-  .signal-watch-remote { display: inline-flex; }
-  /* The room navigation sits under the page on a phone. */
-  .signal-phone { min-height: calc(100dvh - var(--ex-shell-header-height) - 60px - env(safe-area-inset-bottom)); }
-}
-
 /* Signal Tunnel or Signal Sky, chosen in standby. */
 .signal-environment { padding: 2px; border: 1px solid var(--ex-carbon-700); border-radius: var(--radius); }
 .signal-environment a {
@@ -1617,3 +1563,35 @@ textarea {
 .signal-airflow-readouts { border-top: 1px solid var(--ex-carbon-700); }
 .signal-widget[data-mode="mini"] .signal-airflow-bar small,
 .signal-widget[data-mode="mini"] .signal-airflow-readouts { display: none; }
+
+/* Narrow stations keep the selected widget sizes in a single scrollable column. */
+.signal-widget { container-type: inline-size; }
+@container (max-width: 370px) {
+  .signal-widget-head { gap: 4px; padding-inline: 5px; }
+  .signal-widget-head .signal-head-icon, .signal-widget-subtitle { display: none; }
+  .signal-widget-head .signal-mode-buttons button { padding-inline: 4px; }
+}
+@media (max-width: 760px) {
+  .signal-live-shell { height: auto; overflow: visible; }
+  .signal-dashboard { display: grid; gap: var(--sp-2); padding: var(--sp-2); flex: none; }
+  .signal-dashboard .signal-widget {
+    position: relative;
+    inset: auto !important;
+    width: 100% !important;
+    height: 300px !important;
+    min-width: 0;
+  }
+  .signal-dashboard .signal-widget[data-mode="large"] { height: 420px !important; }
+  .signal-dashboard .signal-widget[data-mode="hidden"] { height: 52px !important; }
+  .signal-dashboard .signal-drag-handle { display: none; }
+  .signal-dashboard .signal-widget-head { min-height: 50px; }
+  .signal-dashboard .signal-mode-buttons button { height: 40px; }
+  .signal-dashboard .signal-widget-head .signal-widget-subtitle { display: none; }
+  .signal-widget-head .signal-mode-buttons { margin-left: auto; }
+  .signal-telemetry-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .signal-session-identity small, .signal-link-stack strong { overflow-wrap: anywhere; white-space: normal; }
+  .signal-command-actions:empty { display: none; }
+}
+@container (max-width: 330px) {
+  .signal-widget-head .signal-live-badge { display: none; }
+}

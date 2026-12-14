@@ -14,15 +14,11 @@ class SignalFlowTest < ActionDispatch::IntegrationTest
     Installation.create!(aircraft: aircraft(:pilatus), installable: @asset, installed_at: 1.hour.ago)
   end
 
-  test "creates an idempotent live session and completes its flight" do
+  test "legacy acquisition still ingests idempotently and completes" do
     flight = flights(:one)
-    flight.update!(status: "preparation")
-    uuid = SecureRandom.uuid
-
-    post api_v1_signal_sessions_path, params: { device_id: signal_recorder.device_id, uuid:, flight_id: flight.id, started_at: Time.current.iso8601 }, as: :json
-
-    assert_response :created
-    session = SignalSession.find_by!(uuid:)
+    flight.update!(status: "live")
+    session = create_signal_session(flight:)
+    uuid = session.uuid
     assert_equal flight, session.flight
     assert_equal "live", flight.reload.status
 
@@ -82,7 +78,7 @@ class SignalFlowTest < ActionDispatch::IntegrationTest
       post api_v1_signal_sessions_path, params: { device_id: signal_recorder.device_id, flight_id: flight.id }, as: :json
       assert_response :unprocessable_entity
       post signal_sessions_path, params: { device_id: signal_recorder.device_id, flight_id: flight.id }
-      assert_redirected_to signal_path(view: "home")
+      assert_redirected_to signal_path
     end
     assert_equal "waiting_for_recording", flight.reload.status
   end
@@ -90,32 +86,11 @@ class SignalFlowTest < ActionDispatch::IntegrationTest
   test "retained assigned-recorder acquisition materializes exactly once" do
     uuid = SecureRandom.uuid
     create_signal_session(uuid:)
-    assert_no_difference "Flight.count" do
-      post api_v1_signal_sessions_path, params: { device_id: signal_recorder.device_id, uuid: }, as: :json
-      assert_response :created
-      post api_v1_signal_sessions_path, params: { device_id: signal_recorder.device_id, uuid: }, as: :json
-      assert_response :created
-    end
     session = SignalSession.find_by!(uuid:)
     assert_nil session.flight
     get signal_path(session: uuid)
     assert_response :success
-    assert_select ".signal-aircraft-label strong", text: "Flight"
-    assert_select ".sillage-topbar [data-controller='signal-connection'] button", count: 1
-    assert_select ".exds-icon-select select[aria-label='Link type'] option[value='ground-radio'][selected]", text: "SiK radio"
-    assert_select "select[aria-label='Link type'] option", count: 4
-    assert_select "select[aria-label='Link type'] option[value='usb-c']", text: "USB-C"
-    assert_select "select[aria-label='Link type'] option[value='ble']", text: "Bluetooth"
-    assert_select "select[aria-label='Link type'] option[value='wifi']", text: "Wi-Fi via Sillage"
-    assert_select ".signal-command-actions button", count: 2
-    assert_select "button[aria-controls='sillage-room-rail']", count: 1
-    assert_select "button[aria-controls='signal-telemetry-readings']", count: 1
-    assert_select "#signal-telemetry-readings .signal-telemetry-strip", count: 2
-    assert_select "button", text: "Full screen", count: 0
-    assert_select "button", text: "Reset layout", count: 0
-    assert_select "dialog button", text: "Save as new flight"
-    assert_select "dialog button", text: "Discard data"
-    assert_select "a", text: "Run preflight check", count: 0
+    assert_select ".signal-command-actions", count: 0
 
     payload = { sequence: 0, samples: [
       { kind: "gps", recorded_at: Time.current.iso8601, latitude: 44.2, longitude: 5.7 },
@@ -198,45 +173,21 @@ class SignalFlowTest < ActionDispatch::IntegrationTest
     post events_api_v1_signal_session_path(session.uuid), params: { event_uuid: SecureRandom.uuid, label: "Late marker" }, as: :json
     assert_response :conflict
     get signal_path(session: session.uuid)
-    assert_redirected_to signal_path(view: "home")
+    assert_redirected_to signal_path
   end
 
-  test "standby offers a new flight or a prepared one, and records on the computer that started it" do
-    flight = users(:julien).flights.create!(name: "Prepared flight", status: "preparation")
-    get signal_path
-    assert_response :success
-    assert_select "[data-controller='signal-workspace'][data-signal-workspace-session-value]", count: 0
-    assert_select ".signal-command-bar[data-signal-state='standby']", text: /Standby · Not recording/
-    assert_select "form[action=?] select[name='flight_id'] option", signal_sessions_path, text: "New flight"
-    assert_select "select[name='flight_id'] option[value='#{flight.id}']", text: /#{flight.code}/
-    assert_select "button[data-signal-workspace-target='startButton'][disabled]", text: /Start flight/
-    assert_select "#signal-start-hint[role='status']", text: /Not connected to the recorder/
-    assert_select "[data-controller='signal-station'][role='status'][hidden]", text: /Phone remote ready/
-    assert_select "[data-controller='signal-station'] button", count: 0
-    assert_select ".signal-remote-qr", count: 0
-    assert_select ".signal-command-group[hidden] button[data-mode='ground']", text: /Restart in ground mode/
-    assert_select "form.signal-start .signal-environment a[aria-current='true']"
-
-    post signal_sessions_path, params: { device_id: signal_recorder.device_id, flight_id: flight.id, transport: "ground-radio" }
-    session = users(:julien).signal_sessions.order(:id).last
-    assert_equal flight, session.flight
-    assert_equal "ground-radio", session.station_metadata["transport"]
-    assert_redirected_to signal_path(session: session.uuid)
-
-    # The computer that started the flight comes back to its recording.
-    get signal_path
-    assert_select "[data-controller='signal-workspace'][data-signal-workspace-session-value=?]", session.uuid
-    assert_select ".signal-command-bar[data-signal-state='recording']", text: /Recording · #{flight.code}/
-    assert_select "button", text: "End flight"
-
-    # Any other device watches it instead of trying to record it.
-    reset!
-    sign_in_as users(:julien)
-    get signal_path
-    assert_response :success
-    assert_select "[data-controller='signal-workspace']", count: 0
-    assert_select "[data-controller='signal-watch'] h1", text: /#{flight.code}/
-    assert_select "[data-controller='signal-watch'] button", text: "End flight"
+  test "ground preview never offers flight controls, even with a prepared flight" do
+    flights(:one).update!(status: "preparation")
+    get signal_path(flight_id: flights(:one).id)
+    assert_select ".signal-storage-warning", text: /No active flight/
+    assert_select "select[name='flight_id'], .signal-start, [data-trigger-selector]", count: 0
+    assert_select "button[aria-controls='sillage-room-rail']", count: 1
+    assert_select "button[aria-controls='signal-telemetry-readings']", count: 1
+    assert_select ".signal-widget", count: 3
+    assert_select "select[aria-label='Link type'] option", count: 4
+    assert_no_difference [ "Flight.count", "SignalSession.count" ] do
+      post signal_sessions_path, params: { flight_id: flights(:one).id, device_id: @fdr.device_id }
+    end
   end
 
   test "Signal Tunnel shows the wing in the airflow, stamps the mode and the glide ratio and keeps GPS out" do
@@ -256,15 +207,17 @@ class SignalFlowTest < ActionDispatch::IntegrationTest
     assert_select "[data-signal-airflow-target='value'][data-reading='liftNeeded']", count: 1
     assert_select "[data-widget='map'], [data-signal-workspace-target='mapScene'], [data-signal-workspace-target='altitude'], [data-signal-workspace-target='glide'], [data-signal-workspace-target='heading']", count: 0
     assert_select "[data-sensor='gps'], [data-sensor='mag']", count: 0
-    assert_select "form[action=?] input[name='environment'][value='tunnel']", signal_sessions_path
+    assert_select "form.signal-start", count: 0
     assert_select "[data-controller='signal-station'][data-signal-station-environment-value='tunnel']", count: 1
 
     # The choice is remembered on this computer.
     get signal_path(view: "home")
     assert_select "[data-signal-environment='tunnel']", count: 1
 
-    post signal_sessions_path, params: { device_id: signal_recorder.device_id, transport: "ground-radio", environment: "tunnel", tunnel_glide_ratio: "2.99" }
-    session = users(:julien).signal_sessions.order(:id).last
+    flight = users(:julien).flights.create!(status: "live", fdr: @asset, environment: "tunnel", tunnel_glide_ratio: "2.99")
+    post api_v1_signal_sessions_path, params: { device_id: @fdr.device_id, flight_id: flight.id, token: SecureRandom.uuid }, as: :json
+    assert_response :created
+    session = flight.signal_sessions.sole
     assert session.flight.tunnel?
     assert_equal 2.99, session.flight.tunnel_glide_ratio.to_f
     assert_equal "tunnel", session.station_metadata["environment"]
@@ -272,7 +225,7 @@ class SignalFlowTest < ActionDispatch::IntegrationTest
     # The recording keeps the mode of its flight, whatever this computer chose since.
     get signal_path(session: session.uuid, environment: "sky")
     assert_select "[data-signal-environment='tunnel'] [data-controller='signal-airflow'][data-signal-airflow-ratio-value='2.99']", count: 1
-    assert_select ".signal-command-bar[data-signal-state='recording']", text: /Tunnel/
+    assert_select ".signal-command-bar", text: /Tunnel/
   end
 
   test "recovery is owner scoped and excludes discarded acquisitions" do
@@ -281,7 +234,8 @@ class SignalFlowTest < ActionDispatch::IntegrationTest
     discarded = create_signal_session(status: "discarded")
     get signal_path(view: "home")
     assert_response :success
-    assert_select "a[href=?]", signal_path(session: session.uuid, review: 1), text: "Review"
+    get signal_path(session: session.uuid)
+    assert_select "a[href=?]", signal_session_radio_history_path(session.uuid)
     assert_select "a[href=?]", signal_path(session: other.uuid, review: 1), count: 0
     assert_select "a[href=?]", signal_path(session: discarded.uuid, review: 1), count: 0
     patch complete_api_v1_signal_session_path(other.uuid), params: { disposition: "discard" }, as: :json
@@ -437,8 +391,7 @@ class SignalFlowTest < ActionDispatch::IntegrationTest
     flight.update!(status: "preparation")
     uuid = SecureRandom.uuid
 
-    post api_v1_signal_sessions_path, params: { device_id: fdr.device_id, uuid:, flight_id: flight.id }, as: :json
-    assert_response :created
+    create_signal_session(flight:, recorder: fdr, uuid:)
     post batches_api_v1_signal_session_path(uuid), params: {
       sequence: 0,
       mavlink_system_id: 42,
@@ -464,8 +417,7 @@ class SignalFlowTest < ActionDispatch::IntegrationTest
     )
     Installation.create!(aircraft: aircraft(:exowing), installable: second_asset, installed_at: 1.hour.ago)
 
-    post api_v1_signal_sessions_path, params: { device_id: signal_recorder.device_id, uuid: SecureRandom.uuid }, as: :json
-    session = SignalSession.order(:created_at).last
+    session = create_signal_session
     post batches_api_v1_signal_session_path(session.uuid), params: {
       sequence: 0,
       mavlink_system_id: 1,
@@ -480,12 +432,12 @@ class SignalFlowTest < ActionDispatch::IntegrationTest
   end
 
   test "renders the unified Signal workspace without view tabs" do
-    flight = flights(:one)
-    session = create_signal_session(flight:)
-
-    get signal_path(session: session.uuid)
-
+    flight = users(:julien).flights.create!(status: "live", fdr: @asset)
+    post api_v1_signal_sessions_path, params: { device_id: @fdr.device_id, flight_id: flight.id, token: SecureRandom.uuid }, as: :json
+    assert_response :created
+    get signal_path
     assert_response :success
+    assert_select "[data-action='signal-workspace#markEvent']"
     assert_select ".signal-widget[data-widget='map']"
     assert_select ".signal-widget[data-widget='instruments']"
     assert_select ".signal-widget[data-widget='charts']"
@@ -494,7 +446,7 @@ class SignalFlowTest < ActionDispatch::IntegrationTest
     assert_select ".signal-tabs", count: 0
     assert_select "#signal-development-status", count: 0
     assert_select ".signal-root button", minimum: 1
-    assert_select ".signal-root button[data-action='signal-workspace#endSession']:not([disabled])"
+    assert_select ".signal-root button[data-action='signal-workspace#endSession']:not([disabled])", count: 0
     assert_select ".signal-root [data-signal-workspace-target='sensorValue']", count: 7
     assert_select ".signal-aircraft[hidden]"
     assert_select ".signal-map-body[style]", count: 0
@@ -638,18 +590,11 @@ class SignalFlowTest < ActionDispatch::IntegrationTest
     assert_select ".exds-recorder-nav a[aria-current='page']", text: "Device"
   end
 
-  test "explicit Signal home does not reopen another active session" do
-    session = create_signal_session(flight: flights(:one))
-
+  test "home follows an active flight even with no gateway" do
+    flight = users(:julien).flights.create!(status: "live", fdr: @asset)
     get signal_path(view: "home")
-    assert_response :success
-    assert_select ".signal-command-bar[data-signal-state='standby']"
-    assert_select "[data-controller='signal-workspace'][data-signal-workspace-session-value]", count: 0
-    assert_select ".signal-standby-notice a[href=?]", signal_path(session: session.uuid, watch: 1), text: "Watch live"
-
-    get signal_path(session: session.uuid)
-    assert_response :success
-    assert_select "[data-signal-workspace-home-url-value=?]", signal_path(view: "home")
+    assert_select ".signal-session-identity", text: /#{flight.code}/
+    assert_select ".signal-command-actions button", count: 0
   end
 
   test "Signal home excludes the visible FDR configuration manager" do
@@ -664,8 +609,8 @@ class SignalFlowTest < ActionDispatch::IntegrationTest
     assert_select ".signal-root #sillage-fdr-connectivity", count: 0
     assert_select "[data-recorder-session-host][hidden] #sillage-fdr-connectivity[data-turbo-permanent]", count: 1
     assert_select "#signal-development-status", count: 0
-    assert_select "select[name='flight_id'] option[value='#{flights(:one).id}']", count: 1
-    assert_select "button[data-signal-workspace-target='startButton'][disabled]", count: 1
+    assert_select "select[name='flight_id'] option[value='#{flights(:one).id}']", count: 0
+    assert_select "button[data-signal-workspace-target='startButton'][disabled]", count: 0
     assert_select "[data-controller='signal-recorder-assignment'] [data-signal-recorder-assignment-target='notice'][hidden]", count: 1
   end
 

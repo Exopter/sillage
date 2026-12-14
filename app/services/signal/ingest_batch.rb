@@ -31,6 +31,12 @@ module Signal
         end
         raise SessionCompleted, "This Signal session is completed; start a new session to send new samples." if @signal_session.status == "completed" && !closed_without_gateway?
 
+        if @signal_session.passive?
+          raise RecorderAccess::Denied, "Missing recorder identity." if @payload["device_id"].blank?
+          unless closed_without_gateway? || FlightContext.recorder(@signal_session.flight)&.device_id == @signal_session.station_metadata["recorder_device_id"]
+            raise RecorderAccess::Denied, "Flight equipment changed."
+          end
+        end
         RecorderAccess.for_session!(@signal_session, device_id: @payload["device_id"])
         validate_samples!
         samples.each do |sample|
@@ -48,11 +54,21 @@ module Signal
           payload: @payload
         )
         materialize!(update_counts: !closed_without_gateway?)
-        if closed_without_gateway? && !@signal_session.flight.flight_import_id
+        if closed_without_gateway? && !@signal_session.passive? && !@signal_session.flight.flight_import_id
           @signal_session.update!(materialization_status: "pending")
           SignalMaterializationJob.perform_later(@signal_session)
         end
-        identify_flight_source unless closed_without_gateway?
+        if @signal_session.passive?
+          record_segments(batch)
+          if closed_without_gateway? && @signal_session.flight.waiting_for_recording?
+            flight = @signal_session.flight
+            flight.with_lock do
+              flight.update!(sample_count: flight.track_points.count, sensor_sample_count: flight.sensor_samples.count) unless flight.flight_import_id
+            end
+          end
+        elsif !closed_without_gateway?
+          identify_flight_source
+        end
         @signal_session.acknowledge!(@sequence)
         broadcast(batch)
         batch
@@ -65,17 +81,38 @@ module Signal
 
       validate_samples! unless @samples
       if closed_without_gateway?
-        return if @signal_session.flight.flight_import_id
+        if @signal_session.flight.flight_import_id
+          @samples = []
+          return
+        end
         @samples = @samples.select { |sample| sample["recorded_at"] && sample["recorded_at"] <= @signal_session.ended_at }
       end
       @writer = writer
       @written_at = Time.current
       insert_track_points
       insert_sensor_samples
-      mark_flight_live if update_counts
+      mark_flight_live if update_counts && !@signal_session.passive?
     end
 
     private
+
+    def record_segments(batch)
+      metadata = @signal_session.station_metadata
+      keys = samples.filter_map do |sample|
+        next unless sample["sensor_type"] == "IMU_QUALITY"
+        values = sample["readings"] || {}
+        next unless values["deviceId"] == metadata["recorder_device_id"] && values["seatMode"] == 3
+        boot, file = values.values_at("bootId", "fileIndex")
+        next unless [ boot, file ].all? { |n| n.is_a?(Integer) && n.between?(1, 0xffffffff) }
+
+        "#{boot}:#{file}"
+      end
+      known = Array(metadata["segments"])
+      @signal_session.update!(materialized_batch_id: batch.id, station_metadata: metadata.merge("segments" => known | keys))
+      if (keys - known).any? && closed_without_gateway? && @signal_session.flight.waiting_for_recording?
+        SignalReconciliationJob.perform_later(@signal_session)
+      end
+    end
 
     def closed_without_gateway?
       @signal_session.status == "completed" && @signal_session.station_metadata["closed_without_gateway"] == true

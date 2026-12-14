@@ -93,66 +93,19 @@ assert.equal(capture.nextSequence, 1)
 assert.deepEqual(capture.db.values.outbox.get("session:batch:0").body.samples, [firstSample, lastSample])
 assert.equal(capture.db.values.metadata.get("session:next-sequence").value, 1)
 
-const navigations = []
-globalThis.window = { dispatchEvent() {}, confirm: () => true, location: {assign: url => navigations.push(url)} }
+globalThis.window = { dispatchEvent() {} }
 const ending = workspace()
-let drained = false
-ending.stopSerial = async () => {
-  await tick()
-  ending.pendingSamples.push(lastSample)
-  drained = true
-}
-let flushed = false
-ending.flushOutbox = async () => { flushed = true }
-const completion = ending.finishSession("save")
+ending.stopSerial = async () => { await tick(); ending.pendingSamples.push(lastSample) }
+const retained = []
+globalThis.localStorage.setItem = key => retained.push(key)
+const release = ending.releaseCapture(true)
 await tick()
 await tick()
-assert.equal(drained, true)
-assert.equal(flushed, false)
-assert.equal(ending.db.transactions.length, 1)
 ending.db.transactions[0].commit()
-await tick()
-assert.equal(ending.ended, false, "completion is not committed yet")
-assert.deepEqual(navigations, [], "navigation must wait for durable capture completion")
-assert.equal(ending.db.transactions[1].changes.find(({ name }) => name === "outbox").record.kind, "complete")
-ending.db.transactions[1].commit()
-await completion
-assert.equal(ending.ended, true)
-assert.equal(flushed, true)
-assert.ok(ending.db.values.metadata.get("session:ended-at").value)
+await release
+assert.deepEqual(retained, ["signal-pending:session"])
 assert.deepEqual(ending.db.values.outbox.get("session:batch:0").body.samples, [lastSample])
-
-const failedEnd = workspace()
-failedEnd.pendingSamples.push(lastSample)
-failedEnd.stopSerial = async () => {}
-const warnings = []
-failedEnd.showWarning = (message) => warnings.push(message)
-const abortedEnd = failedEnd.finishSession("save")
-await tick()
-failedEnd.db.transactions[0].abort()
-await abortedEnd
-assert.equal(failedEnd.ended, false)
-assert.deepEqual(failedEnd.pendingSamples, [lastSample])
-assert.equal(failedEnd.db.values.outbox.size, 0)
-assert.equal(warnings.length, 1)
-
-const retriedEnd = failedEnd.finishSession("save")
-await tick()
-failedEnd.db.transactions[1].commit()
-await tick()
-failedEnd.db.transactions[2].abort()
-await retriedEnd
-assert.equal(failedEnd.ended, false)
-assert.equal(failedEnd.nextSequence, 1)
-assert.equal(failedEnd.db.values.outbox.size, 1, "the committed final batch must survive a completion failure")
-assert.equal(failedEnd.db.values.metadata.has("session:ended-at"), false)
-
-const finalRetry = failedEnd.finishSession("save")
-await tick()
-failedEnd.db.transactions[3].commit()
-await finalRetry
-assert.equal(failedEnd.ended, true)
-assert.equal(failedEnd.db.values.outbox.size, 2, "retry must reuse the final batch instead of duplicating it")
+assert.equal(ending.db.values.outbox.size, 1, "leaving never queues a flight completion")
 
 Object.defineProperty(globalThis, "navigator", { value: { onLine: true }, configurable: true })
 globalThis.document = { querySelector: () => null }
@@ -173,29 +126,6 @@ assert.equal(cloud.db.values.outbox.size, 0)
 assert.equal(cloud.cloudError, null)
 assert.equal(cloud.cloudStatusTarget.textContent, "Live")
 assert.equal(cloud.cloudStatusTarget.dataset.state, "nominal", "a synchronized cloud is the only green state")
-// End session returns home only after the server has acknowledged every queued record.
-cloud.ended = true
-cloud.returnHomeAfterSync = true
-cloud.homeUrlValue = "/signal?view=home"
-cloud.db.values.outbox.set("completion", {
-  id:"completion", session:"session", kind:"complete", url:"/complete", method:"PATCH", body:{ended_at:new Date().toISOString()}, queuedAt:Date.now()
-})
-let finishCompletion
-fetch = async () => new Promise(resolve => { finishCompletion = resolve })
-const pendingCompletion = cloud.flushOutbox()
-await tick()
-await cloud.refreshCloudStatus()
-assert.deepEqual(navigations, [], "an in-flight completion must not be abandoned by navigation")
-finishCompletion({ok:false,status:503,json:async () => ({error:"Temporarily unavailable"})})
-await pendingCompletion
-assert.deepEqual(navigations, [], "failed synchronization keeps the retry page open")
-assert.equal(cloud.returnHomeAfterSync, true)
-fetch = async () => ({ok:true})
-await cloud.flushOutbox()
-assert.deepEqual(navigations, ["/signal?view=home"])
-await cloud.refreshCloudStatus()
-assert.equal(navigations.length, 1, "completion triggers a single navigation")
-
 const quality = workspace()
 quality.db.autoCommit = true
 quality.eventUrlValue = "/events"
@@ -225,86 +155,3 @@ assert.equal(warning.body.event_type,"warning")
 assert.equal(warning.body.metadata.invalidate_preflight_id,null)
 assert.equal(warning.body.metadata.warnings.length,1)
 assert.equal(advisory.db.values.metadata.size,0,"an advisory does not persist a preflight invalidation")
-
-// Asking to leave is reversible and must not stop capture before a decision.
-const prompt = workspace()
-prompt.db.autoCommit = true
-prompt.hasExitDialogTarget = true
-prompt.exitActionTargets = []
-prompt.homeUrlValue = "/signal?view=home"
-prompt.exitErrorTarget = {}
-prompt.telemetryOnlyTarget = {}
-prompt.exitStatusTarget = {}
-prompt.exitDialogTarget = {open: false, showModal() {this.open = true}, close() {this.open = false}}
-prompt.autoReconnect = async () => {}
-prompt.pendingSamples = [firstSample]
-prompt.endSession()
-assert.equal(prompt.exitDialogTarget.open, true)
-assert.equal(prompt.ended, false)
-assert.equal(prompt.pendingSamples.length, 1)
-prompt.continueSession()
-assert.equal(prompt.exitDialogTarget.open, false)
-assert.equal(prompt.pendingSamples.length, 1)
-let prevented = 0
-prompt.interceptVisit({preventDefault() {prevented++}, detail: {url: "/flights"}})
-assert.equal(prevented, 1)
-assert.equal(prompt.exitDestination, "/flights")
-prompt.continueSession()
-const unload = {preventDefault() {prevented++}}
-prompt.warnBeforeUnload(unload)
-assert.equal(prevented, 2, "closing an unassigned session is guarded even without a connected radio")
-assert.equal(unload.returnValue, "")
-assert.equal(prompt.exitDialogTarget.open, false, "the native warning must not open the save dialog behind it")
-assert.equal(prompt.ended, false, "cancelling the browser warning keeps the session active")
-assert.equal(prompt.pendingSamples.length, 1)
-assert.equal(prompt.exitDestination, "")
-prompt.leaving = true
-prompt.warnBeforeUnload({preventDefault() {prevented++}})
-assert.equal(prevented, 2, "an acknowledged exit does not trigger another browser warning")
-
-// Discard must be durable before deleting the local raw capture, and an offline
-// decision must retain both its queue record and raw file until it can finish.
-const discard = workspace()
-discard.db.autoCommit = true
-discard.flightCodeValue = "UNASSIGNED"
-discard.homeUrlValue = "/signal?view=home"
-discard.stopSerial = async () => {}
-discard.cloudStatusTarget = {dataset: {}}
-discard.flushOutbox = Workspace.prototype.flushOutbox
-const removed = []
-navigator.storage = {getDirectory: async () => ({removeEntry: async name => removed.push(name)})}
-navigator.onLine = false
-await discard.finishSession("discard")
-assert.equal(discard.db.values.outbox.get("session:complete").body.disposition, "discard")
-assert.equal(discard.db.values.metadata.get("session:recovery").value.disposition, "discard")
-assert.deepEqual(removed, [])
-navigator.onLine = true
-fetch = async () => ({ok:true})
-await discard.flushOutbox()
-assert.deepEqual(removed, ["UNASSIGNED-session.mavcap"])
-assert.equal(discard.db.values.outbox.size, 0)
-assert.deepEqual(discard.db.values.metadata.get("session:recovery").value, {active:false})
-
-// Logout is a form submission: do not invalidate authentication before the
-// acquisition and its completion have been acknowledged.
-globalThis.HTMLFormElement = class {}
-let submissions = 0
-const logout = Object.assign(new HTMLFormElement(), {method: "post", target: "", requestSubmit() {submissions++}})
-prompt.leaving = false
-prompt.pendingSamples = []
-prompt.interceptSubmit({target: logout, submitter: null, preventDefault() {}, stopImmediatePropagation() {}})
-assert.equal(prompt.exitDialogTarget.open, true)
-assert.equal(submissions, 0)
-prompt.continueSession()
-assert.equal(prompt.exitForm, null)
-prompt.interceptSubmit({target: logout, submitter: null, preventDefault() {}, stopImmediatePropagation() {}})
-prompt.stopSerial = async () => {}
-prompt.cloudStatusTarget = {dataset: {}}
-prompt.flushOutbox = Workspace.prototype.flushOutbox
-navigator.onLine = false
-await prompt.finishSession("save")
-assert.equal(submissions, 0, "offline completion must keep the authenticated page open")
-navigator.onLine = true
-await prompt.flushOutbox()
-assert.equal(submissions, 1, "submit logout only after completion is acknowledged")
-console.log("Signal exit decisions, navigation protection and acknowledged discard tests passed")

@@ -6,15 +6,10 @@ module Api
 
       def create
         signal_session = Signal::StartSession.new(
-          user: Current.user,
-          device_id: create_params[:device_id],
-          flight_id: create_params[:flight_id],
-          uuid: create_params[:uuid],
-          started_at: parse_time(create_params[:started_at]),
-          station_metadata: create_params[:station_metadata] || {},
-          mavlink_system_id: create_params[:mavlink_system_id],
-          mavlink_component_id: create_params[:mavlink_component_id]
+          user: Current.user, device_id: params[:device_id], flight_id: params[:flight_id],
+          token: params[:token], transport: params[:transport].to_s.first(32)
         ).call
+        cookies.signed[SignalController::STATION_COOKIE] = { value: signal_session.uuid, httponly: true, same_site: :lax, expires: 2.days }
         render json: session_payload(signal_session), status: :created
       rescue Signal::StartSession::InvalidFlight, Signal::RecorderAccess::Denied => error
         render json: { error: error.message }, status: :unprocessable_entity
@@ -40,6 +35,8 @@ module Api
       end
 
       def events
+        return if @signal_session.passive? && !verify_gateway
+
         event = nil
         @signal_session.with_lock do
           if @signal_session.status == "discarded"
@@ -78,17 +75,24 @@ module Api
       end
 
       def shared_state
+        batch = @signal_session.signal_batches.order(sequence: :desc).first
+        latest = Array(batch&.payload&.fetch("samples", []))
         render json: session_payload(@signal_session).merge(
           gateway_connected: @signal_session.gateway_seen_at && @signal_session.gateway_seen_at > 15.seconds.ago,
           stop_requested: @signal_session.stop_requested_at.present?,
           flight_url: @signal_session.flight && flight_path(@signal_session.flight),
-          latest_samples: @signal_session.signal_batches.order(sequence: :desc).first&.payload&.fetch("samples", [])&.last(20) || [])
+          last_packet_at: batch&.last_received_at,
+          latest_samples: latest.last(20),
+          last_position: latest.reverse_each.find { |sample| sample["kind"] == "gps" },
+          last_quality: latest.reverse_each.find { |sample| sample["sensor_type"] == "IMU_QUALITY" })
       end
 
       def gateway
         token = params.require(:token).to_s
         return head :unprocessable_entity unless token.match?(/\A[0-9a-f-]{36}\z/)
         @signal_session.with_lock do
+          return head :conflict if @signal_session.passive? && @signal_session.status != "live"
+
           digest = Digest::SHA256.hexdigest(token)
           if @signal_session.gateway_token_digest.present? && @signal_session.gateway_token_digest != digest
             return render json: { error: "Another device owns the radio gateway. Reconnect that device." }, status: :conflict
@@ -132,18 +136,9 @@ module Api
 
       def set_signal_session
         @signal_session = SignalSession.accessible_to(Current.user).find_by!(uuid: params[:uuid])
-      end
-
-      def create_params
-        params.permit(
-          :uuid,
-          :device_id,
-          :flight_id,
-          :mavlink_system_id,
-          :mavlink_component_id,
-          :started_at,
-          station_metadata: {}
-        )
+        if @signal_session.passive? && action_name.in?(%w[complete request_stop close_disconnected])
+          render json: { error: "Flight control is in Ops." }, status: :conflict
+        end
       end
 
       def batch_params

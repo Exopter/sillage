@@ -173,6 +173,32 @@ class Signal::ReconcileRecordingTest < ActiveSupport::TestCase
     assert_nil import.reload.target_flight_id
   end
 
+  test "V2 matches every confirmed file on a single boot and preserves segment provenance" do
+    recorder = create_embedded_controller(assembly: create_exofdr_assembly, device_id: @device)
+    flight = @user.flights.create!(status: "live", fdr: recorder.assembly)
+    stream = Signal::StartSession.new(user: @user, device_id: @device, flight_id: flight.id, token: SecureRandom.uuid).call
+    samples = [ 9, 10 ].map do |file|
+      { kind: "sensor", sensor_type: "IMU_QUALITY", recorded_at: Time.current.iso8601,
+        readings: { deviceId: @device, bootId: 1234, fileIndex: file, seatMode: 3 } }
+    end
+    Signal::IngestBatch.new(signal_session: stream, sequence: 0, payload: { device_id: @device, samples: }).call
+    SignalSession.finish_telemetry!(flight, Time.current)
+    files = [ 9, 10 ].map do |index|
+      bytes = fdr_binary([ { sequence: index, timestamp_us: index * 1_000_000 } ])
+      bytes[42, 6] = "SG" + [ index ].pack("V")
+      bytes[48, 12] = @device.delete_prefix("ECU-")
+      bytes[60, 4] = [ Zlib.crc32(bytes[0, 60]) ].pack("V")
+      bytes
+    end
+    import = fdr_import(*files, device_id: nil)
+    ExoFdr::ImportService.new(import).call
+    assert_equal @device, import.reload.device_id
+    assert_nil Signal::SegmentMatch.flight_id(import, [ { "device_id" => @device, "boot_id" => 1234, "segment_index" => 11 } ])
+    assert_equal flight.id, import.target_flight_id
+    assert_equal [ 0, 1 ], flight.reload.sensor_samples.order(:elapsed_seconds).pluck(:elapsed_seconds)
+    assert_equal 2, flight.sensor_samples.distinct.count(:source_blob_id)
+  end
+
   private
 
   def signal_session(device: @device, boot: 1234, user: @user, time: @at, identity_time: time,

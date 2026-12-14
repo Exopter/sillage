@@ -333,7 +333,7 @@ class FlightBrowserFlowTest < ActionDispatch::IntegrationTest
     assert_select ".exds-browser-preview-actions a[href=?]", flight_path(created), text: /Open flight/
     assert_select "turbo-frame#flight-browser .flash.notice", text: /Flight logged/
     assert_select ".exds-browser-entry[aria-current=true][data-entry=?]", "flight:#{created.id}"
-    assert_select "a[href=?]", signal_path(flight_id: created.id)
+    assert_select "a[href=?]", signal_path, text: /Open Signal/
   end
 
   test "editing keeps validation in the workspace and returns to the selected flight" do

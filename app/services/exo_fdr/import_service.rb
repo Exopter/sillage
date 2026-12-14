@@ -46,7 +46,7 @@ module ExoFdr
       headers = blobs.map { |blob| Decoder.new(StringIO.new(blob.download_chunk(0...Decoder::FILE_HEADER_SIZE))).header }
       # A copied or renamed segment retains both identities in its CRC-protected header.
       devices = headers.pluck("device_id").uniq
-      if @flight_import.device_id.blank? && devices.one? && devices.first && headers.all? { |header| header["flight_id"] }
+      if @flight_import.device_id.blank? && devices.one? && devices.first && headers.all? { |header| header["flight_id"] || header["segment_index"] }
         @flight_import.update!(device_id: devices.first)
       end
       recordings = headers.to_h do |header|
@@ -67,6 +67,18 @@ module ExoFdr
         @flight_import.update!(included_in_flights_at: @flight_import.included_in_flights_at || Time.current,
           details: @flight_import.details.to_h.merge("signal_flight_id" => flight_ids.first))
       end
+      if !@flight_import.target_flight_id && (matched = Signal::SegmentMatch.flight_id(@flight_import, headers))
+        @flight_import.update!(included_in_flights_at: @flight_import.included_in_flights_at || Time.current,
+          details: @flight_import.details.to_h.merge("signal_flight_id" => matched))
+        # One monotonic timeline across file rotations, including segments without GNSS.
+        if sources.many? && recordings.one?
+          sources.sort_by! { |source| source.fetch(:header).fetch("segment_index") }
+          @timeline = RecordingClock.new
+          sources.each { |source| source.fetch(:records).each { |record| @timeline.observe(record) } }
+          @combined_points = FlightImports::SampleBuffer.new
+          @combined_sensors = FlightImports::SampleBuffer.new
+        end
+      end
       # A phone checklist can identify a campaign flight without a Signal session.
       attach_campaign_recording(sources.first) if sources.one? && !@flight_import.target_flight_id
       set_aside = @flight_import.automatically_set_aside?
@@ -74,6 +86,10 @@ module ExoFdr
       sources.each.with_index(1) do |source, index|
         header = source.fetch(:header)
         files << import_file(source, recordings.fetch(header.fetch("boot_id")), index, set_aside:)
+      end
+      if @timeline && (!@combined_points.empty? || !@combined_sensors.empty?)
+        FlightImports::FlightWriter.new(flight_import: @flight_import, name: "ExoFDR", started_at: @timeline.started_at,
+          track_points: @combined_points, sensor_samples: @combined_sensors).call
       end
       @flight_import.update!(
         status: "imported",
@@ -85,6 +101,8 @@ module ExoFdr
         )
       )
     ensure
+      @combined_points&.close
+      @combined_sensors&.close
       sources&.each { |source| source.fetch(:records).close }
       @seen_sequences&.each_value(&:close)
     end
@@ -146,17 +164,17 @@ module ExoFdr
         @flight_import.update!(aircraft: resolution.aircraft)
       end
       unless set_aside
-        points = FlightImports::SampleBuffer.new
-        sensors = FlightImports::SampleBuffer.new
-        origin_us = clock.origin_us.to_i
+        points = @combined_points || FlightImports::SampleBuffer.new
+        sensors = @combined_sensors || FlightImports::SampleBuffer.new
+        origin_us = (@timeline || clock).origin_us.to_i
         records.each_slice(FlightImports::FlightWriter::INSERT_BATCH_SIZE) do |batch|
           unique = unreplayed_records(batch, recording)
           stats["duplicate_records"] += batch.size - unique.size
-          batch_points, batch_sensors = records_to_samples(unique, recording:, blob:, origin_us:, recording_started_at: started_at)
+          batch_points, batch_sensors = records_to_samples(unique, recording:, blob:, origin_us:, recording_started_at: (@timeline || clock).started_at)
           batch_points.each { |point| points << point }
           batch_sensors.each { |sample| sensors << sample }
         end
-        if !points.empty? || !sensors.empty?
+        if !@timeline && (!points.empty? || !sensors.empty?)
           FlightImports::FlightWriter.new(
             flight_import: @flight_import,
             name: [ "ExoFDR", started_at&.in_time_zone&.strftime("%Y-%m-%d %H:%M") || "session #{index}" ].join(" "),
@@ -172,8 +190,8 @@ module ExoFdr
         details["system_configuration"] = system.snapshot(at: started_at) if system
       end
     ensure
-      points&.close
-      sensors&.close
+      points&.close unless @combined_points
+      sensors&.close unless @combined_sensors
     end
 
     def recorder_key

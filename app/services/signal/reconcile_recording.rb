@@ -13,6 +13,14 @@ module Signal
 
         source = sources.first
         headers = Array(@import.details.to_h["files"]).filter_map { |file| file["header"] }
+        if headers.any? { |header| header["segment_index"] }
+          id = SegmentMatch.flight_id(@import, headers)
+          target = Flight.visible_to(@import.user).find_by(id:) if id
+          if target&.waiting_for_recording? && target.flight_import_id.nil?
+            Flights::MergeRecording.new(flight_import: @import, target_flight: target).call
+          end
+          return
+        end
         ids = headers.pluck("flight_id").uniq
         if ids.any?(&:present?)
           return unless ids.one? && headers.all? { |header| header["device_id"] == @import.device_id }
@@ -30,7 +38,8 @@ module Signal
         device_id = FdrIdentity::DeviceId.normalize(@import.device_id)
         return unless boot_ids.one? && FdrIdentity::DeviceId.valid?(device_id)
 
-        sessions = @import.user.signal_sessions.where(status: "completed").where.not(flight_id: nil)
+        sessions = SignalSession.where(flight_id: Flight.visible_to(@import.user).select(:id), status: "completed")
+          .where("station_metadata ->> 'recorder_device_id' = ?", device_id)
           .where("started_at < ? AND ended_at > ?", source.ended_at, source.started_at)
         matching_session_ids = Diagnostics.samples(sessions, type: "IMU_QUALITY").filter_map do |session_id, sample|
           readings = sample["readings"].to_h

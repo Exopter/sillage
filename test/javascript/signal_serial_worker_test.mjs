@@ -312,3 +312,15 @@ modulePayload[14] = 5; modulePayload[15] = 0
 await feed(mavlinkV2Frame({sequence: 93, messageId: 42002, payload: modulePayload, crcExtra: 30, componentId: 191}), "1000000003")
 assert.equal(frameMessages().at(-1).decoded.name, "unknown", "unsupported roles cannot populate a module")
 console.log("Signal module wire payload, identity and truncation tests passed")
+
+const seatQuality = new Uint8Array(63)
+seatQuality.set(qualityPayload)
+new DataView(seatQuality.buffer).setUint32(57, 123, true)
+for (const seatMode of [1, 2, 3, 4, 5, 6, 99]) {
+  seatQuality[62] = seatMode
+  await feed(mavlinkV2Frame({sequence: 100 + seatMode, messageId: 42000, payload: seatQuality, crcExtra: 212}), "901000000")
+  const decoded = frameMessages().at(-1).decoded
+  assert.equal(decoded.seatMode, seatMode === 99 ? undefined : seatMode)
+  assert.equal(decoded.fileIndex, seatMode === 99 ? undefined : 123)
+  assert.equal(decoded.trigger, undefined)
+}

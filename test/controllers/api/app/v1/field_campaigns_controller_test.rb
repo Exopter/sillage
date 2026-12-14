@@ -21,6 +21,37 @@ class Api::App::V1::FieldCampaignsControllerTest < ActionDispatch::IntegrationTe
     @flight_id = @flight.id
   end
 
+  test "Signal follows mobile signatures and closes without changing the operational milestones" do
+    @flight.update!(fdr: signal_recorder.assembly)
+    sign_in_as @pilot
+    get signal_path, as: :json
+    assert_nil response.parsed_body["flight_id"]
+    submit(@operator, kind: "checks", changes: [ item("flight_2") ])
+    assert_response :success
+    get signal_path, as: :json
+    assert_equal @flight.id, response.parsed_body.fetch("flight_id")
+    token = SecureRandom.uuid
+    post api_v1_signal_sessions_path, params: { device_id: signal_recorder.device_id, flight_id: @flight.id, token: }, as: :json
+    assert_response :created
+    stream = @flight.signal_sessions.sole
+    assert_equal "preparation", @flight.reload.status
+    assert_equal "in_flight", @flight.operational_status
+    submit(@operator, kind: "checks", changes: [ item("flight_7") ])
+    assert_response :success
+    assert_equal "completed", stream.reload.status
+    assert_equal "landed", @flight.reload.operational_status
+    get signal_path, as: :json
+    assert_nil response.parsed_body["flight_id"]
+    post batches_api_v1_signal_session_path(stream.uuid), params: { sequence: 0, device_id: signal_recorder.device_id, samples: [
+      { kind: "gps", recorded_at: 1.second.ago.iso8601, latitude: 44.2, longitude: 5.7 },
+      { kind: "gps", recorded_at: 1.minute.from_now.iso8601, latitude: 44.2, longitude: 5.7 }
+    ] }, headers: { "X-Signal-Gateway" => token }, as: :json
+    assert_response :success
+    assert_equal 1, @flight.reload.track_points.count
+    assert_equal 1, @flight.sample_count
+    assert_equal "landed", @flight.operational_status
+  end
+
   test "only assigned qualified crew see the ordered campaign and real flight" do
     get @path
     assert_response :unauthorized

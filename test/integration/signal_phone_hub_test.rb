@@ -5,18 +5,11 @@ class SignalPhoneHubTest < ActionDispatch::IntegrationTest
 
   setup { sign_in_as users(:julien) }
 
-  test "a phone opens Signal on the remote, with live telemetry second and the station setup one link away" do
+  test "a phone opens telemetry without a remote control" do
     get signal_path, headers: PHONE
     assert_response :success
-    assert_select ".signal-phone h1", "Tunnel session"
-    assert_select "a.signal-phone-primary[href='#{remote_path}']", text: /Open the remote/
-    assert_select ".signal-phone-secondary[aria-disabled='true']", text: /Nothing on air right now/
-    assert_select ".signal-phone-foot a[href=?]", signal_path(setup: 1, view: "home"), text: "Set up on this device"
-    assert_select ".signal-remote-qr", count: 0
-
-    get signal_path(setup: 1, view: "home"), headers: PHONE
-    assert_select ".signal-phone", count: 0
-    assert_select ".signal-root", count: 1
+    assert_select ".signal-root"
+    assert_select "a[href=?]", remote_path, count: 0
   end
 
   test "a computer keeps the station page" do
@@ -25,20 +18,12 @@ class SignalPhoneHubTest < ActionDispatch::IntegrationTest
     assert_select ".signal-root", count: 1
   end
 
-  test "a running flight is shown on the phone with the way back to the remote and to live telemetry" do
-    flight = users(:julien).flights.create!(status: "preparation", remote_start_requested_at: 1.minute.ago)
+  test "a running gateway opens in observer mode on a phone" do
+    flight = users(:julien).flights.create!(status: "live", fdr: signal_recorder.assembly)
+    create_signal_session(flight:, gateway_seen_at: Time.current)
     get signal_path, headers: PHONE
-    assert_select ".signal-phone-live", text: /Flight in progress/
-    assert_select ".signal-phone h1", flight.code
-    assert_select "a.signal-phone-primary", text: /Back to the remote/
-    assert_select ".signal-phone-secondary[aria-disabled='true']", count: 1
-
-    flight.update!(status: "live")
-    session = SignalSession.create!(user: users(:julien), flight:, uuid: SecureRandom.uuid, status: "live", started_at: Time.current)
-    get signal_path, headers: PHONE
-    assert_select "a.signal-phone-secondary[href='#{signal_path(session: session.uuid, watch: 1)}']", text: /Follow live telemetry/
-    get signal_path(session: session.uuid, watch: 1), headers: PHONE
-    assert_select ".signal-watch a.signal-watch-remote[href='#{remote_path}']", "Remote"
+    assert_select ".signal-watch h1", text: /#{flight.code}/
+    assert_select ".signal-watch button", count: 0
   end
 
   test "a read-only member keeps the session list on a phone" do

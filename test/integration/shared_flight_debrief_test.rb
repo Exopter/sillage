@@ -3,35 +3,34 @@ require "test_helper"
 class SharedFlightDebriefTest < ActionDispatch::IntegrationTest
   setup { sign_in_as_admin(users(:julien)) }
 
-  test "starts one flight and lets another device request a confirmed stop" do
-    assert_difference "Flight.count", 1 do
-      post api_v1_signal_sessions_path, params: { device_id: signal_recorder.device_id, uuid: SecureRandom.uuid }, as: :json
-      assert_response :created
+  test "only a matching gateway can upload and neither client can end a flight" do
+    flight = users(:julien).flights.create!(status: "live", fdr: signal_recorder.assembly)
+    token = SecureRandom.uuid
+    assert_no_difference "Flight.count" do
+      2.times do
+        post api_v1_signal_sessions_path, params: { device_id: signal_recorder.device_id, flight_id: flight.id, token: }, as: :json
+        assert_response :created
+      end
     end
-    uuid = response.parsed_body.fetch("uuid")
-    assert_no_difference "SignalSession.count" do
-      post api_v1_signal_sessions_path, params: { device_id: signal_recorder.device_id, uuid: SecureRandom.uuid }, as: :json
-      assert_equal uuid, response.parsed_body.fetch("uuid")
-    end
+    uuid = flight.signal_sessions.sole.uuid
     get signal_path(session: uuid, join: 1)
     assert_response :success
     assert_select "[data-controller=signal-watch]", count: 1
     flight = SignalSession.find_by!(uuid:).flight
     post flight_debriefs_path(flight), params: { device_id: signal_recorder.device_id, uuid: SecureRandom.uuid }, as: :json
     assert_response :conflict
-    token = SecureRandom.uuid
     post gateway_api_v1_signal_session_path(uuid), params: { token: }, as: :json
     assert_response :success
     post gateway_api_v1_signal_session_path(uuid), params: { token: SecureRandom.uuid }, as: :json
     assert_response :conflict
     post request_stop_api_v1_signal_session_path(uuid), as: :json
-    assert_response :success
+    assert_response :conflict
     assert_equal "live", SignalSession.find_by!(uuid:).status
     patch complete_api_v1_signal_session_path(uuid), params: { disposition: "save" }, as: :json
     assert_response :conflict
     patch complete_api_v1_signal_session_path(uuid), params: { disposition: "save" }, headers: { "X-Signal-Gateway" => token }, as: :json
-    assert_response :success
-    assert_equal "completed", SignalSession.find_by!(uuid:).status
+    assert_response :conflict
+    assert_equal "live", SignalSession.find_by!(uuid:).status
   end
 
   test "the recorder leaves once a debrief is saved and returns to delete or record it again" do
@@ -63,7 +62,7 @@ class SharedFlightDebriefTest < ActionDispatch::IntegrationTest
   end
 
   test "closing a disconnected flight retains late batches without reopening it" do
-    session = Signal::StartSession.new(device_id: signal_recorder.device_id, user: users(:julien)).call
+    session = create_signal_session(flight: users(:julien).flights.create!(status: "live"))
     post close_disconnected_api_v1_signal_session_path(session.uuid), as: :json
     assert_response :success
     assert_equal "completed", session.reload.status
@@ -74,8 +73,7 @@ class SharedFlightDebriefTest < ActionDispatch::IntegrationTest
     assert_equal 1, session.signal_batches.count
     assert_not_equal "live", session.flight.reload.status
     post api_v1_signal_sessions_path, params: { device_id: signal_recorder.device_id, uuid: SecureRandom.uuid }, as: :json
-    assert_response :created
-    assert_not_equal session.uuid, response.parsed_body.fetch("uuid")
+    assert_response :unprocessable_entity
   end
 
   test "legacy unassigned sessions can be joined and explicitly closed" do

@@ -127,7 +127,7 @@ class ReadOnlyAccessTest < ActionDispatch::IntegrationTest
     get signal_path(view: "home")
     assert_response :success
     assert_select ".sillage-room-nav a[href='#{signal_path}']"
-    assert_select "button", text: "Start flight"
+    assert_select "button", text: "Start flight", count: 0
   end
 
   test "direct URLs cannot open admin rooms or write forms" do
@@ -317,7 +317,7 @@ class ReadOnlyAccessTest < ActionDispatch::IntegrationTest
     assert_response :redirect
     assert_equal "Administrator update", @flight.reload.description
     get signal_path(view: "home")
-    assert_select "button", text: "Start flight"
+    assert_select "button", text: "Start flight", count: 0
     assert_select "#sillage-fdr-connectivity"
   end
 

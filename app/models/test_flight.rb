@@ -79,7 +79,14 @@ class TestFlight < ApplicationRecord
   # that already received data is never touched.
   def sync_flight!(user)
     self.flight ||= build_operation_flight(user)
-    return if flight.flight_import_id || flight.signal_sessions.exists? || !flight.status.in?(%w[preparation waiting_for_recording completed])
+    if flight.persisted? && flight.signal_sessions.exists?
+      current = state
+      if current.ended? || current.phase >= LAST_PHASE
+        SignalSession.finish_telemetry!(flight, current.ended_at || current.phase_starts[LAST_PHASE] || Time.current)
+      end
+      return
+    end
+    return if flight.flight_import_id || !flight.status.in?(%w[preparation waiting_for_recording completed])
 
     current = state
     status = if !current.ended? then "preparation"

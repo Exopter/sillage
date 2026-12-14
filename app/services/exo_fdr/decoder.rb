@@ -173,8 +173,12 @@ module ExoFdr
 
       device_id = "ECU-#{mac}" if mac != "000000000000" && mac.match?(/\A[0-9A-F]{12}\z/)
       flight_id = firmware.byteslice(20, 4).unpack1("V") if firmware.byteslice(0, 18).include?("\0") && firmware.byteslice(18, 2) == "FL"
+      segment = firmware.byteslice(20, 4).unpack1("V") if firmware.byteslice(0, 18).include?("\0") && firmware.byteslice(18, 2) == "SG"
       { "format_version" => version, "boot_id" => boot_id,
-        "boot_monotonic_us" => boot_us, "firmware" => decode_string(firmware), "device_id" => device_id }.tap { |header| header["flight_id"] = flight_id if flight_id&.positive? }
+        "boot_monotonic_us" => boot_us, "firmware" => decode_string(firmware), "device_id" => device_id }.tap do |header|
+          header["flight_id"] = flight_id if flight_id&.positive?
+          header["segment_index"] = segment if segment&.positive?
+        end
     end
 
     # Returns the records an envelope or a clock exchange makes ready, in Seat time.
