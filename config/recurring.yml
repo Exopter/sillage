@@ -30,3 +30,6 @@ production:
   sync_tunnel_media:
     class: TunnelMediaSyncJob
     schedule: every hour at minute 20
+  archive_flight_weather:
+    class: FlightWeatherJob
+    schedule: every 5 minutes

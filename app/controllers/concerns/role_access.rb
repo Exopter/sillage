@@ -15,6 +15,7 @@ module RoleAccess
   # flight to the ones visible to the user. Standalone recordings, Signal, hardware and selections of
   # several flights require operations access.
   FLIGHT_ACTIONS = {
+    "flight_weathers" => %w[show edit update],
     "flights" => %w[new create edit update destroy],
     "flight_imports" => %w[new create],
     "flight_comments" => %w[create edit update destroy],

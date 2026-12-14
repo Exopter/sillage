@@ -39,6 +39,7 @@ class Flight < ApplicationRecord
   has_many :sensor_samples, dependent: :delete_all, inverse_of: :flight
   has_many :signal_sessions, dependent: :restrict_with_error
   has_many :operator_events, dependent: :delete_all
+  has_one :flight_weather
   has_many :flight_debriefs, dependent: :destroy
   has_one :saved_debrief, -> { where.not(status: "recording").select(:id, :flight_id) }, class_name: "FlightDebrief"
   has_many :comments, class_name: "FlightComment", dependent: :destroy, inverse_of: :flight

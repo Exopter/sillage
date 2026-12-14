@@ -125,6 +125,26 @@ class FlightWeatherFlowTest < ActionDispatch::IntegrationTest
     search.define_method(:call, original)
   end
 
+  test "a landed checklist replaces the forecast and dates the observation by ascent" do
+    @campaign.update!(latitude: 46.14, longitude: 6.41, place_name: "Marnaz")
+    flight = plan(Date.current, "06:00")
+    %w[flight_2 flight_7].each do |list|
+      @campaign.checks.create!(flight:, list:, day: Date.current, item_key: @campaign.checklist.phase(list)["items"].first["id"],
+        signer_name: "Pilot", signed_at: list == "flight_2" ? 20.minutes.ago : Time.current)
+    end
+    provider = Object.new
+    provider.define_singleton_method(:fetch) do |latitude:, longitude:, at:|
+      { "values" => { "temperature" => "4" }, "sources" => [ { "station" => "Local", "at" => at.iso8601,
+        "distance_km" => 5, "values" => { "temperature" => "4" } } ] }
+    end
+    weather = Weather::Archive.new(flight.reload).capture(provider:)
+    assert_equal 20.minutes.ago, Time.iso8601(weather.observation["reference_at"])
+    get preview_flights_path(id: flight.id)
+    assert_select "a", "Edit weather"
+    assert_select "dd", "4 °C"
+    assert_select ".flight-weather[aria-label^=Forecast]", count: 0
+  end
+
   private
 
   def plan(day, time = nil)

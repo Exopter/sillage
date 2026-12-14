@@ -398,6 +398,7 @@
 
     <div class="flight-record-panel" id="pilot-log" data-section-tabs-target="panel" hidden>
       <div class="flight-instrument-panel flight-record-log">
+        <%= render "flight_weathers/panel", flight: @flight, weather: @flight.flight_weather || @flight.build_flight_weather if Weather::Archive.new(@flight).eligible? %>
         <%= render "flight_comments/comments", flight: @flight %>
       </div>
     </div>

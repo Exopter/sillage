@@ -1,0 +1,75 @@
+<%# locals: (flight:, weather:, editing: false, input: weather.values) %>
+<%= turbo_frame_tag dom_id(flight, :weather), class: "exds-comments exds-browser-editor-section", role: "region", aria: { label: "Flight weather" } do %>
+  <% report = weather.observation %>
+  <% action = weather.persisted? ? "Edit weather" : "Add weather" %>
+  <div class="exds-browser-preview-heading">
+    <h3><%= editing ? action : "Flight weather" %></h3>
+    <% if !editing && can_manage_flight?(flight) %>
+      <%= link_to action, edit_flight_weather_path(flight), class: "exds-btn exds-btn--secondary" %>
+    <% end %>
+  </div>
+  <% if editing %>
+    <%= form_with scope: :weather, url: flight_weather_path(flight), method: :patch, class: "exds-browser-form" do |form| %>
+      <%= hidden_field_tag :version, weather.cache_key_with_version, id: nil %>
+      <% if weather.errors.any? %><p role="alert" class="workspace-errors"><%= weather.errors.full_messages.to_sentence %></p><% end %>
+      <% if report.present? %><p class="flight-weather-source">The original station report will be kept.</p><% end %>
+      <div class="exds-browser-form-grid">
+        <% FlightWeather::FIELDS.each do |key, (label, unit)| %>
+          <% limits = FlightWeather::LIMITS[key] %>
+          <label class="exds-browser-field <%= 'is-wide' unless unit %>">
+            <span><%= [label, unit].compact.join(" · ") %></span>
+            <% if key == "note" %>
+              <%= form.text_area key, value: input[key], maxlength: 500, rows: 2 %>
+            <% elsif limits && !key.in?(%w[direction visibility]) %>
+              <%= form.number_field key, value: input[key], min: limits.min, max: limits.max, step: "any" %>
+            <% else %>
+              <%= form.text_field key, value: input[key], maxlength: 60, placeholder: { "direction" => "0 to 360 or VRB", "visibility" => "e.g. 10+" }[key] %>
+            <% end %>
+          </label>
+        <% end %>
+      </div>
+      <div class="exds-browser-form-actions">
+        <%= link_to "Cancel", flight_weather_path(flight), class: "exds-btn exds-btn--secondary" %>
+        <%= form.submit "Save weather", class: "exds-btn exds-btn--primary" %>
+      </div>
+    <% end %>
+  <% elsif weather.new_record? %>
+    <p class="exds-comments-empty">No observation available.</p>
+  <% else %>
+    <% changes = weather.revisions.last&.fetch("changes") || {} %>
+    <div class="flight-weather">
+      <span class="flight-weather-icon"><%= sillage_icon "cloud-sun", size: 24 %></span>
+      <span class="flight-weather-sky">
+        <strong><%= input["sky"] || "Ground conditions" %><%= " · edited" if report.present? && changes.key?("sky") %></strong>
+        <small><% if report.present? %>Observed · <%= local_time Time.iso8601(report["sources"].first["at"]), :clock %><% else %>Manual entry<% end %></small>
+      </span>
+      <dl>
+        <% FlightWeather::FIELDS.each do |key, (label, unit)| %>
+          <% next unless unit && (input[key] || changes.key?(key)) %>
+          <div><dt><%= label %><%= " · edited" if report.present? && changes.key?(key) %></dt>
+            <dd><%= input[key] ? [input[key], (unit unless input[key] == "VRB")].compact.join(key == "direction" ? "" : " ") : "–" %></dd></div>
+        <% end %>
+      </dl>
+    </div>
+    <% if input["note"] %><p class="flight-weather-source"><%= input["note"] %></p><% end %>
+    <% if report.present? %>
+      <p class="flight-weather-source"><%= report["location"] %> · <%= report["reference"] %> · <%= local_time Time.iso8601(report["reference_at"]) %></p>
+      <% report["sources"].each do |source| %>
+        <details class="flight-weather-source">
+          <summary><%= source["station"] %> · <%= source["distance_km"] %> km · <%= (source["fields"] || source["values"].keys).map { |key| FlightWeather::FIELDS.fetch(key).first }.join(", ") %></summary>
+          <p><%= source["provider"] %> <%= source["id"] %> · <%= local_time Time.iso8601(source["at"]) %><% if source["altitude"] %> · <%= source["altitude"] %> m<% end %></p>
+          <p><%= source["raw"] || source["values"].map { |key, value| label, unit = FlightWeather::FIELDS.fetch(key); "#{label} #{value} #{unit}" }.join(" · ") %></p>
+        </details>
+      <% end %>
+    <% end %>
+    <% if weather.revisions.any? %>
+      <% authors = User.where(id: weather.revisions.pluck("author_id")).index_by(&:id) %>
+      <details class="flight-weather-source"><summary>Weather edits (<%= weather.revisions.size %>)</summary>
+        <% weather.revisions.reverse_each do |revision| %>
+          <p><%= authors[revision["author_id"]]&.full_name.presence || "Crew member" %> · <%= local_time Time.iso8601(revision["at"]) %><br>
+          <%= revision["changes"].map { |key, value| "#{FlightWeather::FIELDS.fetch(key).first}: #{value || 'cleared'}" }.join(" · ").presence || "Original restored" %></p>
+        <% end %>
+      </details>
+    <% end %>
+  <% end %>
+<% end %>

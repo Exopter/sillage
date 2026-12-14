@@ -1,6 +1,8 @@
 <%# locals: (flight:, credit: false) %>
 <%# The sky expected for a planned flight. Values stay neutral: no flight limit is judged here. %>
-<% if forecastable?(flight) %>
+<% if credit && Weather::Archive.new(flight).eligible? %>
+  <%= render "flight_weathers/panel", flight:, weather: flight.flight_weather || flight.build_flight_weather %>
+<% elsif forecastable?(flight) %>
   <% operation = flight.flight_operation %>
   <% outlook = Weather::Outlook.for(flight, operation.forecast, operation.zone) %>
   <% if outlook %>
