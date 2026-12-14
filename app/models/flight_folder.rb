@@ -19,6 +19,7 @@ class FlightFolder < ApplicationRecord
 
     added = FlightFolderMembership.where(user_id: user.id).select(:flight_folder_id)
     scope = where(user_id: user.id).or(where(visibility: %w[shared club], id: added))
+    scope = scope.or(where(flight_operation_id: onboard_assignments(user).select(:flight_operation_id)))
     scope = scope.or(where(visibility: "public")) if user.sees_public_flights?
     user.member? || user.admin? ? scope.or(where(visibility: "club")) : scope
   }
@@ -26,13 +27,21 @@ class FlightFolder < ApplicationRecord
     user ? where(user_id: user.id).or(where(visibility: %w[public shared club], id: FlightFolderMembership.where(user_id: user.id).select(:flight_folder_id))) : none
   }
 
+  # Assignment grants access to the campaign folder without making the engineer a folder manager.
+  def self.onboard_assignments(person)
+    return FlightOperationCrewMember.none unless FlightOperationCrewMember.eligible?(person, "onboardSystems")
+
+    FlightOperationCrewMember.where(user: person, role: "onboardSystems")
+  end
+
   def owned_by?(person)
     person.present? && user_id == person.id
   end
 
   def visible_to?(person)
     person.present? && (owned_by?(person) || (visibility == "public" && person.sees_public_flights?) || (visibility == "shared" && member?(person)) ||
-      (visibility == "club" && (person.member? || person.admin? || member?(person))))
+      (visibility == "club" && (person.member? || person.admin? || member?(person))) ||
+      (flight_operation_id.present? && self.class.onboard_assignments(person).exists?(flight_operation_id:)))
   end
 
   # The creator and the members added to a folder rename, recolor, share and delete it. Viewing a

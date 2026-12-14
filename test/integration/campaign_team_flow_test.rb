@@ -17,6 +17,49 @@ class CampaignTeamFlowTest < ActionDispatch::IntegrationTest
     @flight = @operator.flights.create!(flight_operation: @campaign, status: "preparation", description: "Private note")
   end
 
+  test "the qualified onboard engineer can open only their assigned campaign folder without managing it" do
+    engineer = @follower
+    engineer.update!(role: "operator")
+    certification = engineer.user_certifications.create!(code: "onboard_systems_engineer", granted_by: users(:julien))
+    folder = @campaign.flight_folder
+    @flight.update!(folder:)
+    unfiled = @operator.flights.create!(flight_operation: @campaign, status: "preparation")
+    sign_in_as engineer
+
+    get flights_path(folder: folder.id)
+    assert_response :not_found
+    assignment = @campaign.crew_members.create!(role: "onboardSystems", name: engineer.full_name)
+    assert folder.visible_to?(engineer)
+    assert_not folder.manageable_by?(engineer)
+    assert_not FlightFolder.contributable_to(engineer).exists?(folder.id)
+    assert_empty folder.memberships
+    get flight_operation_path(@campaign)
+    assert_select "#flights a[aria-label='Open folder'][href=?]", flights_path(folder: folder.id)
+    assert_select "#flights a[href=?]", flight_path(@flight)
+    get flights_path(folder: folder.id)
+    assert_response :success
+    assert_select "input[name='entries[]'][value=?]", "flight:#{@flight.id}"
+    assert_select "a[href=?]", edit_flight_folder_path(folder), count: 0
+    get flight_path(@flight)
+    assert_response :success
+    get flight_path(unfiled)
+    assert_response :not_found
+    get flights_path(folder: @other.flight_folder.id)
+    assert_response :not_found
+    patch flight_folder_path(folder), params: { flight_folder: { visibility: "public" } }
+    assert_response :not_found
+
+    assignment.destroy!
+    get flights_path(folder: folder.id)
+    assert_response :not_found
+    @campaign.crew_members.create!(role: "onboardSystems", name: engineer.full_name)
+    certification.revoke!(users(:julien))
+    get flight_operation_path(@campaign)
+    assert_select "#flights a[aria-label='Open folder']", count: 0
+    get flight_path(@flight)
+    assert_response :not_found
+  end
+
   test "an operator searches by name, saves the team and removes it" do
     sign_in_as @operator
     get team_search_flight_operation_path(@campaign), params: { q: "elias oka" }
