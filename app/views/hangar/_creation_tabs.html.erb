@@ -1,0 +1,5 @@
+<nav class="hangar-view-switch" aria-label="Kind of item">
+  <%= link_to "Part", new_hangar_part_path, aria: { current: ("true" if current == :part) } %>
+  <%= link_to "Assembly", new_hangar_assembly_path, aria: { current: ("true" if current == :assembly) } %>
+  <%= link_to "ExoFDR", new_hangar_assembly_path(fdr: 1), aria: { current: ("true" if current == :fdr) } %>
+</nav>

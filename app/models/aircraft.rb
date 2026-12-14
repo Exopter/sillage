@@ -1,4 +1,6 @@
 class Aircraft < ApplicationRecord
+  TYPES = %w[Exowing Parachute Wingsuit Airplane Other].freeze
+
   has_many :wing_releases, dependent: :restrict_with_error
   has_many :wing_returns, dependent: :restrict_with_error
   has_many :installations, dependent: :restrict_with_error
@@ -8,29 +10,27 @@ class Aircraft < ApplicationRecord
 
   normalizes :registration, with: ->(value) { value.to_s.strip.upcase }
 
+  validates :aircraft_type, inclusion: { in: TYPES }
+  validate :preserve_campaign_type, on: :update
   validates :registration, :name, presence: true
   validates :registration, uniqueness: true
 
   scope :active, -> { where(active: true) }
-  scope :with_exowing, -> {
-    where(id: Installation.active.where(installable_type: "Assembly",
-      installable_id: Assembly.where(assembly_type: "Exowing").select(:id)).select(:aircraft_id))
-  }
+  scope :with_exowing, -> { where(aircraft_type: "Exowing") }
   scope :ordered, -> { order(:registration) }
 
   # The ExoFDR an aircraft carries is the recorder of its flights; the latest installation wins.
   def self.installed_fdr_names
-    Installation.active.where(installable_type: "Assembly", installable_id: Assembly.where(assembly_type: "ExoFDR").select(:id))
+    Installation.active.where(installable_type: "Assembly", installable_id: Assembly.recorders.select(:id))
       .recent.includes(:installable).each_with_object({}) { |installation, names| names[installation.aircraft_id.to_s] ||= installation.installable.display_name }
   end
 
-  def exowing?(at: nil)
-    history = at ? installations.covering(at) : installations.active
-    history.where(installable: Assembly.where(assembly_type: "Exowing")).exists?
+  def exowing?
+    aircraft_type == "Exowing"
   end
 
   def releasable?
-    active? && exowing?
+    active? && exowing? && installed_assemblies.where(fdr_functional_configuration_id: nil).exists?
   end
 
   def installed_assemblies
@@ -56,6 +56,7 @@ class Aircraft < ApplicationRecord
 
   def displayed_serviceability
     return "unavailable" unless active?
+    return "in_maintenance" unless releasable?
 
     release = wing_releases.order(released_at: :desc, id: :desc).first
     return "serviceable" if release&.flight_operation&.current_release(installed: self)
@@ -66,12 +67,12 @@ class Aircraft < ApplicationRecord
   end
 
   def installed_fdr
-    Assembly.where(assembly_type: "ExoFDR").joins(:installations).merge(installations.active.recent).first
+    Assembly.recorders.joins(:installations).merge(installations.active.recent).first
   end
 
   # The board of the onboard Display, anywhere in the assemblies the aircraft carries.
   def installed_display
-    installed_assemblies.where(assembly_type: "ExoFDR", fdr_component_type: "DISPLAY").order(id: :desc).filter_map(&:embedded_controller).first
+    installed_assemblies.recorders.where(fdr_component_type: "DISPLAY").order(id: :desc).filter_map(&:embedded_controller).first
   end
 
   def display_name
@@ -85,7 +86,7 @@ class Aircraft < ApplicationRecord
   def configuration_snapshot(at: nil)
     recorded_installations = at ? installations.covering(at).includes(:installable) : active_installations
     {
-      "aircraft" => { "registration" => registration, "name" => name },
+      "aircraft" => { "registration" => registration, "name" => name, "aircraft_type" => aircraft_type },
       "effective_at" => at&.iso8601,
       "history_limitations" => at ? [ "Aircraft and asset metadata reflect the time of capture." ] : [],
       "installations" => recorded_installations.map do |installation|
@@ -108,5 +109,14 @@ class Aircraft < ApplicationRecord
       blockers << "installation history" if installations.exists?
       blockers << "flight operations" if flight_operations.exists?
     end
+  end
+
+  private
+
+  def preserve_campaign_type
+    return unless will_save_change_to_aircraft_type? && aircraft_type_in_database == "Exowing"
+    return unless flight_operations.exists? || wing_releases.exists? || wing_returns.exists?
+
+    errors.add(:aircraft_type, "cannot change while campaign or service records exist")
   end
 end

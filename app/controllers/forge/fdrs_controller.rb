@@ -39,7 +39,7 @@ module Forge
           @assembly = if params[:assembly_id].present?
             Assembly.find(params[:assembly_id])
           else
-            Assembly.create!(assembly_type: "ExoFDR", fdr_functional_configuration_id: params.require(:configuration_id),
+            Assembly.create!(fdr_functional_configuration_id: params.require(:configuration_id),
               assembly_method: params[:assembly_method], fdr_component_type: params[:fdr_component_type])
           end
           FdrIdentity::BindBoard.new(assembly: @assembly, controller: @fdr, actor: Current.user).call

@@ -2,7 +2,7 @@
 <%= render "hangar/tabs" %>
 <div class="workspace-form-page">
   <header class="workspace-header"><div><h2>Add to inventory</h2></div>
-    <nav class="hangar-view-switch" aria-label="Kind of item"><%= link_to "Part", new_hangar_part_path, aria: { current: "true" } %><%= link_to "Assembly", new_hangar_assembly_path %></nav>
+    <%= render "hangar/creation_tabs", current: :part %>
   </header>
   <section class="workspace-panel workspace-form-panel"><%= render "form", part: @part %></section>
 </div>

@@ -10,7 +10,7 @@ class WingReturn < ApplicationRecord
     return if exists?(flight_id: flight.id)
 
     aircraft = flight.aircraft
-    return unless aircraft&.exowing?(at: flight.started_at || at)
+    return unless aircraft&.exowing?
 
     aircraft.with_lock do
       next if exists?(flight_id: flight.id)

@@ -16,7 +16,7 @@ module Signal
           Assembly.not_retired.connectable_fdrs.find(@assembly_id)
         else
           raise InvalidAssignment, "Select a physical FDR assembly type." if @component_type.in?(%w[SYSTEMS PACK])
-          Assembly.create!(assembly_type: "ExoFDR", fdr_functional_configuration_id: @configuration_id,
+          Assembly.create!(fdr_functional_configuration_id: @configuration_id,
             assembly_method: @assembly_method, fdr_component_type: @component_type.presence)
         end
         assembly.lock!

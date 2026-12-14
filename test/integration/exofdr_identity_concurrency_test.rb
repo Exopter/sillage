@@ -27,7 +27,7 @@ class ExofdrIdentityConcurrencyTest < ActiveSupport::TestCase
         ActiveRecord::Base.connection_pool.with_connection do
           ready << true
           start.pop
-          Assembly.create!(assembly_type: "ExoFDR", fdr_functional_configuration_id: configuration_id, fdr_component_type: "SEAT").serial_number
+          Assembly.create!(fdr_functional_configuration_id: configuration_id, fdr_component_type: "SEAT").serial_number
         end
       end
     end
@@ -45,7 +45,7 @@ class ExofdrIdentityConcurrencyTest < ActiveSupport::TestCase
     @threads = [ Thread.new do
       ActiveRecord::Base.connection_pool.with_connection do
         Assembly.transaction do
-          Assembly.create!(assembly_type: "ExoFDR", fdr_functional_configuration_id: configuration_id, fdr_component_type: "SEAT")
+          Assembly.create!(fdr_functional_configuration_id: configuration_id, fdr_component_type: "SEAT")
           issued << true
           release.pop
         end
@@ -69,8 +69,8 @@ class ExofdrIdentityConcurrencyTest < ActiveSupport::TestCase
   end
 
   test "simultaneous attachments keep one module per role and one matching history row" do
-    system = Assembly.create!(assembly_type: "ExoFDR", fdr_functional_configuration: @configuration, fdr_component_type: "SYSTEMS")
-    modules = 2.times.map { Assembly.create!(assembly_type: "ExoFDR", fdr_functional_configuration: @configuration, fdr_component_type: "SEAT") }
+    system = Assembly.create!(fdr_functional_configuration: @configuration, fdr_component_type: "SYSTEMS")
+    modules = 2.times.map { Assembly.create!(fdr_functional_configuration: @configuration, fdr_component_type: "SEAT") }
     ready = Queue.new
     start = Queue.new
     @threads = modules.map do |mod|

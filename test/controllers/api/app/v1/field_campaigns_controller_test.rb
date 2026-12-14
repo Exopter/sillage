@@ -9,8 +9,8 @@ class Api::App::V1::FieldCampaignsControllerTest < ActionDispatch::IntegrationTe
     @pilot.update!(role: "admin", first_name: "Field", last_name: "Pilot")
     @pilot.user_certifications.create!(code: "test_pilot", granted_by: @pilot)
     @operator.user_certifications.create!(code: "operator", granted_by: @pilot)
-    aircraft = aircraft(:exowing)
-    aircraft.installations.create!(installable: Assembly.create!(name: "Wing", assembly_type: "Exowing", serviceability_state: "serviceable"), installed_at: Time.current)
+    aircraft = campaign_aircraft
+    aircraft.installations.create!(installable: Assembly.create!(name: "Wing", serviceability_state: "serviceable"), installed_at: Time.current)
     version = ChecklistVersion.create!(phases: ExowingChecklist.phases("v07"), version_label: "V0.7", published_at: Time.current)
     @campaign = FlightOperation.create!(name: "Campaign", location: "Test", aircraft:, starts_on: Date.current,
       ends_on: Date.tomorrow, mothership: "Carrier", created_by: @pilot, checklist_version: version)
@@ -116,7 +116,7 @@ class Api::App::V1::FieldCampaignsControllerTest < ActionDispatch::IntegrationTe
     get @path, headers: auth(engineer)
     wing = response.parsed_body.fetch("wing")
     assert_equal @campaign.aircraft.display_name, wing.fetch("name")
-    equipment = Assembly.create!(name: "Pilot equipment", assembly_type: "Exowing", serviceability_state: "serviceable")
+    equipment = Assembly.create!(name: "Pilot equipment", serviceability_state: "serviceable")
     @campaign.aircraft.installations.create!(installable: equipment, installed_at: Time.current)
     submit(engineer, kind: "release", wingRevision: wing.fetch("revision"))
     assert_response :conflict

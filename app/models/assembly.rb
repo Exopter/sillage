@@ -2,7 +2,6 @@ class Assembly < ApplicationRecord
   include AssetIdentifiable
 
   EXOFDR_SERIAL_PATTERN = /\AEXOFDR-(?:LITE-V1|V(?:\d+-(?:PERF|PCB)|(?:[2-9]|[1-9]\d+)-(?:SYSTEMS|SEAT|CENTRAL|AIRSPEED|DISPLAY|PACK|LITE)))-\d{2,}\z/
-  ASSEMBLY_TYPES = [ "ExoFDR", "Parachute", "Exowing" ].freeze
   ASSEMBLY_METHODS = { "PERF" => "Perfboard", "PCB" => "PCB" }.freeze
   FDR_COMPONENT_TYPES = { "SYSTEMS" => "Systems", "SEAT" => "Seat", "CENTRAL" => "Central", "AIRSPEED" => "AirSpeed", "DISPLAY" => "Display", "PACK" => "Battery Pack", "LITE" => "ExoFDR Lite V1" }.freeze
   FDR_MODULE_TYPES = %w[SEAT CENTRAL AIRSPEED DISPLAY PACK].freeze
@@ -34,8 +33,7 @@ class Assembly < ApplicationRecord
   before_destroy :prevent_deletion_with_references, prepend: true
 
   validates :name, presence: true, unless: :controlled_fdr?
-  # Nil identifies pre-existing generic equipment, never offered for new Hangar assemblies.
-  validates :assembly_type, inclusion: { in: ASSEMBLY_TYPES }, allow_nil: true
+  validates :assembly_method, absence: true, unless: :controlled_fdr?
   validates :fdr_functional_configuration, presence: true, if: :controlled_fdr?
   validates :assembly_method, inclusion: { in: ASSEMBLY_METHODS.keys }, if: -> { controlled_fdr? && !fdr_system? }
   validates :internal_number, uniqueness: true, allow_nil: true
@@ -44,7 +42,7 @@ class Assembly < ApplicationRecord
   validates :serial_number, format: { with: EXOFDR_SERIAL_PATTERN }, allow_blank: true, if: :controlled_fdr?
   validates :serial_number, presence: true, if: :controlled_fdr?, on: :update
   validates :serial_number, length: { maximum: 29 }, allow_blank: true, if: :controlled_fdr?
-  validates :serviceability_state, inclusion: { in: SERVICEABILITY_STATES }
+  validates :serviceability_state, inclusion: { in: ->(assembly) { assembly.serviceability_options } }
   validates :imu_mount_profile, inclusion: { in: Imu::Mount::LABELS.keys }
   validate :exofdr_serial_number_is_generated, on: :create
   validate :serial_number_is_immutable, on: :update
@@ -52,8 +50,8 @@ class Assembly < ApplicationRecord
   validate :retirement_requires_detachment
   validate :parent_does_not_create_cycle
   validate :parent_does_not_conflict_with_aircraft_installation
-  validate :serviceable_assembly_has_controlled_identity
 
+  scope :recorders, -> { where.not(fdr_functional_configuration_id: nil) }
   scope :roots, -> { where(parent_id: nil) }
   scope :not_retired, -> { where.not(serviceability_state: "retired") }
   scope :ordered, -> { order(:internal_number) }
@@ -75,7 +73,6 @@ class Assembly < ApplicationRecord
       "name" => name,
       "serial_number" => serial_number,
       "serviceability_state" => serviceability_state,
-      "assembly_type" => assembly_type,
       "functional_configuration" => fdr_functional_configuration&.snapshot,
       "assembly_method" => assembly_method,
       "imu_mount_profile" => imu_mount_profile_at(at),
@@ -178,12 +175,8 @@ class Assembly < ApplicationRecord
     controlled_fdr? ? display_name : "#{name} · #{identity_label}"
   end
 
-  def wing?
-    assembly_type == "Exowing"
-  end
-
   def serviceability_options
-    SERVICEABILITY_STATES.reject { |state| state == "in_maintenance" && !wing? }
+    serviceability_state_in_database == "in_maintenance" ? SERVICEABILITY_STATES : SERVICEABILITY_STATES.excluding("in_maintenance")
   end
 
   def displayed_serviceability
@@ -203,7 +196,7 @@ class Assembly < ApplicationRecord
   end
 
   def controlled_fdr?
-    assembly_type == "ExoFDR"
+    fdr_functional_configuration_id.present?
   end
 
   def snapshot_part_numbers
@@ -276,7 +269,7 @@ class Assembly < ApplicationRecord
   end
 
   def configuration_is_immutable
-    %w[assembly_type fdr_functional_configuration_id assembly_method fdr_component_type].each do |attribute|
+    %w[fdr_functional_configuration_id assembly_method fdr_component_type].each do |attribute|
       errors.add(attribute, "cannot be changed; retire this assembly and create a new one") if will_save_change_to_attribute?(attribute)
     end
     errors.add(:name, "is the generated serial number and cannot be changed") if controlled_fdr? && will_save_change_to_name?
@@ -316,14 +309,5 @@ class Assembly < ApplicationRecord
     return unless parent_id.present? && installations.active.exists?
 
     errors.add(:parent, "cannot be set while the assembly is installed on an aircraft")
-  end
-
-  def serviceable_assembly_has_controlled_identity
-    if serviceability_state == "in_maintenance" && !wing?
-      errors.add(:serviceability_state, "is reserved for Exowing maintenance")
-    end
-    return unless serviceability_state == "serviceable"
-
-    errors.add(:assembly_type, "must be selected before the assembly is serviceable") unless assembly_type.in?(ASSEMBLY_TYPES)
   end
 end

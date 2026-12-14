@@ -331,7 +331,7 @@ class FlightOperation < ApplicationRecord
 
   def validate_plan
     if (new_record? || will_save_change_to_aircraft_id?) && aircraft && !Aircraft.active.with_exowing.exists?(aircraft.id)
-      errors.add(:aircraft, "must have an Exowing installed in Hangar")
+      errors.add(:aircraft, "must be registered as an Exowing in Hangar")
     end
     return if new_record? || !flights.exists?
 

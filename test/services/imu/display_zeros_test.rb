@@ -9,11 +9,11 @@ class Imu::DisplayZerosTest < ActionDispatch::IntegrationTest
     @operator.update!(role: "operator", first_name: "Olga", last_name: "Perez", invitation_accepted_at: Time.current)
     @operator.user_certifications.create!(code: "operator", granted_by: users(:julien))
     configuration = create_fdr_functional_configuration(version: 2)
-    @system = Assembly.create!(assembly_type: "ExoFDR", fdr_component_type: "SYSTEMS", fdr_functional_configuration: configuration)
+    @system = Assembly.create!(fdr_component_type: "SYSTEMS", fdr_functional_configuration: configuration)
     display, @central, @seat = %w[DISPLAY CENTRAL SEAT].map do |type|
-      Assembly.create!(assembly_type: "ExoFDR", fdr_component_type: type, fdr_functional_configuration: configuration, parent: @system)
+      Assembly.create!(fdr_component_type: type, fdr_functional_configuration: configuration, parent: @system)
     end
-    aircraft(:exowing).installations.create!(installable: Assembly.create!(name: "Wing", assembly_type: "Exowing"), installed_at: 2.hours.ago)
+    campaign_aircraft.installations.create!(installable: Assembly.create!(name: "Wing"), installed_at: 2.hours.ago)
     aircraft(:exowing).installations.create!(installable: @system, installed_at: 1.hour.ago)
     @board = EmbeddedController.create!(device_id: "ECU-112233445566")
     display.fdr_board_installations.create!(embedded_controller: @board, installed_at: 1.hour.ago)

@@ -3,14 +3,20 @@ require Rails.root.join("db/migrate/20261111180000_rename_fdr_main_to_seat")
 require Rails.root.join("db/migrate/20261116120000_restore_fdr_seat_identities")
 
 class FdrSeatMigrationTest < ActiveSupport::TestCase
+  teardown { ActiveRecord::Base.connection.clear_cache! }
+
   test "renaming preserves board bindings and membership while advancing the Seat sequence" do
     configuration = create_fdr_functional_configuration(version: 765432)
-    system = Assembly.create!(assembly_type: "ExoFDR", fdr_functional_configuration: configuration, fdr_component_type: "SYSTEMS")
-    seat = Assembly.create!(assembly_type: "ExoFDR", fdr_functional_configuration: configuration, fdr_component_type: "SEAT", parent: system)
+    system = Assembly.create!(fdr_functional_configuration: configuration, fdr_component_type: "SYSTEMS")
+    seat = Assembly.create!(fdr_functional_configuration: configuration, fdr_component_type: "SEAT", parent: system)
     board = EmbeddedController.create!(device_id: "ECU-441BF685BEC8")
     FdrIdentity::BindBoard.new(assembly: seat, controller: board).call
     membership = seat.module_memberships.sole
     connection = ActiveRecord::Base.connection
+    # Reconstruct the type column used by the November migration constraints.
+    connection.add_column :assemblies, :assembly_type, :string
+    connection.clear_cache!
+    connection.execute("UPDATE assemblies SET assembly_type = 'ExoFDR' WHERE fdr_functional_configuration_id IS NOT NULL")
     assembly_constraint = connection.check_constraints(:assemblies).find { |constraint| constraint.name == "assemblies_exofdr_identity" }.expression
     membership_constraint = connection.check_constraints(:fdr_system_memberships).find { |constraint| constraint.name == "fdr_membership_module_type" }.expression
     connection.remove_check_constraint :assemblies, name: "assemblies_exofdr_identity"
@@ -33,10 +39,14 @@ class FdrSeatMigrationTest < ActiveSupport::TestCase
 
   test "settling on Seat converts identities put back to Main and restores the strict constraints" do
     configuration = create_fdr_functional_configuration(version: 765433)
-    system = Assembly.create!(assembly_type: "ExoFDR", fdr_functional_configuration: configuration, fdr_component_type: "SYSTEMS")
-    seat = Assembly.create!(assembly_type: "ExoFDR", fdr_functional_configuration: configuration, fdr_component_type: "SEAT", parent: system)
+    system = Assembly.create!(fdr_functional_configuration: configuration, fdr_component_type: "SYSTEMS")
+    seat = Assembly.create!(fdr_functional_configuration: configuration, fdr_component_type: "SEAT", parent: system)
     closed = seat.module_memberships.sole
     connection = ActiveRecord::Base.connection
+    # Reconstruct the type column used by the November migration constraints.
+    connection.add_column :assemblies, :assembly_type, :string
+    connection.clear_cache!
+    connection.execute("UPDATE assemblies SET assembly_type = 'ExoFDR' WHERE fdr_functional_configuration_id IS NOT NULL")
     both = "'MAIN', 'SEAT', 'CENTRAL', 'AIRSPEED', 'DISPLAY'"
     # Production on 16 November: constraints widened to both names, the module back on its Main identity.
     connection.remove_check_constraint :assemblies, name: "assemblies_exofdr_identity"

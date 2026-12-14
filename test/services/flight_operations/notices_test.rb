@@ -16,8 +16,8 @@ class FlightOperations::NoticesTest < ActiveSupport::TestCase
     { @pilot => %w[test_pilot], @operator => %w[operator], @engineer => %w[exowing_engineer exowing_verificator] }.each do |user, codes|
       codes.each { |code| user.user_certifications.create!(code:, granted_by: @pilot) }
     end
-    @wing = Assembly.create!(name: "Wing", assembly_type: "Exowing", serviceability_state: "serviceable")
-    aircraft(:exowing).installations.create!(installable: @wing, installed_at: 1.day.ago)
+    @wing = Assembly.create!(name: "Wing", serviceability_state: "serviceable")
+    campaign_aircraft.installations.create!(installable: @wing, installed_at: 1.day.ago)
     version = ChecklistVersion.create!(phases: ExowingChecklist.phases("v07"), version_label: "V0.7", published_at: Time.current)
     @campaign = FlightOperation.create!(name: "First flights", location: "Beni Mellal", time_zone: "Africa/Casablanca", aircraft: aircraft(:exowing),
       starts_on: "2026-12-14", ends_on: "2026-12-20", mothership: "Carrier", created_by: @pilot, checklist_version: version)

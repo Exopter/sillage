@@ -22,6 +22,10 @@ module AuthenticationTestHelper
 end
 
 module EmbeddedControllerTestHelper
+  def campaign_aircraft
+    aircraft(:exowing).tap { |item| item.update!(aircraft_type: "Exowing") }
+  end
+
   def create_fdr_functional_configuration(version: 0, **attributes)
     FdrFunctionalConfiguration.find_or_create_by!(version:) do |configuration|
       configuration.assign_attributes(planned_capabilities: "ECU, IMU, airspeed, GNSS and microSD; no radio.", **attributes)
@@ -29,7 +33,7 @@ module EmbeddedControllerTestHelper
   end
 
   def create_exofdr_assembly(**attributes)
-    Assembly.create!(assembly_type: "ExoFDR", fdr_functional_configuration: create_fdr_functional_configuration,
+    Assembly.create!(fdr_functional_configuration: create_fdr_functional_configuration,
       assembly_method: "PERF", **attributes)
   end
 

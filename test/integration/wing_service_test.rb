@@ -9,13 +9,34 @@ class WingServiceTest < ActionDispatch::IntegrationTest
       @engineer.user_certifications.create!(code:, granted_by: users(:julien))
     end
     sign_in_as @engineer
-    @aircraft = aircraft(:exowing)
-    @wing = Assembly.create!(name: "Wing", assembly_type: "Exowing", serviceability_state: "serviceable")
+    @aircraft = campaign_aircraft
+    @wing = Assembly.create!(name: "Wing", serviceability_state: "serviceable")
     @installation = @aircraft.installations.create!(installable: @wing, installed_at: 1.hour.ago)
     @operation = FlightOperation.create!(name: "Winter", starts_on: Date.current, ends_on: Date.tomorrow,
       location: "Zone", aircraft: @aircraft, mothership: "Carrier")
     @operation.crew_members.create!(role: "maintenance", name: @engineer.full_name)
     @flight = @engineer.flights.create!(flight_operation: @operation, status: "preparation", flown_on: Date.current)
+  end
+
+  test "Hangar registers a fleet type before any assembly is installed" do
+    post hangar_aircraft_index_path, params: { aircraft: { registration: "MANTA-2", name: "Prototype", aircraft_type: "Exowing" } }
+    aircraft = Aircraft.find_by!(registration: "MANTA-2")
+    assert_redirected_to hangar_aircraft_path(aircraft)
+    assert_predicate aircraft, :exowing?
+    get edit_hangar_aircraft_path(aircraft)
+    assert_select "#aircraft_aircraft_type option[selected]", "Exowing"
+    assert_not aircraft.releasable?
+  end
+
+  test "fleet identity survives removal of every assembly without allowing an empty release" do
+    @installation.remove!
+    assert_equal @aircraft, @operation.reload.wing
+    assert_includes Aircraft.with_exowing, @aircraft
+    assert_not @aircraft.releasable?
+    assert_not @aircraft.update(aircraft_type: "Other")
+    get hangar_aircraft_path(@aircraft.reload)
+    assert_select "#wing-service", count: 1
+    assert_select "#wing-service button", count: 0
   end
 
   test "a signed release lasts 24 hours, crosses midnight and cannot be reused after a flight" do
@@ -44,10 +65,10 @@ class WingServiceTest < ActionDispatch::IntegrationTest
   end
 
   test "a wing is released only once everything on its aircraft is serviceable" do
-    system = Assembly.create!(assembly_type: "ExoFDR", fdr_component_type: "SYSTEMS", fdr_functional_configuration: create_fdr_functional_configuration(version: 2))
-    seat = Assembly.create!(assembly_type: "ExoFDR", fdr_component_type: "SEAT", fdr_functional_configuration: system.fdr_functional_configuration, parent: system)
+    system = Assembly.create!(fdr_component_type: "SYSTEMS", fdr_functional_configuration: create_fdr_functional_configuration(version: 2))
+    seat = Assembly.create!(fdr_component_type: "SEAT", fdr_functional_configuration: system.fdr_functional_configuration, parent: system)
     @aircraft.installations.create!(installable: system, installed_at: 2.hours.ago)
-    section = Assembly.create!(name: "Seat assembly", assembly_type: "Exowing")
+    section = Assembly.create!(name: "Seat assembly")
     @aircraft.installations.create!(installable: section, installed_at: 3.hours.ago)
     assert_equal [ system, seat, section ].to_set, @aircraft.release_blockers.to_set
 
@@ -119,7 +140,7 @@ class WingServiceTest < ActionDispatch::IntegrationTest
     @flight.update!(started_at: Time.current)
     travel 1.minute
     @installation.remove!
-    replacement = Assembly.create!(name: "Replacement", assembly_type: "Exowing")
+    replacement = Assembly.create!(name: "Replacement")
     @aircraft.installations.create!(installable: replacement, installed_at: Time.current)
     assert_nil @operation.current_release
     assert_no_difference "WingRelease.count" do
@@ -147,7 +168,7 @@ class WingServiceTest < ActionDispatch::IntegrationTest
   end
 
   test "only the fleet carries the signed release, even with multiple Exowing assemblies" do
-    canopy = Assembly.create!(name: "Pilot equipment", assembly_type: "Exowing", serviceability_state: "serviceable")
+    canopy = Assembly.create!(name: "Pilot equipment", serviceability_state: "serviceable")
     @aircraft.installations.create!(installable: canopy, installed_at: Time.current)
     sign_release
     assert_equal @aircraft, @operation.current_release.aircraft
@@ -164,7 +185,7 @@ class WingServiceTest < ActionDispatch::IntegrationTest
     sign_release
     revision = @operation.wing_revision
     travel 1.minute
-    canopy = Assembly.create!(name: "Pilot equipment", assembly_type: "Exowing", serviceability_state: "serviceable")
+    canopy = Assembly.create!(name: "Pilot equipment", serviceability_state: "serviceable")
     @aircraft.installations.create!(installable: canopy, installed_at: Time.current)
     assert_nil @operation.current_release
     assert_no_difference "WingRelease.count" do

@@ -6,14 +6,14 @@ class ExoFdr::ImportServiceTest < ActiveSupport::TestCase
   include ExoFdrBinary
 
   test "an identified SEAT recording fills only its checked campaign flight without Signal" do
-    wing = aircraft(:exowing)
-    wing.installations.create!(installable: Assembly.create!(name: "Wing", assembly_type: "Exowing"), installed_at: Time.current)
+    wing = campaign_aircraft
+    wing.installations.create!(installable: Assembly.create!(name: "Wing"), installed_at: Time.current)
     version = ChecklistVersion.create!(phases: ExowingChecklist.phases("v07"), version_label: "V0.7", published_at: Time.current)
     operation = FlightOperation.create!(name: "Campaign", aircraft: wing, starts_on: Date.current, ends_on: Date.tomorrow,
       mothership: "Carrier", location: "Test", created_by: users(:julien), checklist_version: version)
     configuration = create_fdr_functional_configuration(version: 2)
-    system = Assembly.create!(assembly_type: "ExoFDR", fdr_component_type: "SYSTEMS", fdr_functional_configuration: configuration)
-    seat = Assembly.create!(assembly_type: "ExoFDR", fdr_component_type: "SEAT", fdr_functional_configuration: configuration, parent: system)
+    system = Assembly.create!(fdr_component_type: "SYSTEMS", fdr_functional_configuration: configuration)
+    seat = Assembly.create!(fdr_component_type: "SEAT", fdr_functional_configuration: configuration, parent: system)
     board = create_embedded_controller(assembly: seat, device_id: "ECU-10BDA3024404")
     flight = users(:julien).flights.create!(flight_operation: operation, status: "preparation", fdr: system)
     operation.checks.create!(flight:, list: "flight_1", item_key: "test", signer_name: "Operator", signed_at: Time.current, day: Date.current)
@@ -69,7 +69,7 @@ class ExoFdr::ImportServiceTest < ActiveSupport::TestCase
 
   test "imports retain the capture-time system and modules after reassignment" do
     configuration = create_fdr_functional_configuration(version: 2)
-    create = ->(role) { Assembly.create!(assembly_type: "ExoFDR", fdr_component_type: role, fdr_functional_configuration: configuration) }
+    create = ->(role) { Assembly.create!(fdr_component_type: role, fdr_functional_configuration: configuration) }
     system = create.call("SYSTEMS")
     later_system = create.call("SYSTEMS")
     main = create.call("SEAT")
@@ -138,7 +138,7 @@ class ExoFdr::ImportServiceTest < ActiveSupport::TestCase
   end
 
   test "imports GPS without UTC and preserves relative sample times" do
-    current = Assembly.create!(name: "Current recorder", assembly_type: "ExoFDR", assembly_method: "PERF", fdr_functional_configuration: create_fdr_functional_configuration)
+    current = Assembly.create!(name: "Current recorder", assembly_method: "PERF", fdr_functional_configuration: create_fdr_functional_configuration)
     create_embedded_controller(assembly: current, device_id: "ECU-ABC123")
     payload = [ 123_456, 2026, 7, 29, 10, 11, 12, 0, 80, 0, 3, 1, 0, 12,
       57_168_000, 441_994_000, 700_000, 642_000, 1_000, 1_500,
@@ -186,8 +186,8 @@ class ExoFdr::ImportServiceTest < ActiveSupport::TestCase
   end
 
   test "a late UTC fix anchors the full recording including earlier and later sensor samples" do
-    original = Assembly.create!(name: "Original recorder", assembly_type: "ExoFDR", assembly_method: "PERF", fdr_functional_configuration: create_fdr_functional_configuration)
-    current = Assembly.create!(name: "Current recorder", assembly_type: "ExoFDR", assembly_method: "PERF", fdr_functional_configuration: original.fdr_functional_configuration)
+    original = Assembly.create!(name: "Original recorder", assembly_method: "PERF", fdr_functional_configuration: create_fdr_functional_configuration)
+    current = Assembly.create!(name: "Current recorder", assembly_method: "PERF", fdr_functional_configuration: original.fdr_functional_configuration)
     function = Function.find_or_create_by!(code: "CONTROLLER") { |record| record.name = "Controller" }
     part = Part.create!(function:, model: "XIAO ESP32S3")
     create_embedded_controller(part:, device_id: "ECU-ABC123")

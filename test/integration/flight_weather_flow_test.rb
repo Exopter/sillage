@@ -8,8 +8,8 @@ class FlightWeatherFlowTest < ActionDispatch::IntegrationTest
     @previous_cache, Rails.cache = Rails.cache, ActiveSupport::Cache::MemoryStore.new
     @user = users(:operator)
     @user.update!(role: "operator", first_name: "Olga", last_name: "Perez")
-    wing = aircraft(:exowing)
-    wing.installations.create!(installable: Assembly.create!(name: "Wing", assembly_type: "Exowing"), installed_at: Time.current)
+    wing = campaign_aircraft
+    wing.installations.create!(installable: Assembly.create!(name: "Wing"), installed_at: Time.current)
     sign_in_as @user
     @campaign = FlightOperation.create!(name: "First flights", starts_on: "2026-12-14", ends_on: "2026-12-30", location: "Marnaz", aircraft: wing, mothership: "Carrier")
   end

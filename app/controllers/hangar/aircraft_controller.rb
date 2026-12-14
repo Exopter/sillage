@@ -101,7 +101,7 @@ module Hangar
     end
 
     def aircraft_params
-      params.require(:aircraft).permit(:registration, :name, :notes, :active)
+      params.require(:aircraft).permit(:aircraft_type, :registration, :name, :notes, :active)
     end
 
     def deletion_blocked_message

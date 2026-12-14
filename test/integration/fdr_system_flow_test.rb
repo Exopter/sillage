@@ -7,7 +7,7 @@ class FdrSystemFlowTest < ActionDispatch::IntegrationTest
   end
 
   def create_typed(role)
-    Assembly.create!(assembly_type: "ExoFDR", fdr_component_type: role, fdr_functional_configuration: @configuration)
+    Assembly.create!(fdr_component_type: role, fdr_functional_configuration: @configuration)
   end
 
   test "former module serial links resolve to the same board without rewriting history" do
@@ -26,7 +26,7 @@ class FdrSystemFlowTest < ActionDispatch::IntegrationTest
   end
 
   test "Hangar creates a logical system and exposes missing modules without connection claims" do
-    post hangar_assemblies_path, params: { assembly: { assembly_type: "ExoFDR", fdr_functional_configuration_id: @configuration.id, fdr_component_type: "SYSTEMS" } }
+    post hangar_assemblies_path, params: { assembly: { fdr_functional_configuration_id: @configuration.id, fdr_component_type: "SYSTEMS" } }
     system = Assembly.order(:id).last
     assert_redirected_to hangar_assembly_path(system)
     follow_redirect!

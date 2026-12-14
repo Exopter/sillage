@@ -26,23 +26,25 @@ class ExofdrConfigurationFlowTest < ActionDispatch::IntegrationTest
     assert_not FdrFunctionalConfiguration.exists?(configuration.id)
   end
 
-  test "creation requires a type and previews selectable capabilities without asking for a name" do
+  test "ExoFDR creation previews selectable capabilities without asking for a name" do
     configuration = create_fdr_functional_configuration(version: 42, planned_capabilities: "Recording and telemetry")
-    get new_hangar_assembly_path
-    assert_select "select[name='assembly[assembly_type]'] option", count: Assembly::ASSEMBLY_TYPES.size + 1
-    assert_select "fieldset[data-assembly-form-target='identity'][hidden][disabled] input[name='assembly[name]']"
+    get hangar_assemblies_path
+    assert_select "a[href=?]", new_hangar_assembly_path, text: /New assembly/
+    assert_select "a[href=?]", new_hangar_assembly_path(fdr: 1), text: /New ExoFDR/
+    get new_hangar_assembly_path(fdr: 1)
+    assert_select "#assembly_assembly_type, #assembly_name", count: 0
     assert_select "input[name='assembly[serial_number]'], select[name='assembly[hardware_definition_id]']", count: 0
     assert_select "table.workspace-choice-table", text: /V42.*Recording and telemetry/m
 
     assert_no_difference -> { Assembly.count } do
-      post hangar_assemblies_path, params: { assembly: { name: "Bypass type" } }
+      post hangar_assemblies_path, params: { fdr: "1", assembly: { name: "Missing configuration" } }
       assert_response :unprocessable_entity
-      post hangar_assemblies_path, params: { assembly: { assembly_type: "ExoFDR", fdr_functional_configuration_id: configuration.id } }
+      post hangar_assemblies_path, params: { assembly: { fdr_functional_configuration_id: configuration.id } }
       assert_response :unprocessable_entity
     end
 
     2.times do |index|
-      post hangar_assemblies_path, params: { assembly: { assembly_type: "ExoFDR", fdr_functional_configuration_id: configuration.id, fdr_component_type: "SEAT", name: "Ignored" } }
+      post hangar_assemblies_path, params: { assembly: { fdr_functional_configuration_id: configuration.id, fdr_component_type: "SEAT", name: "Ignored" } }
       assembly = Assembly.order(:id).last
       assert_redirected_to hangar_assembly_path(assembly)
       assert_equal format("EXOFDR-V42-SEAT-%02d", index + 1), assembly.name
@@ -84,7 +86,7 @@ class ExofdrConfigurationFlowTest < ActionDispatch::IntegrationTest
   end
 
   test "empty catalogue has an actionable state on assembly creation" do
-    get new_hangar_assembly_path(assembly: { assembly_type: "ExoFDR" })
+    get new_hangar_assembly_path(fdr: 1)
     assert_response :success
     assert_select ".workspace-empty", /No functional configurations available/
     assert_select "a[href='#{new_hangar_fdr_functional_configuration_path}']", text: "Create a functional configuration"

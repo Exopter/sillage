@@ -3,7 +3,7 @@ require "test_helper"
 class RecorderIdentityFlowTest < ActionDispatch::IntegrationTest
   setup do
     sign_in_as_admin users(:operator)
-    @assembly = Assembly.create!(name: "Physical recorder", assembly_type: "ExoFDR", assembly_method: "PERF", fdr_functional_configuration: create_fdr_functional_configuration)
+    @assembly = Assembly.create!(name: "Physical recorder", assembly_method: "PERF", fdr_functional_configuration: create_fdr_functional_configuration)
     @ecu = create_embedded_controller(assembly: @assembly, device_id: "ECU-A172E0")
     @ecu.create_signal_presence!(last_seen_at: Time.current, status: {})
   end
@@ -52,7 +52,7 @@ class RecorderIdentityFlowTest < ActionDispatch::IntegrationTest
     activity = @ecu.record_activity!("initialized", source: "forge")
     original_label = activity.recorder_label
     @ecu.part.remove_from_assembly!
-    other = Assembly.create!(name: "Other recorder", assembly_type: "ExoFDR", assembly_method: "PERF", fdr_functional_configuration: @assembly.fdr_functional_configuration)
+    other = Assembly.create!(name: "Other recorder", assembly_method: "PERF", fdr_functional_configuration: @assembly.fdr_functional_configuration)
     @ecu.part.install_in!(other)
     assert_equal "#{@assembly.serial_number}", activity.reload.recorder_label
     assert_equal original_label, activity.recorder_label
@@ -66,7 +66,7 @@ class RecorderIdentityFlowTest < ActionDispatch::IntegrationTest
     @ecu = create_embedded_controller(part:, device_id: "ECU-F00D01")
     @ecu.part.install_in!(@assembly, at: 4.hours.ago)
     @ecu.part.remove_from_assembly!(at: 2.hours.ago)
-    other = Assembly.create!(name: "Other recorder", assembly_type: "ExoFDR", assembly_method: "PERF", fdr_functional_configuration: @assembly.fdr_functional_configuration)
+    other = Assembly.create!(name: "Other recorder", assembly_method: "PERF", fdr_functional_configuration: @assembly.fdr_functional_configuration)
     @ecu.part.install_in!(other)
     identity = @ecu.reload.recorder_identity(at: 3.hours.ago).deep_stringify_keys
     assert_equal @assembly.serial_number, identity.dig("assembly", "serial_number")
@@ -95,8 +95,8 @@ class RecorderIdentityFlowTest < ActionDispatch::IntegrationTest
 
   test "radio identity resolves a module through its systems assembly" do
     configuration = create_fdr_functional_configuration(version: 2)
-    system = Assembly.create!(assembly_type: "ExoFDR", fdr_component_type: "SYSTEMS", fdr_functional_configuration: configuration)
-    seat = Assembly.create!(assembly_type: "ExoFDR", fdr_component_type: "SEAT", fdr_functional_configuration: configuration, parent: system)
+    system = Assembly.create!(fdr_component_type: "SYSTEMS", fdr_functional_configuration: configuration)
+    seat = Assembly.create!(fdr_component_type: "SEAT", fdr_functional_configuration: configuration, parent: system)
     controller = create_embedded_controller(assembly: seat, device_id: "ECU-441BF685BEC8")
     Installation.create!(installable: system, aircraft: aircraft(:exowing), installed_at: 1.hour.ago)
     get api_v1_fdr_registration_path, params: { device_id: controller.device_id }, as: :json

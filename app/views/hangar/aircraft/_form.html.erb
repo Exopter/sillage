@@ -3,7 +3,8 @@
   <div class="workspace-form-grid">
     <label><span>Registration / ID</span><%= form.text_field :registration, required: true, placeholder: "F-GOCC" %></label>
     <label><span>Name</span><%= form.text_field :name, required: true, placeholder: "Pilatus test aircraft" %></label>
-    <label class="workspace-checkbox is-wide"><%= form.check_box :active %><span>Selectable for flight preparation</span></label>
+    <label><span>Fleet type</span><%= form.select :aircraft_type, Aircraft::TYPES, {}, required: true %></label>
+    <label class="workspace-checkbox"><%= form.check_box :active %><span>Selectable for flight preparation</span></label>
   </div>
   <label><span>Notes</span><%= form.text_area :notes, rows: 5 %></label>
   <div class="workspace-actions"><%= link_to "Cancel", hangar_aircraft_index_path, class: "button-secondary exds-btn exds-btn--secondary" %><%= form.submit class: "button-primary exds-btn exds-btn--primary" %></div>

@@ -11,7 +11,7 @@ module FdrAssemblyHierarchy
     before_save :lock_fdr_parent_change
     after_save :record_fdr_parent_change
 
-    scope :connectable_fdrs, -> { where(assembly_type: "ExoFDR", fdr_component_type: [ nil, *Assembly::FDR_MODULE_TYPES, "LITE" ]) }
+    scope :connectable_fdrs, -> { recorders.where(fdr_component_type: [ nil, *Assembly::FDR_MODULE_TYPES, "LITE" ]) }
   end
 
   def fdr_system?

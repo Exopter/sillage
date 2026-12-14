@@ -5,7 +5,7 @@ class HangarForgeFlowTest < ActionDispatch::IntegrationTest
     @function = Function.create!(code: "GPS_FLOW", name: "GPS")
     @assembly = Assembly.create!(
       name: "Flow FDR",
-      assembly_type: "ExoFDR", assembly_method: "PERF", fdr_functional_configuration: create_fdr_functional_configuration
+      assembly_method: "PERF", fdr_functional_configuration: create_fdr_functional_configuration
     )
     @fdr = create_embedded_controller(assembly: @assembly, device_id: "ECU-F10A01")
     @part = create_installed_part(
@@ -21,21 +21,17 @@ class HangarForgeFlowTest < ActionDispatch::IntegrationTest
 
     get new_hangar_assembly_path
     assert_response :success
-    %w[Parachute Exowing].each do |type|
-      assert_select "select[name='assembly[assembly_type]'] option[value='#{type}']", type
-    end
-    assert_select "select[name='assembly[imu_mount_profile]'] option[value='#{Imu::Mount::NATIVE}']", "None (native sensor axes)"
-    assert_select "select[name='assembly[imu_mount_profile]'] option[value='#{Imu::Mount::UPSIDE_DOWN}']", "Upside down mount"
+    assert_select "select[name='assembly[assembly_type]'], table.workspace-choice-table, #assembly_imu_mount_profile", count: 0
 
-    %w[Parachute Exowing].each do |type|
+    %w[Parachute Seat].each do |type|
       assert_difference -> { Assembly.count }, 1 do
         post hangar_assemblies_path, params: { assembly: {
-          assembly_type: type, name: "Test #{type}", serviceability_state: type == "Exowing" ? "in_preparation" : "serviceable", imu_mount_profile: Imu::Mount::NATIVE
+          name: "Test #{type}", serviceability_state: "serviceable"
         } }
       end
       assembly = Assembly.order(:id).last
       assert_redirected_to hangar_assembly_path(assembly)
-      assert_equal type, assembly.assembly_type
+      assert_not assembly.controlled_fdr?
       assert_nil assembly.serial_number
       assert_nil assembly.fdr_functional_configuration
       assert_equal Imu::Mount::NATIVE, assembly.imu_mount_profile
@@ -117,7 +113,8 @@ class HangarForgeFlowTest < ActionDispatch::IntegrationTest
     assert_select ".workspace-muted", text: /asset ID is assigned when you save/
     assert_select "input[name='assembly[code]'], input[name='assembly[internal_number]']", count: 0
     assert_select "input[name='assembly[serial_number]']", count: 0
-    assert_select "select[name='assembly[assembly_type]']", count: 1
+    get new_hangar_assembly_path(fdr: 1)
+    assert_select "#assembly_imu_mount_profile"
     assert_select "table.workspace-choice-table", text: /Planned capabilities/
     assert_select "input[name='assembly[device_id]']", count: 0
 

@@ -6,8 +6,8 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     @user = users(:operator)
     @user.update!(role: "operator", first_name: "Olga", last_name: "Perez")
     UserCertification::CATALOG.each_key { |code| @user.user_certifications.create!(code:, granted_by: users(:julien)) }
-    @wing = aircraft(:exowing)
-    @wing.installations.create!(installable: Assembly.create!(name: "Wing", assembly_type: "Exowing", serviceability_state: "serviceable"), installed_at: Time.current)
+    @wing = campaign_aircraft
+    @wing.installations.create!(installable: Assembly.create!(name: "Wing", serviceability_state: "serviceable"), installed_at: Time.current)
     sign_in_as @user
   end
 

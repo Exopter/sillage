@@ -7,8 +7,8 @@ class CampaignTeamFlowTest < ActionDispatch::IntegrationTest
     @operator.update!(role: "operator", first_name: "Olga", last_name: "Perez")
     @follower = users(:member)
     @follower.complete_membership_welcome!
-    wing = aircraft(:exowing)
-    wing.installations.create!(installable: Assembly.create!(name: "Wing", assembly_type: "Exowing"), installed_at: Time.current)
+    wing = campaign_aircraft
+    wing.installations.create!(installable: Assembly.create!(name: "Wing"), installed_at: Time.current)
     version = ChecklistVersion.create!(phases: ExowingChecklist.phases("v07"), version_label: "V0.7", published_at: Time.current)
     values = { aircraft: wing, starts_on: Date.current, ends_on: Date.tomorrow, mothership: "Carrier", location: "Test",
       created_by: @operator, checklist_version: version }

@@ -10,8 +10,8 @@ class Forge::ModuleSetupTest < ActiveSupport::TestCase
 
   test "a named module in a system waits only for its key and its name on the board" do
     configuration = create_fdr_functional_configuration(version: 2)
-    system = Assembly.create!(assembly_type: "ExoFDR", fdr_component_type: "SYSTEMS", fdr_functional_configuration: configuration)
-    seat = Assembly.create!(assembly_type: "ExoFDR", fdr_component_type: "SEAT", fdr_functional_configuration: configuration, parent: system)
+    system = Assembly.create!(fdr_component_type: "SYSTEMS", fdr_functional_configuration: configuration)
+    seat = Assembly.create!(fdr_component_type: "SEAT", fdr_functional_configuration: configuration, parent: system)
     board = EmbeddedController.create!(device_id: "ECU-441BF685BEC8", last_identified_at: Time.current, last_seen_firmware: "v1_distributed/2")
     setup = Forge::ModuleSetup.new(assembly: seat, controller: board)
 
@@ -25,8 +25,8 @@ class Forge::ModuleSetupTest < ActiveSupport::TestCase
 
   test "firmware without USB-C control makes the key and the name on the board unavailable, not pending" do
     configuration = create_fdr_functional_configuration(version: 2)
-    system = Assembly.create!(assembly_type: "ExoFDR", fdr_component_type: "SYSTEMS", fdr_functional_configuration: configuration)
-    central = Assembly.create!(assembly_type: "ExoFDR", fdr_component_type: "CENTRAL", fdr_functional_configuration: configuration, parent: system)
+    system = Assembly.create!(fdr_component_type: "SYSTEMS", fdr_functional_configuration: configuration)
+    central = Assembly.create!(fdr_component_type: "CENTRAL", fdr_functional_configuration: configuration, parent: system)
     board = EmbeddedController.create!(device_id: "ECU-DCB4D93A2350", last_identified_at: Time.current, last_seen_firmware: "v1_distributed/1")
     setup = Forge::ModuleSetup.new(assembly: central, controller: board)
 

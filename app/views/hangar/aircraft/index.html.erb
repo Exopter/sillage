@@ -26,7 +26,7 @@
         <span class="hangar-tree-icon is-aircraft"><%= sillage_icon "plane", size: 20 %></span>
         <div class="hangar-asset-title">
           <div class="hangar-asset-kicker">
-            <span class="section-eyebrow">Aircraft</span>
+            <span class="section-eyebrow"><%= @selected_aircraft.aircraft_type == "Other" ? "Aircraft" : @selected_aircraft.aircraft_type %></span>
             <span class="status-dot is-<%= aircraft_tone %>"><span aria-hidden="true"></span><%= aircraft_label %></span>
           </div>
           <h2><%= @selected_aircraft.registration %> · <%= @selected_aircraft.name %></h2>

@@ -33,7 +33,7 @@ module FlightOperationsHelper
         approval ? operation_signature(operation, approval.signer_name, approval.approved_at) : operation.qualified_member("pilot")&.name ],
       [ "phase_00", "Pre-ops", signed.("phase_00"), "Once before the campaign" ],
       [ "phase_0", "Daily", signed.("phase_0"), "Every day · #{l(operation.today, format: "%a %-d %b")}" ],
-      [ "wing_release", "Wing release", release ? "Released" : operation.wing ? "Not released" : "No Exowing installed",
+      [ "wing_release", "Wing release", release ? "Released" : operation.wing ? "Not released" : "No Exowing selected",
         release ? operation_signature(operation, release.signer_name, release.released_at) : "Before every flight" ]
     ]
     steps.map { |key, label, detail, note| { key:, label:, detail:, note:, done: pending.exclude?(key), current: pending.first == key } }

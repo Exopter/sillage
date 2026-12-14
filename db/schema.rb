@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_14_193000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_14_200000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -49,6 +49,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_193000) do
     t.text "notes"
     t.string "registration", null: false
     t.datetime "updated_at", null: false
+    t.string "aircraft_type", default: "Other", null: false
     t.index ["registration"], name: "index_aircraft_on_registration", unique: true
   end
 
@@ -65,7 +66,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_193000) do
 
   create_table "assemblies", force: :cascade do |t|
     t.string "assembly_method"
-    t.string "assembly_type"
     t.datetime "created_at", null: false
     t.string "fdr_component_type"
     t.bigint "fdr_functional_configuration_id"
@@ -84,7 +84,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_193000) do
     t.index ["fdr_functional_configuration_id"], name: "index_assemblies_on_fdr_functional_configuration_id"
     t.index ["internal_number"], name: "index_assemblies_on_internal_number", unique: true
     t.index ["parent_id"], name: "index_assemblies_on_parent_id"
-    t.check_constraint "COALESCE((assembly_type IS NULL OR (assembly_type::text = ANY (ARRAY['Parachute'::character varying::text, 'Exowing'::character varying::text]))) AND fdr_component_type IS NULL OR assembly_type::text = 'ExoFDR'::text AND fdr_functional_configuration_id IS NOT NULL AND serial_number IS NOT NULL AND name::text = serial_number::text AND (fdr_component_type IS NULL AND (assembly_method::text = ANY (ARRAY['PERF'::character varying::text, 'PCB'::character varying::text])) OR fdr_component_type::text = 'SYSTEMS'::text AND assembly_method IS NULL OR (fdr_component_type::text = ANY (ARRAY['SEAT'::character varying::text, 'CENTRAL'::character varying::text, 'AIRSPEED'::character varying::text, 'DISPLAY'::character varying::text, 'PACK'::character varying::text, 'LITE'::character varying::text])) AND assembly_method::text = 'PCB'::text), false)", name: "assemblies_exofdr_identity"
+    t.check_constraint "COALESCE(fdr_functional_configuration_id IS NULL AND fdr_component_type IS NULL AND assembly_method IS NULL OR fdr_functional_configuration_id IS NOT NULL AND serial_number IS NOT NULL AND name::text = serial_number::text AND (fdr_component_type IS NULL AND (assembly_method::text = ANY (ARRAY['PERF'::character varying, 'PCB'::character varying]::text[])) OR fdr_component_type::text = 'SYSTEMS'::text AND assembly_method IS NULL OR (fdr_component_type::text = ANY (ARRAY['SEAT'::character varying, 'CENTRAL'::character varying, 'AIRSPEED'::character varying, 'DISPLAY'::character varying, 'PACK'::character varying, 'LITE'::character varying]::text[])) AND assembly_method::text = 'PCB'::text), false)", name: "assemblies_exofdr_identity"
   end
 
   create_table "asset_identifiers", force: :cascade do |t|

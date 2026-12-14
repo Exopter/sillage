@@ -2,7 +2,7 @@ require "test_helper"
 
 class FdrSystemTest < ActiveSupport::TestCase
   def typed(role, version: 2, **attributes)
-    Assembly.create!(assembly_type: "ExoFDR", fdr_component_type: role,
+    Assembly.create!(fdr_component_type: role,
       fdr_functional_configuration: create_fdr_functional_configuration(version:), **attributes)
   end
 
@@ -25,7 +25,7 @@ class FdrSystemTest < ActiveSupport::TestCase
     [ [ "SYSTEM", 2, nil ], [ "SEAT", 1, "PCB" ], [ "LITE", 2, "PERF" ], [ nil, 2, "PCB" ], [ "SYSTEMS", 2, "PCB" ] ].each do |role, version, method|
       configuration = create_fdr_functional_configuration(version:)
       assert_no_difference -> { IdentifierSequence.count } do
-        assembly = Assembly.new(assembly_type: "ExoFDR", fdr_component_type: role,
+        assembly = Assembly.new(fdr_component_type: role,
           fdr_functional_configuration: configuration, assembly_method: method)
         assert_not assembly.save
       end

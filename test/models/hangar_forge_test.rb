@@ -68,7 +68,7 @@ class HangarForgeTest < ActiveSupport::TestCase
     assert_includes first.errors[:serial_number], "cannot be changed"
     assert_equal first_serial_number, first.reload.serial_number
 
-    manual = Assembly.new(assembly_type: "ExoFDR", fdr_functional_configuration: create_fdr_functional_configuration, assembly_method: "PERF", serial_number: "EXOFDR-V0-PERF-9999")
+    manual = Assembly.new(fdr_functional_configuration: create_fdr_functional_configuration, assembly_method: "PERF", serial_number: "EXOFDR-V0-PERF-9999")
     assert_not manual.valid?
     assert_includes manual.errors[:serial_number], "is assigned automatically"
   end

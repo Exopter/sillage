@@ -1,12 +1,8 @@
 <%= form_with model: [ :hangar, assembly ], class: "workspace-form", data: { controller: "assembly-form" } do |form| %>
   <% if assembly.errors.any? %><div class="workspace-errors"><%= assembly.errors.full_messages.to_sentence %></div><% end %>
-  <% if assembly.new_record? %>
-    <label><span>Assembly type</span><%= form.select :assembly_type, Assembly::ASSEMBLY_TYPES, { include_blank: "Select an assembly type" }, required: true, data: { assembly_form_target: "type", action: "assembly-form#update" } %></label>
-    <fieldset class="workspace-fieldset" data-assembly-form-target="identity" <%= "hidden disabled" if assembly.controlled_fdr? || assembly.assembly_type.blank? %>>
-      <legend>Assembly identity</legend>
-      <label><span>Name</span><%= form.text_field :name, required: true %></label>
-    </fieldset>
-    <fieldset class="workspace-fieldset" data-assembly-form-target="parameters">
+  <% if @new_fdr %>
+    <%= hidden_field_tag :fdr, 1 %>
+    <fieldset class="workspace-fieldset">
       <legend>ExoFDR parameters</legend>
       <p class="workspace-muted">Choose a capability baseline and device type. V0 and V1 use an assembly method instead. These choices are fixed after creation.</p>
       <% if @functional_configurations.any? %>
@@ -29,7 +25,6 @@
   <% elsif assembly.controlled_fdr? %>
     <dl class="workspace-details">
       <div><dt>Name / serial number</dt><dd><%= assembly.display_name %></dd></div>
-      <div><dt>Assembly type</dt><dd><%= assembly.assembly_type %></dd></div>
       <div><dt>Functional configuration</dt><dd><%= assembly.functional_configuration %></dd></div>
       <div><dt><%= assembly.fdr_component_type.present? ? "Device type" : "Assembly method" %></dt><dd><%= assembly.fdr_component_label || assembly.assembly_method_label %></dd></div>
     </dl>
@@ -42,8 +37,8 @@
     <label class="is-wide"><span>Parent assembly</span><%= form.collection_select :parent_id, @parent_options, :id, :selection_label, { include_blank: "No parent" } %></label>
   </div>
   <label><span>Notes</span><%= form.text_area :notes, rows: 4 %></label>
-  <% if assembly.new_record? || (assembly.controlled_fdr? && !assembly.fdr_system?) %>
-    <fieldset class="workspace-fieldset" data-assembly-form-target="mounting" <%= "hidden disabled" unless assembly.controlled_fdr? %>>
+  <% if @new_fdr || (assembly.controlled_fdr? && !assembly.fdr_system?) %>
+    <fieldset class="workspace-fieldset" data-assembly-form-target="mounting">
       <label><span>IMU mounting</span><%= form.select :imu_mount_profile, Imu::Mount::LABELS.map { |id, label| [label, id] } %></label>
       <p class="workspace-muted">None keeps native sensor axes without a mounting correction. Wingsuit belly pocket: +Y forward, +X left, +Z down. Upside down: +X forward, +Y right, +Z down. Changing the mounting requires a new reference and preflight check.</p>
     </fieldset>
@@ -51,6 +46,6 @@
   <p class="workspace-muted"><%= assembly.persisted? ? "Asset ID #{assembly.internal_number}" : "The asset ID is assigned when you save." %></p>
   <div class="workspace-actions">
     <%= link_to "Cancel", assembly.persisted? ? hangar_assembly_path(assembly) : hangar_assemblies_path, class: "button-secondary exds-btn exds-btn--secondary" %>
-    <%= form.submit class: "button-primary exds-btn exds-btn--primary", disabled: assembly.new_record? && (assembly.assembly_type.blank? || (assembly.controlled_fdr? && @functional_configurations.empty?)), data: { assembly_form_target: "submit" } %>
+    <%= form.submit (@new_fdr ? "Create ExoFDR" : nil), class: "button-primary exds-btn exds-btn--primary", disabled: @new_fdr && @functional_configurations.empty?, data: { assembly_form_target: "submit" } %>
   </div>
 <% end %>

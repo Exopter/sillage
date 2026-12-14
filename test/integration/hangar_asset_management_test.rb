@@ -146,13 +146,15 @@ class HangarAssetManagementTest < ActionDispatch::IntegrationTest
 
   test "IMU mounting is limited to ExoFDR assemblies" do
     get new_hangar_assembly_path
-    assert_select "fieldset[data-assembly-form-target='mounting'][hidden][disabled] select[name='assembly[imu_mount_profile]']"
+    assert_select "#assembly_imu_mount_profile", count: 0
+    get new_hangar_assembly_path(fdr: 1)
+    assert_select "fieldset[data-assembly-form-target='mounting'] #assembly_imu_mount_profile"
     get edit_hangar_assembly_path(@assembly)
     assert_select "select[name='assembly[imu_mount_profile]']", count: 0
     get hangar_assembly_path(@assembly)
     assert_select "dt", text: "IMU mounting", count: 0
 
-    recorder = Assembly.create!(assembly_type: "ExoFDR", assembly_method: "PERF", fdr_functional_configuration: create_fdr_functional_configuration)
+    recorder = Assembly.create!(assembly_method: "PERF", fdr_functional_configuration: create_fdr_functional_configuration)
     get edit_hangar_assembly_path(recorder)
     assert_select "fieldset[data-assembly-form-target='mounting']:not([hidden]):not([disabled]) select[name='assembly[imu_mount_profile]']"
   end

@@ -42,9 +42,9 @@ class FdrFunctionalConfigurationTest < ActiveSupport::TestCase
   test "invalid creations consume no serial and cannot omit ExoFDR parameters" do
     configuration = create_fdr_functional_configuration(version: 42)
     assert_no_difference -> { IdentifierSequence.count } do
-      assert_not Assembly.new(assembly_type: "ExoFDR").save
-      assert_not Assembly.new(assembly_type: "ExoFDR", fdr_functional_configuration: configuration, assembly_method: "WIRE").save
-      assert_not Assembly.new(assembly_type: "ExoFDR", fdr_functional_configuration: configuration, assembly_method: "PERF", serviceability_state: "invalid").save
+      assert_not Assembly.new(assembly_method: "PERF").save
+      assert_not Assembly.new(fdr_functional_configuration: configuration, assembly_method: "WIRE").save
+      assert_not Assembly.new(fdr_functional_configuration: configuration, assembly_method: "PERF", serviceability_state: "invalid").save
     end
     assert_equal "EXOFDR-V42-SEAT-01", create_exofdr_assembly(fdr_functional_configuration: configuration, fdr_component_type: "SEAT", assembly_method: "PCB").serial_number
   end
@@ -52,7 +52,7 @@ class FdrFunctionalConfigurationTest < ActiveSupport::TestCase
   test "assembly identity and parameters remain fixed after reactivation" do
     assembly = create_exofdr_assembly
     original = assembly.snapshot
-    { assembly_type: nil, assembly_method: "PCB", fdr_functional_configuration: create_fdr_functional_configuration(version: 1), name: "Renamed" }.each do |attribute, value|
+    { fdr_functional_configuration_id: nil, assembly_method: "PCB", fdr_functional_configuration: create_fdr_functional_configuration(version: 1), name: "Renamed" }.each do |attribute, value|
       assert_not assembly.reload.update(attribute => value)
     end
     assembly.reload.update!(serviceability_state: "retired")

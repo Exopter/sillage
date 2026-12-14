@@ -18,6 +18,8 @@
     <p><%= link_to @campaign.name, flight_operation_path(@campaign), class: "exds-back-link" %></p>
     <% if (release = @campaign.current_release) %>
       <p><%= signed_by(@campaign, release, release.released_at, "Released by") %> · Valid until <%= local_time(release.expires_at, :long) %> for one flight</p>
+    <% elsif @selected_aircraft.active? && !@selected_aircraft.releasable? %>
+      <p class="workspace-muted">Install the wing equipment before signing a release.</p>
     <% elsif !@selected_aircraft.releasable? %>
       <p class="workspace-muted">Release unavailable while this wing is <%= @selected_aircraft.displayed_serviceability.humanize.downcase %>.</p>
     <% elsif @campaign.wing_in_use? %>

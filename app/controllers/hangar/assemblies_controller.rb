@@ -17,7 +17,7 @@ module Hangar
       @available_assemblies = @assembly.serviceability_state == "retired" ? Assembly.none : Assembly.not_retired.roots.where.not(id: excluded_ids).ordered
       if @assembly.fdr_system?
         @available_parts = Part.none
-        @available_assemblies = @available_assemblies.where(assembly_type: "ExoFDR", fdr_component_type: Assembly::FDR_MODULE_TYPES)
+        @available_assemblies = @available_assemblies.recorders.where(fdr_component_type: Assembly::FDR_MODULE_TYPES)
           .where.not(fdr_component_type: @assembly.children.select(:fdr_component_type))
       elsif @assembly.fdr_component_type.present?
         @available_assemblies = Assembly.none
@@ -25,16 +25,20 @@ module Hangar
     end
 
     def new
-      @assembly = Assembly.new(params.fetch(:assembly, ActionController::Parameters.new).permit(:assembly_type, :fdr_functional_configuration_id, :fdr_component_type))
+      @assembly = Assembly.new(params.fetch(:assembly, ActionController::Parameters.new).permit(:fdr_functional_configuration_id, :fdr_component_type))
+      @new_fdr = params[:fdr] == "1" || @assembly.controlled_fdr?
       load_parent_options
     end
 
     def create
       @assembly = Assembly.new(assembly_params)
-      if @assembly.assembly_type.in?(Assembly::ASSEMBLY_TYPES) && @assembly.save
+      @new_fdr = params[:fdr] == "1" || @assembly.controlled_fdr?
+      if @new_fdr && !@assembly.controlled_fdr?
+        @assembly.errors.add(:fdr_functional_configuration, "must be selected")
+      end
+      if @assembly.errors.empty? && @assembly.save
         redirect_to hangar_assembly_path(@assembly), notice: "Assembly created."
       else
-        @assembly.errors.add(:assembly_type, "must be selected") unless @assembly.assembly_type.in?(Assembly::ASSEMBLY_TYPES)
         load_parent_options
         render :new, status: :unprocessable_entity
       end
@@ -123,7 +127,7 @@ module Hangar
 
     def assembly_params
       params.require(:assembly).permit(
-        :name, :parent_id, :assembly_type, :fdr_functional_configuration_id, :fdr_component_type, :assembly_method, :serviceability_state, :notes, :imu_mount_profile
+        :name, :parent_id, :fdr_functional_configuration_id, :fdr_component_type, :assembly_method, :serviceability_state, :notes, :imu_mount_profile
       )
     end
 

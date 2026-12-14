@@ -92,7 +92,7 @@ module Hangar
 
     def add_assembly(assembly)
       key = "assembly-#{assembly.id}"
-      role = assembly.fdr_component_label || assembly.assembly_type || "Assembly"
+      role = assembly.fdr_component_label || (assembly.controlled_fdr? ? "ExoFDR" : "Assembly")
       nodes[key] = Node.new(key:, asset: assembly, parent_key: ("assembly-#{assembly.parent_id}" if assembly.parent_id),
         kind: assembly.fdr_system? ? "system" : "assembly", label: assembly.display_name, subtitle: role,
         search: [ assembly.display_name, assembly.internal_number, role ].join(" ").downcase, children: [])
