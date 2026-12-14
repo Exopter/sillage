@@ -29,6 +29,7 @@
      data-signal-workspace-home-url-value="<%= signal_path(view: "home") %>"
      <% if @active_session %>
        data-signal-workspace-start-boot-value="<%= @active_session.station_metadata["start_boot_id"] %>"
+       data-signal-workspace-telemetry-only-value="<%= @active_session.station_metadata["telemetry_only"] == true %>"
        data-signal-workspace-trigger-value="<%= @active_session.station_metadata["flight_trigger"] %>"
        data-signal-workspace-review-value="<%= params[:review] == "1" %>"
        data-signal-workspace-completed-value="<%= @active_session.status == "completed" %>"
@@ -46,7 +47,7 @@
        data-action="sillage:signal-start@window->signal-workspace#startFlight sillage:signal-identity-changed@window->signal-workspace#refreshIdentity sillage:signal-glide-ratio@window->signal-workspace#setGlideRatio"
      <% end %>>
   <% if @active_session %>
-    <%= render "signal/exit_dialog", flight: flight %>
+    <%= render "signal/exit_dialog", flight: flight, telemetry_only: @active_session.station_metadata["telemetry_only"] %>
   <% end %>
   <div class="signal-live-shell">
     <header class="signal-command-bar" data-signal-state="<%= @active_session ? (@active_session.station_metadata["flight_trigger"] ? "pending" : "recording") : "standby" %>">

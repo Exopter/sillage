@@ -17,6 +17,8 @@ module Api
             return head :forbidden
           end
           Signal::RecorderAccess.for_session!(session, device_id: recorder.device_id)
+          return head :conflict if session.station_metadata["telemetry_only"]
+
           origin = session.station_metadata["start_boot_id"]
           return head :conflict if op == 2 && origin && boot != origin
           flight = session.flight_id
@@ -24,8 +26,10 @@ module Api
         elsif SignalSession.where(status: %w[live syncing]).where("station_metadata ->> 'recorder_device_id' = ?", recorder.device_id).exists?
           return render json: { error: "End the active flight before changing its trigger." }, status: :conflict
         end
-        key = recorder.fdr_auth_key
-        return head :conflict unless recorder.initialized? && key&.bytesize == EmbeddedController::FDR_AUTH_KEY_BYTES
+        key = recorder.flight_command_key
+        unless key
+          return render json: { code: "command_key_unavailable", error: "SEAT command key unavailable. Check initialization in Forge." }, status: :conflict
+        end
 
         message = [ op, boot, revision, flight ].pack("CV3")
         proof = OpenSSL::HMAC.digest("SHA256", key, FdrModeCommandsController::DOMAIN + message)
@@ -40,8 +44,6 @@ module Api
         head :forbidden
       rescue ActiveRecord::RecordNotFound
         head :not_found
-      rescue EmbeddedController::AuthenticationKeyError
-        head :conflict
       end
     end
   end

@@ -233,6 +233,7 @@ prompt.hasExitDialogTarget = true
 prompt.exitActionTargets = []
 prompt.homeUrlValue = "/signal?view=home"
 prompt.exitErrorTarget = {}
+prompt.telemetryOnlyTarget = {}
 prompt.exitStatusTarget = {}
 prompt.exitDialogTarget = {open: false, showModal() {this.open = true}, close() {this.open = false}}
 prompt.autoReconnect = async () => {}

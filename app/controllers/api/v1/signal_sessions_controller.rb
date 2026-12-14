@@ -69,6 +69,7 @@ module Api
         return unless verify_gateway
         Signal::CompleteSession.new(signal_session: @signal_session,
           disposition: params[:disposition],
+          seat_stop_unconfirmed: params[:seat_stop_unconfirmed] == true,
           name: params[:flight_name], ended_at: parse_time(params[:ended_at]) || Time.current).call
         SignalSessionChannel.broadcast_to(@signal_session, type: "completed", ended_at: @signal_session.ended_at)
         render json: session_payload(@signal_session)

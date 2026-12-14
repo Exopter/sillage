@@ -294,6 +294,30 @@ assert.match(station.labelTarget.textContent, /Starting EXO-0009/)
 await station.checkIn()
 assert.equal(starts.length, 1, "one start per request")
 globalThis.fetch = originalFetch
+seat.imuHealth.quality = {...quality, trigger: {flight: 0, revision: 1}}
+seat.imuHealth.qualityAt = now
+seat.renderStandby(true, now)
+assert.ok(!seat.startButtonTarget.disabled)
+assert.match(seat.startHintTarget.textContent, /Telemetry only/)
+seat.imuHealth.quality.trigger.signal = true
+seat.renderStandby(true, now)
+assert.ok(seat.startButtonTarget.disabled)
+assert.match(seat.startHintTarget.textContent, /Forge/)
+seat.standbyIdentity.flightControl = true
+seat.renderStandby(true, now)
+assert.ok(!seat.startButtonTarget.disabled)
+Object.assign(seat, {triggerValue: "power", hasExitDialogTarget: true, exitActionTargets: [], exitErrorTarget: {},
+  exitStatusTarget: {}, telemetryOnlyTarget: {}, sessionValue: "failed-stop", ended: false})
+globalThis.fetch = async () => Response.json({code: "command_key_unavailable"}, {status: 409})
+await seat.saveSession()
+assert.equal(seat.exitStatusTarget.hidden, true)
+assert.equal(seat.telemetryOnlyTarget.hidden, false)
+assert.match(seat.exitErrorTarget.textContent, /may still be recording/)
+assert.equal(seat.ended, false)
+globalThis.fetch = async () => Response.json({}, {status: 409})
+await seat.saveSession()
+assert.equal(seat.telemetryOnlyTarget.hidden, true, "unrelated conflicts cannot offer a telemetry-only save")
+globalThis.fetch = realFetch
 globalThis.window = originalWindow
 Date.now = originalNow
 console.log("Signal phone remote check-in and guarded start tests passed")

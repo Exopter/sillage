@@ -86,6 +86,7 @@ module Api
             assembly_id: recorder.assembly&.id,
             acquisition_allowed: Signal::RecorderAccess.allowed?(recorder) == true,
             # A distributed Seat changes mode only on a command signed with its key.
+            flight_control: recorder.flight_command_key.present?,
             mode_control: recorder.initialized? && recorder.assembly&.fdr_component_type == "SEAT",
             internal_number: recorder.assembly&.internal_number,
             serial_number: recorder.assembly&.serial_number,

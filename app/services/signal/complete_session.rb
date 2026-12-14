@@ -1,7 +1,8 @@
 module Signal
   class CompleteSession
     InvalidDecision = Class.new(StandardError)
-    def initialize(signal_session:, disposition:, name: nil, ended_at: Time.current)
+    def initialize(signal_session:, disposition:, name: nil, ended_at: Time.current, seat_stop_unconfirmed: false)
+      @seat_stop_unconfirmed = seat_stop_unconfirmed
       @session = signal_session
       @disposition = disposition
       # A flight has a description only when someone writes one.
@@ -27,6 +28,9 @@ module Signal
         end
 
         create_flight if @session.flight.nil?
+        if @seat_stop_unconfirmed && @session.status.in?(%w[live syncing])
+          @session.update!(station_metadata: @session.station_metadata.merge("seat_stop_unconfirmed" => true))
+        end
         @session.complete!(ended_at: @ended_at)
         if @session.materialization_status != "complete"
           @session.flight.update!(status: "processing")

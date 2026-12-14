@@ -38,6 +38,13 @@ module Signal
           RecorderAccess.for_session!(active, device_id: @recorder.device_id)
           return active
         end
+        if @station_metadata["flight_trigger"].present? && !@recorder.recorder&.flight_command_key
+          unless @station_metadata["flight_trigger"] == "power" && @station_metadata["start_boot_id"].blank?
+            raise InvalidFlight, "SEAT command key unavailable. Check initialization in Forge before starting a flight."
+          end
+          # An autonomous recorder can still be monitored without signing any command.
+          @station_metadata = @station_metadata.except("flight_trigger").merge("telemetry_only" => true, "seat_stop_unconfirmed" => true)
+        end
         flight = prepare_flight
         session = @user.signal_sessions.create!(
           uuid: @uuid,

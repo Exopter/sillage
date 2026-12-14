@@ -142,6 +142,15 @@ class EmbeddedController < ApplicationRecord
     fdr_auth_key_installed_at.present?
   end
 
+  def flight_command_key
+    return unless initialized?
+
+    key = fdr_auth_key
+    key if key&.bytesize == FDR_AUTH_KEY_BYTES
+  rescue AuthenticationKeyError
+    nil
+  end
+
   def ensure_fdr_auth_key!
     with_lock do
       existing = fdr_auth_key
