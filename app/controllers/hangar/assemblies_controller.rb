@@ -5,14 +5,13 @@ module Hangar
     ]
 
     def index
-      @state = params[:state].presence_in([ "all", "release_required", *Assembly::SERVICEABILITY_STATES ])
+      @state = params[:state].presence_in([ "all", *Assembly::SERVICEABILITY_STATES ])
       @inventory = AssemblyInventory.new(state: @state)
       @selected_node = @inventory.find(params[:node]) || @inventory.find("assembly-#{params[:assembly_id]}")
       render partial: "inventory_details", locals: { node: @selected_node } if turbo_frame_request?
     end
 
     def show
-      load_wing_service if @assembly.wing?
       @available_parts = @assembly.serviceability_state == "retired" ? Part.none : Part.available.includes(:function).ordered
       excluded_ids = [ @assembly.id, *@assembly.descendant_ids ]
       @available_assemblies = @assembly.serviceability_state == "retired" ? Assembly.none : Assembly.not_retired.roots.where.not(id: excluded_ids).ordered
@@ -111,17 +110,6 @@ module Hangar
     end
 
     private
-
-    def load_wing_service
-      aircraft = @assembly.installations.active.first&.aircraft
-      @campaigns = aircraft&.installed_wing == @assembly ? aircraft.flight_operations.open.ordered.to_a : []
-      @campaign = @campaigns.find { |campaign| campaign.id.to_s == params[:campaign_id] }
-      @campaign ||= @campaigns.sole if @campaigns.one?
-      @release_blockers = @campaign && !@campaign.current_release ? @assembly.release_blockers : []
-      @service_history = (@assembly.wing_returns.order(returned_at: :desc).limit(10).to_a +
-        @assembly.wing_releases.includes(:flight_operation, recorded_by: :avatar_attachment).order(released_at: :desc).limit(10).to_a)
-        .sort_by { |entry| entry.is_a?(WingRelease) ? entry.released_at : entry.returned_at }.reverse.first(10)
-    end
 
     def set_assembly
       @assembly = Assembly.find(params[:id])

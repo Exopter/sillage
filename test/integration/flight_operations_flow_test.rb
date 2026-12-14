@@ -7,7 +7,7 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     @user.update!(role: "operator", first_name: "Olga", last_name: "Perez")
     UserCertification::CATALOG.each_key { |code| @user.user_certifications.create!(code:, granted_by: users(:julien)) }
     @wing = aircraft(:exowing)
-    @wing.installations.create!(installable: Assembly.create!(name: "Wing", assembly_type: "Exowing"), installed_at: Time.current)
+    @wing.installations.create!(installable: Assembly.create!(name: "Wing", assembly_type: "Exowing", serviceability_state: "serviceable"), installed_at: Time.current)
     sign_in_as @user
   end
 
@@ -359,7 +359,7 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     assert_select "#crew-signature-warning[role=tooltip][popover=manual]", /One person signs both checks/
     assert_select ".flight-operation-notice", text: /One person signs both checks/, count: 0
     wing = operation.wing
-    path = hangar_assembly_path(wing, campaign_id: operation.id, anchor: "wing-service")
+    path = hangar_aircraft_path(wing, campaign_id: operation.id, anchor: "wing-service")
     assert_select "#wing_release a[href=?]", path
     get path
     assert_select "#wing-service form[data-turbo-confirm]", count: 1
@@ -375,7 +375,7 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
         assert_select "##{list}[open]"
       end
     end
-    post release_flight_operation_path(operation), params: { assembly_id: wing.id, wing_revision: wing.cache_key_with_version, seat_setting: "4", remarks: "" }
+    post release_flight_operation_path(operation), params: { aircraft_id: wing.id, wing_revision: operation.wing_revision, seat_setting: "4", remarks: "" }
 
     operation = FlightOperation.find(operation.id)
     assert_empty operation.gates

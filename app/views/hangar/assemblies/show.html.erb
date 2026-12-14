@@ -29,7 +29,6 @@
   <% if @assembly.notes.present? %><%= simple_format @assembly.notes, class: "workspace-notes" %><% end %>
 </section>
 
-<%= render "wing_service" if @assembly.wing? %>
 <%= render "components" %>
 <%= render "fdr_system" if @assembly.fdr_component_type.present? %>
 

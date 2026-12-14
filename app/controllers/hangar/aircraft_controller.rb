@@ -49,6 +49,16 @@ module Hangar
 
     private
 
+    def load_wing_service(aircraft)
+      @campaigns = aircraft.flight_operations.open.ordered.to_a
+      @campaign = @campaigns.find { |campaign| campaign.id.to_s == params[:campaign_id] }
+      @campaign ||= @campaigns.sole if @campaigns.one?
+      @release_blockers = @campaign && !@campaign.current_release ? aircraft.release_blockers : []
+      @service_history = (aircraft.wing_returns.order(returned_at: :desc).limit(10).to_a +
+        aircraft.wing_releases.includes(:flight_operation, recorded_by: :avatar_attachment).order(released_at: :desc).limit(10).to_a)
+        .sort_by { |entry| entry.is_a?(WingRelease) ? entry.released_at : entry.returned_at }.reverse.first(10)
+    end
+
     def load_fleet(selected_id)
       @fleet = Aircraft.includes(installations: :installable).ordered.to_a
       @flight_counts = Flight.visible_to(Current.user).group(:aircraft_id).count
@@ -56,6 +66,7 @@ module Hangar
       @selected_aircraft = @fleet.find { |aircraft| aircraft.id == selected_id.to_i } || @fleet.first
       return unless @selected_aircraft
 
+      load_wing_service(@selected_aircraft) if @selected_aircraft.exowing?
       @active_installations = @selected_aircraft.installations.select(&:active?)
       @installations = @selected_aircraft.installations.includes(:installable).recent
       @install_options = install_options

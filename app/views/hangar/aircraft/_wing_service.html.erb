@@ -1,13 +1,13 @@
 <section class="workspace-panel" id="wing-service">
   <div class="workspace-panel-header">
     <h2>Release for service</h2>
-    <% tone, label = hangar_asset_status(@assembly) %>
+    <% tone, label = hangar_asset_status(@selected_aircraft) %>
     <span class="status-dot is-<%= tone %>"><span></span><%= label %></span>
   </div>
   <% if @campaigns.empty? %>
     <p class="workspace-muted">No open campaign for this wing.</p>
   <% elsif @campaigns.many? %>
-    <%= form_with url: hangar_assembly_path(@assembly, anchor: "wing-service"), method: :get, class: "workspace-form", data: { controller: "auto-submit" } do %>
+    <%= form_with url: hangar_aircraft_path(@selected_aircraft, anchor: "wing-service"), method: :get, class: "workspace-form", data: { controller: "auto-submit" } do %>
       <label><span>Campaign</span>
         <%= select_tag :campaign_id, options_for_select(@campaigns.map { |c| ["#{c.name} · #{operation_dates(c)}", c.id] }, @campaign&.id),
               include_blank: "Select a campaign", data: { action: "change->auto-submit#submit" } %>
@@ -18,8 +18,8 @@
     <p><%= link_to @campaign.name, flight_operation_path(@campaign), class: "exds-back-link" %></p>
     <% if (release = @campaign.current_release) %>
       <p><%= signed_by(@campaign, release, release.released_at, "Released by") %> · Valid until <%= local_time(release.expires_at, :long) %> for one flight</p>
-    <% elsif !@assembly.releasable? %>
-      <p class="workspace-muted">Release unavailable while this wing is <%= @assembly.serviceability_label.downcase %>.</p>
+    <% elsif !@selected_aircraft.releasable? %>
+      <p class="workspace-muted">Release unavailable while this wing is <%= @selected_aircraft.displayed_serviceability.humanize.downcase %>.</p>
     <% elsif @campaign.wing_in_use? %>
       <p class="workspace-muted">Release available after the flight and debrief.</p>
     <% elsif @release_blockers.any? %>
@@ -35,11 +35,11 @@
       </div>
     <% elsif @campaign.signer?("maintenance", Current.user) %>
       <%= form_with url: release_flight_operation_path(@campaign), class: "workspace-form",
-            data: { turbo_confirm: "Release #{@assembly.selection_label} for #{@campaign.name} as #{signature_name}?" } do %>
-        <%= hidden_field_tag :assembly_id, @assembly.id %>
-        <%= hidden_field_tag :wing_revision, @assembly.cache_key_with_version %>
+            data: { turbo_confirm: "Release #{@selected_aircraft.display_name} for #{@campaign.name} as #{signature_name}?" } do %>
+        <%= hidden_field_tag :aircraft_id, @selected_aircraft.id %>
+        <%= hidden_field_tag :wing_revision, @campaign.wing_revision %>
         <div class="workspace-form-grid">
-          <label><span>Seat setting</span><%= text_field_tag :seat_setting, @assembly.wing_releases.order(released_at: :desc).first&.seat_setting, maxlength: 200, autocomplete: "off" %></label>
+          <label><span>Seat setting</span><%= text_field_tag :seat_setting, @selected_aircraft.wing_releases.order(released_at: :desc).first&.seat_setting, maxlength: 200, autocomplete: "off" %></label>
           <label class="is-wide"><span>Remarks</span><%= text_area_tag :remarks, nil, rows: 2, maxlength: 4000 %></label>
         </div>
         <div class="workspace-actions">

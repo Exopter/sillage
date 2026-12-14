@@ -12,7 +12,7 @@ class Api::App::V1::FlightOperationsControllerTest < ActionDispatch::Integration
     end
     @token = AppToken.issue!(user: @user).token
     @aircraft = Aircraft.create!(registration: "F-TEST", name: "Test helicopter")
-    @aircraft.installations.create!(installable: Assembly.create!(name: "Wing", assembly_type: "Exowing"), installed_at: Time.current)
+    @aircraft.installations.create!(installable: Assembly.create!(name: "Wing", assembly_type: "Exowing", serviceability_state: "serviceable"), installed_at: Time.current)
     @operation = FlightOperation.create!(name: "First flights", starts_on: "2026-12-14", ends_on: "2026-12-18", location: "Drop zone", mothership: "Carrier", aircraft: @aircraft)
     @start = Time.zone.local(2026, 12, 14, 9).to_i * 1000
   end

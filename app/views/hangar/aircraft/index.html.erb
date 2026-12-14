@@ -40,6 +40,8 @@
         </div>
       </header>
 
+      <%= render "wing_service" if @campaigns %>
+
       <div class="hangar-config-head"><span class="section-eyebrow">Installed configuration</span></div>
       <div>
         <% @active_installations.each do |installation| %>

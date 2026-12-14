@@ -153,19 +153,19 @@ class FlightOperationsController < ApplicationController
     @operation.record do
       return head :forbidden unless @operation.signer?("maintenance", Current.user)
       wing = @operation.wing
-      return redirect_to_operation(alert: "The installed Exowing changed. Review it in Hangar.") unless wing && wing.id.to_s == params[:assembly_id].to_s
+      return redirect_to_operation(alert: "The installed Exowing changed. Review it in Hangar.") unless wing && wing.id.to_s == params[:aircraft_id].to_s
 
       wing.with_lock do
         unless wing.releasable? && @operation.wing == wing && !@operation.closed? && !@operation.wing_in_use?
           return redirect_to_operation(alert: "This wing cannot be released right now.")
         end
-        return redirect_to_operation(alert: "Review the latest wing status before signing.") unless params[:wing_revision] == wing.cache_key_with_version
+        return redirect_to_operation(alert: "Review the latest wing status before signing.") unless params[:wing_revision] == @operation.wing_revision
         return redirect_to_operation if @operation.current_release
         if (blockers = wing.release_blockers).any?
           return redirect_to_operation(alert: "Not serviceable yet: #{blockers.map(&:display_name).to_sentence}.")
         end
 
-        @operation.wing_releases.create!(assembly: wing, uid: SecureRandom.uuid, signer_name: helpers.signature_name, released_at: Time.current,
+        @operation.wing_releases.create!(reviewed_revision: params[:wing_revision], uid: SecureRandom.uuid, signer_name: helpers.signature_name, released_at: Time.current,
           seat_setting: params[:seat_setting].to_s.squish, remarks: params[:remarks].to_s.strip, recorded_by: Current.user)
       end
     end

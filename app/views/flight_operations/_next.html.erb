@@ -38,7 +38,7 @@
     <% elsif !can_manage_operations? %>
       <%# The team follows: the next action belongs to the crew. %>
     <% elsif anchor == "wing_release" && (wing = operation.wing) %>
-      <%= link_to "Open in Hangar", hangar_assembly_path(wing, campaign_id: operation.id, anchor: "wing-service"), class: "button-primary exds-btn exds-btn--primary" %>
+      <%= link_to "Open in Hangar", hangar_aircraft_path(wing, campaign_id: operation.id, anchor: "wing-service"), class: "button-primary exds-btn exds-btn--primary" %>
     <% elsif anchor == "procedures" %>
       <%= link_to action, procedures_flight_operation_path(operation), class: "button-primary exds-btn exds-btn--primary",
             aria: { haspopup: "dialog", controls: "checklist-reader" }, data: { action: "operation-live#openDialog" } %>

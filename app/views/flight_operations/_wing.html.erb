@@ -12,7 +12,7 @@
     <% details = capture do %>
       <span class="flight-operation-heading">
         <strong><%= wing.name %></strong>
-        <small><%= wing.identity_label %></small>
+        <small><%= wing.registration %></small>
         <% if release %>
           <small><%= signed_by(operation, release, release.released_at, "Released by") %></small>
           <small>Valid until <%= local_time(release.expires_at, :long) %></small>
@@ -24,7 +24,7 @@
       </span>
     <% end %>
     <% if can_manage_operations? %>
-      <%= link_to hangar_assembly_path(wing, campaign_id: operation.id, anchor: "wing-service"), class: "flight-operation-link checklist-reader-link" do %>
+      <%= link_to hangar_aircraft_path(wing, campaign_id: operation.id, anchor: "wing-service"), class: "flight-operation-link checklist-reader-link" do %>
         <%= details %>
         <%= sillage_icon "chevron-right", size: 16 %>
       <% end %>

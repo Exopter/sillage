@@ -1,4 +1,6 @@
 class Aircraft < ApplicationRecord
+  has_many :wing_releases, dependent: :restrict_with_error
+  has_many :wing_returns, dependent: :restrict_with_error
   has_many :installations, dependent: :restrict_with_error
   has_many :flights, dependent: :restrict_with_error
   has_many :flight_imports, dependent: :nullify
@@ -22,9 +24,45 @@ class Aircraft < ApplicationRecord
       .recent.includes(:installable).each_with_object({}) { |installation, names| names[installation.aircraft_id.to_s] ||= installation.installable.display_name }
   end
 
-  def installed_wing(at: nil)
+  def exowing?(at: nil)
     history = at ? installations.covering(at) : installations.active
-    Assembly.where(assembly_type: "Exowing").joins(:installations).merge(history.recent).first
+    history.where(installable: Assembly.where(assembly_type: "Exowing")).exists?
+  end
+
+  def releasable?
+    active? && exowing?
+  end
+
+  def installed_assemblies
+    roots = installations.active.where(installable_type: "Assembly").pluck(:installable_id)
+    ids = Assembly.where(id: roots).flat_map { |root| [ root.id, *root.descendant_ids ] }
+    Assembly.where(id: ids)
+  end
+
+  def release_blockers
+    installed_assemblies.where.not(serviceability_state: "serviceable").ordered.to_a
+  end
+
+  def configuration_digest
+    assemblies = installed_assemblies
+    Digest::SHA256.hexdigest([
+      id, installations.active.order(:id).pluck(:id, :installable_type, :installable_id),
+      assemblies.order(:id).pluck(:id, :parent_id, :serviceability_state, :updated_at).map do |assembly_id, parent_id, state, updated|
+        [ assembly_id, parent_id, state, updated.utc.iso8601(6) ]
+      end,
+      PartInstallation.active.where(assembly_id: assemblies).order(:id).pluck(:id, :assembly_id, :part_id)
+    ].to_json)
+  end
+
+  def displayed_serviceability
+    return "unavailable" unless active?
+
+    release = wing_releases.order(released_at: :desc, id: :desc).first
+    return "serviceable" if release&.flight_operation&.current_release(installed: self)
+    returns = release ? wing_returns.where("returned_at >= ?", release.released_at) : wing_returns
+    return "in_maintenance" if returns.exists? || release_blockers.any?
+
+    "release_required"
   end
 
   def installed_fdr
@@ -33,9 +71,7 @@ class Aircraft < ApplicationRecord
 
   # The board of the onboard Display, anywhere in the assemblies the aircraft carries.
   def installed_display
-    roots = Assembly.where(id: installations.active.where(installable_type: "Assembly").select(:installable_id))
-    ids = roots.flat_map { |root| [ root.id, *root.descendant_ids ] }
-    Assembly.where(id: ids, assembly_type: "ExoFDR", fdr_component_type: "DISPLAY").order(id: :desc).filter_map(&:embedded_controller).first
+    installed_assemblies.where(assembly_type: "ExoFDR", fdr_component_type: "DISPLAY").order(id: :desc).filter_map(&:embedded_controller).first
   end
 
   def display_name
@@ -66,6 +102,8 @@ class Aircraft < ApplicationRecord
 
   def deletion_blockers
     [].tap do |blockers|
+      blockers << "wing releases" if wing_releases.exists?
+      blockers << "wing returns" if wing_returns.exists?
       blockers << "flight history" if flights.exists?
       blockers << "installation history" if installations.exists?
       blockers << "flight operations" if flight_operations.exists?

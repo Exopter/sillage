@@ -15,8 +15,9 @@ module Hangar::AircraftHelper
   end
 
   def hangar_asset_status(asset)
-    if asset.is_a?(Assembly)
+    if asset.is_a?(Assembly) || asset.is_a?(Aircraft)
       return {
+        "unavailable" => [ "unknown", "Unavailable" ],
         "in_preparation" => [ "pending", "In preparation" ],
         "in_maintenance" => [ "caution", "In maintenance" ],
         "serviceable" => [ "ready", "Serviceable" ],
@@ -35,6 +36,8 @@ module Hangar::AircraftHelper
   end
 
   def hangar_aircraft_status(aircraft)
+    return hangar_asset_status(aircraft) if aircraft.exowing?
+
     aircraft.active? ? [ "ready", "Ready" ] : [ "unknown", "Unavailable" ]
   end
 

@@ -16,7 +16,7 @@ class FlightOperations::NoticesTest < ActiveSupport::TestCase
     { @pilot => %w[test_pilot], @operator => %w[operator], @engineer => %w[exowing_engineer exowing_verificator] }.each do |user, codes|
       codes.each { |code| user.user_certifications.create!(code:, granted_by: @pilot) }
     end
-    @wing = Assembly.create!(name: "Wing", assembly_type: "Exowing", serviceability_state: "in_maintenance")
+    @wing = Assembly.create!(name: "Wing", assembly_type: "Exowing", serviceability_state: "serviceable")
     aircraft(:exowing).installations.create!(installable: @wing, installed_at: 1.day.ago)
     version = ChecklistVersion.create!(phases: ExowingChecklist.phases("v07"), version_label: "V0.7", published_at: Time.current)
     @campaign = FlightOperation.create!(name: "First flights", location: "Beni Mellal", time_zone: "Africa/Casablanca", aircraft: aircraft(:exowing),
@@ -228,7 +228,7 @@ class FlightOperations::NoticesTest < ActiveSupport::TestCase
     @campaign.procedure_approvals.create!(document: "Check-list", version: document[:version], source_edited_on: document[:edited_on],
       signer_name: @pilot.full_name, approved_at: 2.minutes.ago, recorded_by: @pilot)
     travel(-1.minute) { %w[phase_00 phase_0].each { |list| sign(list, @campaign.checklist.phase(list)["items"]) } }
-    @campaign.wing_releases.create!(assembly: @wing, uid: SecureRandom.uuid, signer_name: @engineer.full_name, released_at: Time.current, recorded_by: @engineer)
+    @campaign.wing_releases.create!(uid: SecureRandom.uuid, signer_name: @engineer.full_name, released_at: Time.current, recorded_by: @engineer)
   end
 
   def fly(flight, skip: false)

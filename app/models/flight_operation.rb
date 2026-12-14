@@ -233,14 +233,16 @@ class FlightOperation < ApplicationRecord
   end
 
   def wing
-    aircraft&.installed_wing
+    aircraft if aircraft&.exowing?
   end
 
-  def wing_revision
+  def wing_revision(digest: nil)
     installed = wing
     return "" unless installed
 
-    [ installed.cache_key_with_version, current_release(Time.current, installed:)&.id ].join("/")
+    digest ||= installed.configuration_digest
+    [ installed.id, digest, installed.wing_returns.maximum(:id), installed.wing_releases.maximum(:id),
+      current_release(Time.current, installed:, digest:)&.id ].join("/")
   end
 
   def wing_in_use?
@@ -254,14 +256,14 @@ class FlightOperation < ApplicationRecord
       .includes(:actions).any? { |flight| !flight.state.ended? }
   end
 
-  # A release follows one installation, one campaign and one flight for up to 24 hours.
-  def current_release(now = Time.current, installed: wing)
-    return unless installed&.serviceability_state == "serviceable"
+  # A release follows one aircraft configuration, one campaign and one flight for up to 24 hours.
+  def current_release(now = Time.current, installed: wing, digest: nil)
+    return unless installed&.id == aircraft_id && installed&.releasable?
 
     release = installed.wing_releases.order(released_at: :desc, id: :desc).first
     return unless release && release.flight_operation_id == id && release.valid_at?(now)
     return if installed.wing_returns.where("returned_at >= ?", release.released_at).exists?
-    return unless installed.installations.active.where(aircraft_id:).covering(release.released_at).exists?
+    return unless release.configuration_digest == (digest || installed.configuration_digest)
 
     last = test_flights.max_by(&:started_at)
     release unless last && release.released_at <= (last.state.ended_at || last.started_at)
