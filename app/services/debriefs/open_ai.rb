@@ -27,8 +27,8 @@ module Debriefs
     end
 
     def transcribe(audio)
-      audio.open do |file|
-        base = [ [ "model", "gpt-transcribe" ], [ "file", file, { filename: audio.filename.to_s, content_type: audio.content_type } ] ]
+      transcription_file(audio) do |file, metadata|
+        base = [ [ "model", "gpt-transcribe" ], [ "file", file, metadata ] ]
         hints = [ [ "prompt", CONTEXT ], *KEYWORDS.map { |keyword| [ "keywords[]", keyword ] }, *%w[en fr].map { |language| [ "languages[]", language ] } ]
         begin
           transcription(base + hints)
@@ -105,6 +105,23 @@ module Debriefs
     TEXT
 
     private
+
+    # Keep the original in storage. Only compress the copy sent for transcription.
+    def transcription_file(audio)
+      audio.open do |file|
+        unless audio.filename.extension.downcase == "wav" && file.size > 24.megabytes
+          return yield file, { filename: audio.filename.to_s, content_type: audio.content_type }
+        end
+
+        Tempfile.create([ "debrief", ".m4a" ]) do |copy|
+          ok = system("ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-protocol_whitelist", "file",
+            "-f", "wav", "-i", file.path, "-vn", "-c:a", "aac", "-b:a", "40k", copy.path)
+          raise Error, "Audio conversion failed" unless ok && copy.size.positive?
+
+          yield copy, { filename: "debrief.m4a", content_type: "audio/mp4" }
+        end
+      end
+    end
 
     def transcription(fields)
       uri = URI("https://api.openai.com/v1/audio/transcriptions")

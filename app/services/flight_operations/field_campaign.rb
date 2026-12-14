@@ -66,6 +66,31 @@ module FlightOperations
       cited.accounts.values.filter_map(&:avatar_attachment).find { |attachment| attachment.id.to_s == id.to_s } || raise(ActiveRecord::RecordNotFound)
     end
 
+    # An offline submission is bound to the exact flight, pilot and checklist. Unrelated
+    # changes to the campaign revision must not invalidate an already recorded debrief.
+    def submit_debrief!(params)
+      uuid = params.require(:submissionId).to_s
+      raise Conflict unless uuid.match?(/\A[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\z/)
+
+      @operation.with_lock do
+        raise Forbidden unless roles.include?("pilot") && params.require(:pilotId).to_s == @user.id.to_s
+        flight = locked_flight(params)
+        raise Forbidden unless flight.pilot == @user
+        prior = flight.flight_debriefs.find_by(uuid:, user: @user)
+        if prior
+          raise Conflict unless prior.flight_comment_id && prior.status != "recording"
+        else
+          raise Conflict if @operation.closed? || @operation.pilot != @user ||
+            params.require(:version) != @operation.checklist_for(flight).label ||
+            params.require(:version) != @operation.checklist.label
+
+          debrief!(params, uuid:, flight:)
+          @operation.update!(revision: @operation.revision + 1)
+        end
+      end
+      { receipt: uuid, flightId: params[:flightId].to_i }
+    end
+
     def apply!(params)
       @operation.record do
         raise Forbidden if roles.empty?
@@ -243,21 +268,35 @@ module FlightOperations
       flight.capture_configuration!
     end
 
-    def debrief!(params)
+    def valid_debrief_audio?(audio)
+      type = Marcel::MimeType.for(audio.tempfile)
+      return true if type.in?(%w[audio/webm audio/mp4 audio/ogg video/webm video/mp4])
+      return false unless type.in?(%w[audio/x-wav audio/wav])
+
+      # The mobile stream writes a 44-byte PCM header and updates it after each buffer.
+      audio.rewind
+      riff, size, wave, fmt, length, codec, channels, rate, bytes, align, bits, data, payload =
+        audio.read(44).unpack("a4Va4a4VvvVVvva4V")
+      [ riff, wave, fmt, data ] == [ "RIFF", "WAVE", "fmt ", "data" ] && size == audio.size - 8 &&
+        length == 16 && codec == 1 && channels == 1 && rate.in?([ 16_000, 24_000, 44_100, 48_000 ]) &&
+        bytes == rate * 2 && align == 2 && bits == 16 && payload == audio.size - 44 && payload.positive? && payload.even?
+    end
+
+    def debrief!(params, uuid: SecureRandom.uuid, flight: nil)
       raise Forbidden unless roles.include?("pilot")
-      flight = locked_flight(params)
+      flight ||= locked_flight(params)
       raise Conflict unless flight.operational_status == "landed" && flight.pilot == @user && !flight.live?
       raise Conflict if flight.flight_debriefs.exists?(status: "recording")
 
       audio = params[:audio]
       if audio
         raise Conflict unless audio.is_a?(ActionDispatch::Http::UploadedFile) && audio.size.between?(1, 100.megabytes) &&
-          %w[audio/webm audio/mp4 audio/ogg video/webm video/mp4].include?(Marcel::MimeType.for(audio.tempfile))
+          valid_debrief_audio?(audio)
         audio.tempfile.rewind
       end
       summary = params[:summary].to_s.strip.presence
       raise Conflict unless audio || summary
-      debrief = flight.flight_debriefs.create!(user: @user, uuid: SecureRandom.uuid, status: audio ? "uploaded" : "published", summary:)
+      debrief = flight.flight_debriefs.create!(user: @user, uuid:, status: audio ? "uploaded" : "published", summary:)
       debrief.audio.attach(audio) if audio
       debrief.publish_entry!(@user)
       FlightDebriefJob.perform_later(debrief.id) if audio
