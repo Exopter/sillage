@@ -206,7 +206,11 @@ class Api::App::V1::FieldCampaignsControllerTest < ActionDispatch::IntegrationTe
     submit(@operator, kind: "prepare", revision:)
     assert_response :success
     assert_equal 2, @campaign.flights.count
-    assert_equal @pilot, @campaign.flights.order(:id).last.pilot
+    flight = @campaign.flights.order(:id).last
+    assert_equal [ @pilot, @operator, @campaign.flight_folder, "planned" ], [ flight.pilot, flight.user, flight.folder, flight.operational_status ]
+    assert_not flight.folder.manageable_by?(@operator)
+    assert flight.visible_to?(@operator)
+    assert flight.visible_to?(@pilot)
     submit(@operator, kind: "prepare", revision:)
     assert_response :conflict
   end

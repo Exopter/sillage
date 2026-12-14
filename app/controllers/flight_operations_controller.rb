@@ -44,7 +44,6 @@ class FlightOperationsController < ApplicationController
     flight = Current.user.flights.new(attributes.merge(status: "preparation", environment: "sky"))
     @operation.record do
       flight.flight_operation = @operation
-      flight.folder = FlightFolder.contributable_to(Current.user).find_by(flight_operation: @operation)
       flight.save!
       flight.capture_configuration!
     end

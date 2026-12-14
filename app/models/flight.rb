@@ -346,6 +346,7 @@ class Flight < ApplicationRecord
   def apply_operation
     return unless flight_operation
 
+    self.folder = flight_operation.flight_folder if new_record? && folder_id.nil?
     self.aircraft = flight_operation.aircraft
     # The campaign can move: a saved flight keeps its own location.
     linked = persisted? && !will_save_change_to_flight_operation_id?
@@ -404,6 +405,8 @@ class Flight < ApplicationRecord
 
   def folder_must_accept_contributor
     return if folder_id.nil?
+    # Campaign creation can file a new flight without granting general folder access.
+    return if new_record? && flight_operation_id && folder_id == flight_operation&.flight_folder&.id
 
     errors.add(:folder, "must allow the person moving the flight to contribute") unless folder&.contributable_by?(folder_assignment_user || user)
   end

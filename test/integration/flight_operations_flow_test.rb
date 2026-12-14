@@ -181,6 +181,31 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "another operator files planned flights in the campaign without gaining folder rights" do
+    owner = users(:julien)
+    campaign = FlightOperation.create!(name: "Private campaign", starts_on: Date.current, ends_on: Date.tomorrow,
+      location: "Zone", aircraft: @wing, mothership: "Carrier", created_by: owner)
+    folder = campaign.flight_folder
+    post prepare_flight_operation_path(campaign), params: { flight: { description: "From Ops" } }
+    assert_redirected_to flight_operation_path(campaign, anchor: "flights")
+    post flights_path, params: { intent: "prepare", flight: { flight_operation_id: campaign.id, folder_id: "" } }
+    assert_response :redirect
+    assert_equal 2, campaign.flights.count
+    assert_not folder.manageable_by?(@user)
+    assert_not folder.visible_to?(@user)
+    assert_empty folder.memberships
+    other = owner.flight_folders.create!(name: "Unrelated")
+    assert_not @user.flights.new(flight_operation: campaign, status: "preparation", folder: other).valid?
+
+    sign_in_as owner
+    get flights_path(folder: folder.id)
+    assert_response :success
+    campaign.flights.each do |flight|
+      assert_equal [ folder, @user ], [ flight.folder, flight.user ]
+      assert_select ".exds-browser-entry[data-entry=?] .status-dot", "flight:#{flight.id}", text: "Planned"
+    end
+  end
+
   test "campaigns create distinct private folders and default new flights to them" do
     get flight_operations_path
     assert_select ".exds-tab[aria-current=page]", "Campaigns"

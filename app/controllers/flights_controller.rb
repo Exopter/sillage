@@ -51,7 +51,6 @@ class FlightsController < ApplicationController
     prepare_manual_location(attributes)
     status = params[:intent] == "prepare" ? "preparation" : "logged"
     @flight = Current.user.flights.new(attributes.merge(status:))
-    assign_campaign_folder unless attributes.key?(:folder_id)
 
     if @flight.save
       @flight.capture_configuration!

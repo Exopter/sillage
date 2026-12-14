@@ -238,7 +238,6 @@ module FlightOperations
     def prepare!(params)
       raise Forbidden unless roles.intersect?(%w[pilot flightOperator]) && @operation.qualified_member("pilot")
       flight = @user.flights.create!(flight_operation: @operation, status: "preparation", environment: "sky",
-        folder: FlightFolder.contributable_to(@user).find_by(flight_operation: @operation),
         flown_on: params[:date].presence, flown_at: params[:time].presence, description: params[:description].to_s.strip)
       flight.capture_configuration!
     end

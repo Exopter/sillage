@@ -22,8 +22,9 @@ class CampaignTeamFlowTest < ActionDispatch::IntegrationTest
     engineer.update!(role: "operator")
     certification = engineer.user_certifications.create!(code: "onboard_systems_engineer", granted_by: users(:julien))
     folder = @campaign.flight_folder
-    @flight.update!(folder:)
+    assert_equal folder, @flight.folder
     unfiled = @operator.flights.create!(flight_operation: @campaign, status: "preparation")
+    unfiled.update!(folder: nil)
     sign_in_as engineer
 
     get flights_path(folder: folder.id)
