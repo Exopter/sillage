@@ -67,6 +67,8 @@ module ExoFdr
         @flight_import.update!(included_in_flights_at: @flight_import.included_in_flights_at || Time.current,
           details: @flight_import.details.to_h.merge("signal_flight_id" => flight_ids.first))
       end
+      # A phone checklist can identify a campaign flight without a Signal session.
+      attach_campaign_recording(sources.first) if sources.one? && !@flight_import.target_flight_id
       set_aside = @flight_import.automatically_set_aside?
       @flight_import.flights.where.not(id: @flight_import.target_flight_id).destroy_all unless set_aside
       sources.each.with_index(1) do |source, index|
@@ -85,6 +87,30 @@ module ExoFdr
     ensure
       sources&.each { |source| source.fetch(:records).close }
       @seen_sequences&.each_value(&:close)
+    end
+
+    def attach_campaign_recording(source)
+      header = source.fetch(:header)
+      return unless header["flight_id"] && header["device_id"].present? && header["device_id"] == @flight_import.device_id
+
+      flight = Flight.lock.find_by(id: header["flight_id"], status: "preparation", flight_import_id: nil)
+      return unless flight&.flight_operation_id && flight.fdr_id && !flight.started_at
+      user = @flight_import.user
+      return unless flight.visible_to?(user)
+      return unless flight.owned_by?(user) || flight.flight_operation.crew_members.any? { |member|
+        member.user_id == user.id && member.role.in?(%w[pilot flightOperator]) && member.active_holder?
+      }
+      return if flight.signal_sessions.exists? || flight.track_points.exists? || flight.sensor_samples.exists?
+      return unless flight.flight_operation.checks.signed.exists?(flight_id: flight.id)
+
+      at = source.fetch(:clock).started_at
+      return if at && flight.flown_on && flight.flight_operation.today(at) != flight.flown_on
+
+      board = EmbeddedController.find_by(device_id: header["device_id"])
+      seat = at ? board&.assembly_at(at) : board&.assembly
+      return unless seat&.fdr_component_type == "SEAT" && seat.fdr_system_at(at)&.id == flight.fdr_id
+
+      @flight_import.update!(target_flight: flight, included_in_flights_at: Time.current)
     end
 
     def decode_source(blob, header)

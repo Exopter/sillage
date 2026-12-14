@@ -1,8 +1,37 @@
 require "test_helper"
+require Rails.root.join("db/seeds/exowing_checklist")
 require_relative "../../support/exo_fdr_binary"
 
 class ExoFdr::ImportServiceTest < ActiveSupport::TestCase
   include ExoFdrBinary
+
+  test "an identified SEAT recording fills only its checked campaign flight without Signal" do
+    wing = aircraft(:exowing)
+    wing.installations.create!(installable: Assembly.create!(name: "Wing", assembly_type: "Exowing"), installed_at: Time.current)
+    version = ChecklistVersion.create!(phases: ExowingChecklist.phases("v07"), version_label: "V0.7", published_at: Time.current)
+    operation = FlightOperation.create!(name: "Campaign", aircraft: wing, starts_on: Date.current, ends_on: Date.tomorrow,
+      mothership: "Carrier", location: "Test", created_by: users(:julien), checklist_version: version)
+    configuration = create_fdr_functional_configuration(version: 2)
+    system = Assembly.create!(assembly_type: "ExoFDR", fdr_component_type: "SYSTEMS", fdr_functional_configuration: configuration)
+    seat = Assembly.create!(assembly_type: "ExoFDR", fdr_component_type: "SEAT", fdr_functional_configuration: configuration, parent: system)
+    board = create_embedded_controller(assembly: seat, device_id: "ECU-10BDA3024404")
+    flight = users(:julien).flights.create!(flight_operation: operation, status: "preparation", fdr: system)
+    operation.checks.create!(flight:, list: "flight_1", item_key: "test", signer_name: "Operator", signed_at: Time.current, day: Date.current)
+    binary = fdr_binary([ { sequence: 0, timestamp_us: 1_000_000, type: 2, payload: [ 5, 3, 0, 0, 1, 0, 0 ].pack("CCve4") } ])
+    binary[42, 18] = [ "FL", flight.id, board.device_id.delete_prefix("ECU-") ].pack("a2Va12")
+    binary[60, 4] = [ Zlib.crc32(binary[0, 60]) ].pack("V")
+    imported = fdr_import(binary, device_id: board.device_id)
+    assert_no_difference "Flight.count" do
+      ExoFdr::ImportService.new(imported).call
+    end
+    assert_equal flight, imported.reload.target_flight
+    assert_equal imported, flight.reload.flight_import
+    assert_equal 1, flight.sensor_samples.count
+    another = fdr_import(binary, device_id: board.device_id)
+    ExoFdr::ImportService.new(another).call
+    assert_nil another.reload.target_flight
+    assert_equal imported, flight.reload.flight_import
+  end
 
   test "imports a distributed Seat recording with every module's samples attributed" do
     seat, central, airspeed = 0x0000C8BE85F61B44, 0x000050233AD9B4DC, 0x0000748583F61B44
