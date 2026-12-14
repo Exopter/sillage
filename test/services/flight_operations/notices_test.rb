@@ -127,10 +127,12 @@ class FlightOperations::NoticesTest < ActiveSupport::TestCase
 
   test "an unfinished Taxi list does not silence the campaign for good" do
     flight = plan(14, "12:00")
+    plan(14, "19:00")
     sign("flight_2", @campaign.checklist.phase("flight_2")["items"], flight:)
     assert_predicate self, :quiet?
     travel 6.hours
     assert_not quiet?
+    assert_empty titles(Time.current, only: "wing/")
   end
 
   test "the day is told to the crew and the team once nothing more was planned" do

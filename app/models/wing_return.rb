@@ -1,5 +1,5 @@
-# A flight can finish through several channels. Only its first end returns the
-# installed wing to maintenance, even when a recording is imported later.
+# Consume the release once per flight, even when landing checks or a
+# recording arrive after the next release.
 class WingReturn < ApplicationRecord
   belongs_to :assembly
   belongs_to :flight, optional: true

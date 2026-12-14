@@ -104,8 +104,10 @@ module FlightOperations
       engineer = signers.assoc("maintenance")&.last
       return unless soon? && engineer && installed&.releasable? && gates.include?("wing_release")
 
+      return if @operation.wing_in_use?
+
       back = installed.wing_returns.order(returned_at: :desc, id: :desc).first
-      back = nil if back && (back.flight&.flight_operation_id != @operation.id || installed.wing_releases.exists?(released_at: back.returned_at..))
+      back = nil if back && (back.flight&.flight_operation_id != @operation.id || installed.wing_releases.where("released_at > ?", back.returned_at).exists?)
       return unless back || lead?
 
       title = back ? "The wing is back with you" : "The wing is waiting for you"

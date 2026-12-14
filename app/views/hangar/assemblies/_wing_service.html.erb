@@ -64,7 +64,7 @@
             </dd>
           </div>
         <% else %>
-          <div><dt><%= local_time(entry.returned_at, :long) %></dt><dd>Flight ended · <%= entry.flight_code %></dd></div>
+          <div><dt><%= local_time(entry.returned_at, :long) %></dt><dd>Wing used · <%= entry.flight_code %></dd></div>
         <% end %>
       <% end %>
     </dl>

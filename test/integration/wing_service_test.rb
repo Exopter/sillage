@@ -76,23 +76,43 @@ class WingServiceTest < ActionDispatch::IntegrationTest
     assert_equal "serviceable", @wing.reload.displayed_serviceability
   end
 
-  test "phase 7 returns the wing only once even if the recording arrives later" do
+  test "the first signed ascent check consumes the release and blocks release until landing" do
     sign_release
     travel 5.minutes
-    items = @operation.checklist.phase("flight_7")["items"]
-    items.each do |item|
-      assert_equal "serviceable", @wing.reload.serviceability_state
-      @operation.checks.create!(flight: @flight, list: "flight_7", day: Date.current, item_key: item["id"],
-        signer_name: "Pilot", signed_at: Time.current)
-    end
+    sign_check("flight_1")
+    sign_check("flight_2", skipped_reason: "Deferred")
+    assert @operation.reload.current_release
+    assert_empty @wing.wing_returns
+
+    sign_check("flight_2", index: 1)
+    assert_equal "in_flight", @flight.reload.operational_status
     assert_equal "in_maintenance", @wing.reload.serviceability_state
+    assert_nil @operation.reload.current_release
+    assert_no_difference "WingRelease.count" do
+      post release_flight_operation_path(@operation), params: { assembly_id: @wing.id, wing_revision: @wing.cache_key_with_version }
+    end
+    get hangar_assembly_path(@wing, campaign_id: @operation.id)
+    assert_select "#wing-service dd", text: "Wing used · #{@flight.code}"
+
+    travel 1.minute
+    sign_check("flight_7")
+    assert_equal "landed", @flight.reload.operational_status
     travel 1.minute
     sign_release
     travel 1.minute
+    sign_check("flight_7", index: 1)
     @flight.update!(ended_at: Time.current)
     assert_equal "serviceable", @wing.reload.serviceability_state
-    assert @operation.current_release
+    assert @operation.reload.current_release
     assert_equal 1, @wing.wing_returns.count
+  end
+
+  test "the first Taxi signature returns the wing even without Ascent or a complete checklist" do
+    sign_release
+    travel 5.minutes
+    sign_check("flight_7")
+    assert_equal "in_maintenance", @wing.reload.serviceability_state
+    assert_nil @operation.reload.current_release
   end
 
   test "replacement wings do not inherit releases or returns from another installation" do
@@ -163,6 +183,12 @@ class WingServiceTest < ActionDispatch::IntegrationTest
   end
 
   private
+
+  def sign_check(list, index: 0, skipped_reason: nil)
+    item = @operation.checklist.phase(list)["items"].fetch(index)
+    @operation.checks.create!(flight: @flight, list:, day: Date.current, item_key: item["id"],
+      signer_name: "Pilot", signed_at: Time.current, skipped_reason:)
+  end
 
   def sign_release
     assert_difference "WingRelease.count", 1 do

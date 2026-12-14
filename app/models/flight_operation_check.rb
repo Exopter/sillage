@@ -16,14 +16,15 @@ class FlightOperationCheck < ApplicationRecord
   scope :in_force, -> { where(removed_at: nil) }
   scope :signed, -> { in_force.where(skipped_reason: nil) }
 
-  after_create :return_wing_if_complete, if: -> { flight_id? && list == "flight_7" }
+  after_create :return_wing_for_flight
 
   private
 
-  def return_wing_if_complete
-    items = flight_operation.checklist_for(flight).phase(list)["items"].pluck("id")
-    signed = flight_operation.checks.signed.where(flight_id:, list:).pluck(:item_key)
-    WingReturn.record!(flight, at: signed_at) if items.any? && (items - signed).empty?
+  def return_wing_for_flight
+    # Match FlightProgress. Taxi also covers flights without an Ascent signature.
+    return unless flight_id? && list.in?(%w[flight_2 flight_7]) && skipped_reason.blank? && removed_at.nil?
+
+    WingReturn.record!(flight, at: signed_at)
   end
 
   def flight_phase
