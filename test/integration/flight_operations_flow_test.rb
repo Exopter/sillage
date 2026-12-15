@@ -281,7 +281,7 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     campaign.reload
     [ other, @user ].each do |account|
       assert campaign.owns_item?({ "owner" => "chiefPilot" }, account)
-      assert_equal 7, FlightOperations::DisplayAccess.rights(campaign)[account.id]
+      assert_equal account == @user ? 15 : 7, FlightOperations::DisplayAccess.rights(campaign)[account.id]
     end
     get flight_operation_path(campaign)
     assert_select "#crew-editor [aria-label='Assigned operators'] li", count: 2

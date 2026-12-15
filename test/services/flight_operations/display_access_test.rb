@@ -56,6 +56,22 @@ class FlightOperations::DisplayAccessTest < ActionDispatch::IntegrationTest
     assert_response :forbidden
   end
 
+  test "the pilot gets priority without checklist rights or invalidating other passes" do
+    old_operator = fetch(@operator)
+    old_crew = fetch(@systems)
+    @systems.user_certifications.create!(code: "test_pilot", granted_by: @admin)
+    pilot = assign(@campaign, "pilot", @systems)
+
+    priority_pass = fetch(@systems)
+    assert_equal [ 1, 11, 0, 1, @systems.id, @campaign.id ], decode(priority_pass)
+    assert_not_equal old_crew["id"], priority_pass["id"]
+    assert_equal old_operator["id"], fetch(@operator)["id"]
+
+    pilot.destroy!
+    assert_equal [ 1, 3, 0, 2, @systems.id, @campaign.id ], decode(fetch(@systems))
+    assert_not_equal old_operator["id"], fetch(@operator)["id"]
+  end
+
   test "the team and strangers get no pass" do
     follower = User.create!(email_address: "team@example.test", password: "password-for-tests-1", role: "operator", invitation_accepted_at: Time.current)
     fetch(follower)
