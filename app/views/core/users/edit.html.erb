@@ -12,6 +12,12 @@
   <%= form_with model: @user, url: core_user_path(@user), method: :patch, class: "core-form-panels" do |form| %>
     <section class="core-panel" aria-labelledby="core-user-account">
       <h2 id="core-user-account">Account</h2>
+      <div class="core-form">
+        <label>
+          <span>Email address</span>
+          <%= form.email_field :email_address, required: true, autocomplete: "off" %>
+        </label>
+      </div>
       <div class="core-form is-paired">
         <label>
           <span>First name</span>
@@ -62,5 +68,16 @@
       <%= link_to "Cancel", core_users_path, class: "button-secondary exds-btn exds-btn--secondary" %>
       <%= form.submit "Save user", class: "button-primary exds-btn exds-btn--primary" %>
     </div>
+  <% end %>
+
+  <% unless @user == Current.user %>
+    <section class="core-panel" aria-labelledby="core-user-deletion">
+      <h2 id="core-user-deletion">Delete account</h2>
+      <p class="core-panel-lede">Permanently remove this user's access, owned flights and recordings.</p>
+      <div class="exds-form-actions">
+        <%= button_to "Delete user", core_user_path(@user), method: :delete, class: "button-danger exds-btn exds-btn--danger",
+          form: { data: { turbo_confirm: "Permanently delete #{@user.email_address_in_database} and their owned flights and recordings? This cannot be undone." } } %>
+      </div>
+    </section>
   <% end %>
 </section>

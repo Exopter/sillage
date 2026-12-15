@@ -19,8 +19,14 @@ class PasswordsController < ApplicationController
   end
 
   def update
-    if @user.update(password_params)
-      @user.sessions.destroy_all
+    updated = @user.with_lock do
+      if @user.disabled? || User.find_by_password_reset_token(params[:token]) != @user
+        return redirect_to new_password_path, alert: "Password reset link is invalid or has expired."
+      end
+
+      @user.update(password_params).tap { |saved| @user.sessions.destroy_all if saved }
+    end
+    if updated
       redirect_to new_session_path, notice: "Password has been reset."
     else
       flash.now[:alert] = @user.errors.full_messages.to_sentence

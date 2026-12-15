@@ -190,4 +190,111 @@ class Core::UsersControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to core_users_path
     assert_equal "You cannot disable your own account.", flash[:alert]
   end
+
+  test "changes the sign-in address of the existing account and invalidates old reset links" do
+    sign_in_as users(:julien)
+    user = users(:operator)
+    token = user.password_reset_token
+
+    get edit_core_user_path(user)
+    assert_select "input[type=email][name='user[email_address]'][value=?]", user.email_address
+
+    assert_no_difference "User.count" do
+      patch core_user_path(user), params: { user: { role: user.role, email_address: " Pilot@Example.com " } }
+    end
+
+    assert_redirected_to core_users_path
+    assert_equal "pilot@example.com", user.reload.email_address
+    assert user.authenticate("password123456")
+    assert_nil User.find_by_password_reset_token(token)
+    assert_equal user, User.find_by_password_reset_token(user.password_reset_token)
+  end
+
+  test "rejects invalid and duplicate email addresses without saving other changes" do
+    sign_in_as users(:julien)
+    user = users(:operator)
+
+    [ "", "invalid-email", " JULIEN@EXOPTER.COM " ].each do |address|
+      assert_no_changes -> { user.reload.attributes.slice("email_address", "role") } do
+        patch core_user_path(user), params: { user: { role: "operator", email_address: address } }
+        assert_response :unprocessable_entity
+      end
+    end
+  end
+
+  test "changing the default admin address keeps FDR uploads assigned to the admin" do
+    admin = users(:julien)
+    sign_in_as admin
+
+    assert_no_difference "User.count" do
+      patch core_user_path(admin), params: { user: { role: admin.role, email_address: "admin@example.com" } }
+      assert_redirected_to core_users_path
+      assert_equal admin, User.default_admin
+    end
+  end
+
+  test "updating a pending invitation invalidates the link and allows resending to the new address" do
+    sign_in_as users(:julien)
+    user = users(:invited)
+    token = user.invitation_token
+
+    patch core_user_path(user), params: { user: { role: user.role, email_address: "pending@example.com" } }
+
+    assert_redirected_to core_users_path
+    assert_nil User.for_activation_token(token)
+    assert_enqueued_email_with UserMailer, :invitation, args: [ user ] do
+      post resend_invitation_core_user_path(user)
+    end
+    assert_equal "pending@example.com", user.reload.email_address
+    assert_equal user, User.for_activation_token(user.invitation_token)
+  end
+
+  test "only an administrator can delete a different account" do
+    user = users(:invited)
+    sign_in_as users(:operator)
+    assert_no_difference "User.count" do
+      delete core_user_path(user)
+      assert_response :forbidden
+    end
+
+    admin = users(:julien)
+    sign_in_as admin
+    get edit_core_user_path(admin)
+    assert_select "#core-user-deletion", count: 0
+    assert_no_difference "User.count" do
+      delete core_user_path(admin)
+      assert_redirected_to edit_core_user_path(admin)
+    end
+
+    assert_difference "User.count", -1 do
+      delete core_user_path(user)
+    end
+    assert_response :see_other
+    assert_redirected_to core_users_path
+    assert_not User.exists?(user.id)
+  end
+
+  test "deletion revokes access and preserves operational references anonymously" do
+    admin = users(:julien)
+    user = users(:operator)
+    sign_in_as admin
+    certification = user.user_certifications.create!(code: "test_pilot", granted_by: admin)
+    session = user.sessions.create!
+    token = AppToken.issue!(user:).token
+    email = user.email_address
+
+    delete core_user_path(user)
+
+    assert_redirected_to core_users_path
+    assert_equal user.id, certification.reload.user_id
+    assert user.reload.disabled?
+    assert_nil user.password_digest
+    assert_nil User.find_by(email_address: email)
+    assert_not Session.exists?(session.id)
+    assert_nil AppToken.authenticate(token)
+    get core_users_path
+    assert_select ".core-user-identity", text: /deleted\.invalid/, count: 0
+    patch enable_core_user_path(user)
+    assert_response :not_found
+  end
 end

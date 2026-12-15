@@ -1,9 +1,9 @@
 module Core
   class UsersController < BaseController
-    before_action :set_user, only: %i[edit update resend_invitation disable enable reset_two_factor]
+    before_action :set_user, only: %i[edit update destroy resend_invitation disable enable reset_two_factor]
 
     def index
-      @users = User.includes(:active_certifications).order(:email_address)
+      @users = User.account_directory.includes(:active_certifications).order(:email_address)
     end
 
     def new
@@ -31,6 +31,30 @@ module Core
         flash.now[:alert] = @user.errors.full_messages.to_sentence
         render :edit, status: :unprocessable_entity
       end
+    end
+
+    def destroy
+      if @user == Current.user
+        return redirect_to edit_core_user_path(@user), status: :see_other, alert: "You cannot delete your own account."
+      end
+
+      deleted = User.transaction do
+        accounts = User.account_directory.where(id: [ Current.user.id, @user.id ]).order(:id).lock.index_by(&:id)
+        actor = accounts[Current.user.id]
+        user = accounts.fetch(@user.id) { raise ActiveRecord::RecordNotFound }
+        next false unless actor&.admin? && !actor.disabled?
+
+        Accounts::Deletion.new(user).call
+        true
+      end
+
+      if deleted
+        redirect_to core_users_path, status: :see_other, notice: "User deleted."
+      else
+        redirect_to core_users_path, status: :see_other, alert: "Admin access is required."
+      end
+    rescue ActiveJob::EnqueueError, ActiveRecord::RecordNotDestroyed, ActiveRecord::InvalidForeignKey
+      redirect_to edit_core_user_path(@user), status: :see_other, alert: "The user could not be deleted. Try again."
     end
 
     def resend_invitation
@@ -67,7 +91,7 @@ module Core
     private
 
     def set_user
-      @user = User.find(params[:id])
+      @user = User.account_directory.find(params[:id])
     end
 
     def save_account
@@ -79,6 +103,11 @@ module Core
       end
 
       @user.with_lock do
+        @user.assign_attributes(params.require(:user).permit(:email_address))
+        if @user.email_address_changed?
+          @user.email_code_issued_at = nil
+          @user.email_code_failures = 0
+        end
         @user.update!(role: requested_role, **requested_profile)
         if @selected_codes
           active = @user.active_certifications.index_by(&:code)
@@ -89,6 +118,12 @@ module Core
       true
     rescue ActiveRecord::RecordInvalid => error
       @user.errors.add(:base, error.message) unless error.record == @user
+      false
+    rescue ActiveRecord::RecordNotUnique => error
+      raise unless error.cause.respond_to?(:result) &&
+        error.cause.result.error_field(PG::Result::PG_DIAG_CONSTRAINT_NAME) == "index_users_on_email_address"
+
+      @user.errors.add(:email_address, :taken)
       false
     end
 

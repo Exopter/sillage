@@ -98,7 +98,7 @@ Rails.application.routes.draw do
 
   namespace :core do
     resources :feedbacks, only: %i[index update]
-    resources :users, only: %i[index new create edit update] do
+    resources :users, only: %i[index new create edit update destroy] do
       resources :certifications, only: %i[index create destroy]
       member do
         post :resend_invitation

@@ -10,6 +10,7 @@ class User < ApplicationRecord
   AVATAR_TYPES = %w[image/jpeg image/png image/webp].freeze
   MAX_AVATAR_SIZE = 5.megabytes
   DEFAULT_ADMIN_EMAIL = "julien@exopter.com"
+  DELETED_EMAIL_DOMAIN = "deleted.invalid"
   # A pilot's preferred setup, edited from their profile or by an admin in Core.
   WING_SETTING_RANGES = {
     weight_kg: 30..200,
@@ -49,6 +50,10 @@ class User < ApplicationRecord
 
   normalizes :email_address, with: ->(email) { email.to_s.strip.downcase }
 
+  generates_token_for :password_reset, expires_in: 30.minutes do
+    [ password_salt&.last(10), email_address ]
+  end
+
   generates_token_for :email_verification, expires_in: 30.minutes do
     [ email_address, role, invitation_sent_at, invitation_accepted_at, disabled_at ]
   end
@@ -65,6 +70,7 @@ class User < ApplicationRecord
 
   validates :email_address, presence: true, uniqueness: { case_sensitive: false }
   validates :email_address, format: { with: URI::MailTo::EMAIL_REGEXP }, allow_blank: true
+  validates :email_address, format: { without: /@#{Regexp.escape(DELETED_EMAIL_DOMAIN)}\z/, message: "is reserved" }
   validates :role, inclusion: { in: ROLES }
   validates :password, length: { minimum: 8 }, allow_nil: true
   validates :membership_tier, inclusion: { in: MEMBERSHIP_TIERS }, allow_nil: true
@@ -86,6 +92,7 @@ class User < ApplicationRecord
   validate :validate_avatar
 
   scope :active, -> { where(disabled_at: nil) }
+  scope :account_directory, -> { where.not("email_address LIKE ?", "%@#{DELETED_EMAIL_DOMAIN}") }
   # An invited user can be given flights before accepting the invitation.
   scope :available_as_pilot, -> { active.where.not(invitation_accepted_at: nil).or(active.where.not(invitation_sent_at: nil)) }
   scope :available_for_sharing, -> {
@@ -94,6 +101,9 @@ class User < ApplicationRecord
   scope :admins, -> { where(role: "admin") }
 
   def self.default_admin
+    admin = active.admins.find_by(email_address: DEFAULT_ADMIN_EMAIL) || active.admins.order(:id).first
+    return admin if admin
+
     find_or_create_by!(email_address: DEFAULT_ADMIN_EMAIL) do |user|
       user.role = "admin"
       user.invitation_sent_at = Time.current
