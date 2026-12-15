@@ -4,12 +4,16 @@ class FlightDebrief < ApplicationRecord
   belongs_to :flight_comment, optional: true
   has_one_attached :audio
 
+  after_save :record_publication, if: -> { status == "published" && (saved_change_to_status? || saved_change_to_flight_comment_id?) }
+
   # Body of the Pilot log entry between the end of the recording and the summary.
   PENDING_SUMMARY = "Audio debrief recorded. The summary is being written."
 
   # How long the audio of a finished recording may take to arrive before the debrief is
   # written from the words heard live. The phone keeps sending; the audio replaces them when it lands.
   AUDIO_GRACE = 10.minutes
+
+  scope :available, -> { where(status: "published").where.not(flight_comment_id: nil).where.not(summary: [ nil, "" ]) }
 
   scope :heard_without_audio, -> { where(status: "recording").where.not(transcript: [ nil, "" ]).where(updated_at: ...AUDIO_GRACE.ago) }
 
@@ -47,4 +51,11 @@ class FlightDebrief < ApplicationRecord
   validates :status, inclusion: { in: %w[recording uploaded processing ready failed published] }
   validates :summary, length: { maximum: 4_000 }
   validates :transcript, length: { maximum: 200_000 }
+
+  private
+
+  def record_publication
+    operation = flight.flight_operation
+    FlightOperations::CampaignEvents.new(operation).debrief_published(self) if operation && !operation.closed?
+  end
 end

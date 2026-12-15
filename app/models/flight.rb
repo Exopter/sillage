@@ -56,6 +56,7 @@ class Flight < ApplicationRecord
   before_validation :assign_tunnel_location
   before_validation :deduce_fdr_from_aircraft
   after_save :return_wing_after_flight, if: :flight_operation_id?
+  after_save :record_campaign_schedule_change, if: -> { flight_operation_id && campaign_event_actor }
   after_create :create_initial_comment
   validates :initial_comment, length: { maximum: FlightComment::MAX_LENGTH }, allow_blank: true
   validate :validate_initial_comment_images, if: :new_record?
@@ -77,7 +78,7 @@ class Flight < ApplicationRecord
   validates :video_exit_offset_seconds, numericality: { greater_than_or_equal_to: 0 }, allow_nil: true
   validates :video_duration_seconds, numericality: { greater_than: 0 }, allow_nil: true
   validate :video_upload_must_be_video
-  attr_accessor :folder_assignment_user
+  attr_accessor :folder_assignment_user, :campaign_event_actor
   # Set by lists that resolve the expectation for a whole page at once.
   attr_writer :recording_expected, :debrief_expected
 
@@ -342,6 +343,10 @@ class Flight < ApplicationRecord
     elsif saved_change_to_status? && status_before_last_save.in?(%w[live preparation]) && status.in?(%w[completed waiting_for_recording])
       WingReturn.record!(self, at: ended_at || Time.current)
     end
+  end
+
+  def record_campaign_schedule_change
+    FlightOperations::CampaignEvents.new(flight_operation, actor: campaign_event_actor).flight_changed(self)
   end
 
   def apply_operation

@@ -44,6 +44,7 @@ class FlightOperationsController < ApplicationController
     flight = Current.user.flights.new(attributes.merge(status: "preparation", environment: "sky"))
     @operation.record do
       flight.flight_operation = @operation
+      flight.campaign_event_actor = Current.user
       flight.save!
       flight.capture_configuration!
     end
@@ -67,7 +68,10 @@ class FlightOperationsController < ApplicationController
   def edit; end
 
   def update
-    @operation.record { @operation.update!(operation_params) }
+    @operation.record do
+      @operation.update!(operation_params)
+      FlightOperations::CampaignEvents.new(@operation, actor: Current.user).program_changed(@operation.saved_changes)
+    end
     redirect_to flight_operation_path(@operation), notice: "Campaign updated."
   rescue ActiveRecord::RecordInvalid
     render :edit, status: :unprocessable_entity
@@ -85,6 +89,8 @@ class FlightOperationsController < ApplicationController
   def crew
     names = params.require(:crew).permit(*FlightOperationCrewMember::ROLES.keys, flightOperator: []).to_h
     @operation.record do
+      events = FlightOperations::CampaignEvents.new(@operation, actor: Current.user)
+      previous = events.crew
       @operation.replace_operators!(Array(names.delete("flightOperator"))) if names.key?("flightOperator")
       names.each do |role, name|
         name = name.squish
@@ -98,6 +104,7 @@ class FlightOperationsController < ApplicationController
           raise ActiveRecord::RecordInvalid, member
         end
       end
+      events.crew_changed(previous)
     end
     redirect_to_operation(notice: "Crew saved.")
   rescue ActiveRecord::RecordInvalid => error
@@ -109,7 +116,11 @@ class FlightOperationsController < ApplicationController
     people = team_candidates.or(User.where(id: @operation.team_ids)).where(id: ids)
     raise ActiveRecord::RecordNotFound unless people.ids.map(&:to_s).sort == ids.sort
 
-    @operation.record { @operation.team = people }
+    @operation.record do
+      previous = @operation.team.to_a
+      @operation.team = people
+      FlightOperations::CampaignEvents.new(@operation, actor: Current.user).team_added(previous)
+    end
     redirect_to_operation(notice: "Team saved.")
   end
 
@@ -127,7 +138,7 @@ class FlightOperationsController < ApplicationController
   def update_checklist
     return head :forbidden unless Current.user.admin?
 
-    @operation.adopt_checklist!(params.require(:version_id).to_s, params.require(:revision).to_s)
+    @operation.adopt_checklist!(params.require(:version_id).to_s, params.require(:revision).to_s, actor: Current.user)
     redirect_to_operation(notice: "Checklist upgraded to #{@operation.checklist.label}. Pilot approval required.")
   rescue ActiveRecord::RecordInvalid => error
     redirect_to_operation(alert: error.record.errors.full_messages.to_sentence)

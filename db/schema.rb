@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_14_200000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_15_110000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -389,6 +389,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_200000) do
     t.datetime "sent_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.jsonb "event"
+    t.datetime "dispatch_at"
+    t.index ["dispatch_at"], name: "index_flight_notifications_on_dispatch_at", where: "((dispatch_at IS NOT NULL) AND (sent_at IS NULL))"
     t.index ["flight_operation_id"], name: "index_flight_notifications_on_flight_operation_id"
     t.index ["user_id", "flight_operation_id", "key"], name: "index_flight_notifications_once", unique: true
   end

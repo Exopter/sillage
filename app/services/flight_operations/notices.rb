@@ -44,7 +44,7 @@ module FlightOperations
     def due
       return [] if @operation.closed? || quiet?
 
-      [ *eve, *approval, *daily, *wing, *expiring_release, *all_met, *welcome_back, *day_complete ].compact
+      [ *eve, *approval, *daily, *wing, *wing_blocked, *expiring_release, *all_met, *welcome_back, *day_complete ].compact
     end
 
     # From the first boarding signature to the last Taxi one, the phones of the crew are in the air.
@@ -82,6 +82,10 @@ module FlightOperations
     def approval
       return unless soon? && gates.include?("procedures") && (pilot = signers.assoc("pilot")&.last)
 
+      recent_change = FlightNotification.where(flight_operation: @operation, user: pilot)
+        .where(expires_at: @now..).exists?([ "event @> ?", { kind: "checklist", version: @operation.checklist_version_id }.to_json ])
+      return if recent_change
+
       notice("approval/#{@operation.checklist.label}/#{@operation.checklist.revision}", pilot, "Checklist #{@operation.checklist.label} is yours to approve",
         "Review it before #{name_of(next_flight)}.", "/ops/action/approve")
     end
@@ -104,7 +108,7 @@ module FlightOperations
       engineer = signers.assoc("maintenance")&.last
       return unless soon? && engineer && installed&.releasable? && gates.include?("wing_release")
 
-      return if @operation.wing_in_use?
+      return if @operation.wing_in_use? || wing_blockers.any?
 
       back = installed.wing_returns.order(returned_at: :desc, id: :desc).first
       back = nil if back && (back.flight&.flight_operation_id != @operation.id || installed.wing_releases.where("released_at > ?", back.returned_at).exists?)
@@ -113,6 +117,24 @@ module FlightOperations
       title = back ? "The wing is back with you" : "The wing is waiting for you"
       body = [ ("#{back.flight_code} is down." if back), "#{name_of(next_flight).upcase_first} needs your release." ].compact.join(" ")
       notice("wing/#{back ? "return-#{back.id}" : "flight-#{next_flight.id}"}", engineer, title, body, "/ops/action/release")
+    end
+
+    def wing_blocked
+      return unless soon? && gates.include?("wing_release")
+
+      wing = @operation.wing
+      return unless wing&.releasable? && wing_blockers.any?
+
+      blockers = wing_blockers.sort_by(&:id).map { |item| [ item.id, item.serviceability_state ] }
+      signature = Digest::SHA256.hexdigest(blockers.to_json).first(16)
+      signers.select { |role, _| role.in?(%w[maintenance pilot]) }.map(&:last).uniq.map do |user|
+        notice("blocked/#{next_flight.id}/#{wing.id}/#{signature}", user, "Wing release blocked for #{next_flight.code}",
+          "A maintenance item needs review before #{name_of(next_flight)}.", nil)
+      end
+    end
+
+    def wing_blockers
+      @wing_blockers ||= @operation.wing.release_blockers
     end
 
     # The server accepts a new release only once the current one is over.

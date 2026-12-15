@@ -55,7 +55,10 @@ module FlightOperations
     def apply(document, user)
       raise Invalid, "Unsupported log format." unless document.is_a?(Hash) && document["format"] == FORMAT
 
+      events = CampaignEvents.new(@operation, actor: user)
+      previous = events.crew
       apply_crew(document.fetch("crew"))
+      events.crew_changed(previous)
       @operation.crew_members.reload
       @operation.update!(pilot_seat_setting: text(document, "pilotSeatSetting"), planned_items: integers(document.fetch("plannedItems")))
       apply_approvals(list(document, "approvals"), user)

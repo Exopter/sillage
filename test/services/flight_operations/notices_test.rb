@@ -192,6 +192,91 @@ class FlightOperations::NoticesTest < ActiveSupport::TestCase
     assert_no_enqueued_jobs(only: PushNotificationJob) { CampaignNoticesJob.perform_now }
   end
 
+  test "flight changes use the actor and discard superseded schedules before delivery" do
+    phone(@engineer)
+    flight = @pilot.flights.create!(flight_operation: @campaign, status: "preparation", flown_on: @campaign.today,
+      flown_at: "15:00", campaign_event_actor: @operator)
+    flight.update!(flown_at: "16:00")
+    flight.update!(status: "cancelled")
+    changes = FlightNotification.where(user: @engineer).order(:id).to_a
+
+    assert_equal [
+      "Field Operator scheduled #{flight.code} for 14 Dec at 15:00.",
+      "Field Operator moved #{flight.code} from 14 Dec at 15:00 to 14 Dec at 16:00.",
+      "Field Operator cancelled #{flight.code}."
+    ], changes.map(&:title)
+    assert_empty FlightNotification.where(user: [ @follower, @operator ])
+    travel 1.minute
+    sent = []
+    expo_answers(->(_action, messages) { sent.concat(messages) && [ { "status" => "ok", "id" => "receipt-1" } ] }) do
+      assert_enqueued_jobs(3, only: PushNotificationJob) { 2.times { CampaignNoticesJob.perform_now } }
+      changes.each { |notice| PushNotificationJob.perform_now(notice) }
+      PushNotificationJob.perform_now(changes.last)
+    end
+    assert_equal [ changes.last.title ], sent.pluck(:title)
+  end
+
+  test "an assigned campaign owner is told who another operator assigned" do
+    @follower.update!(role: "operator")
+    @follower.user_certifications.create!(code: "operator", granted_by: @pilot)
+    events = FlightOperations::CampaignEvents.new(@campaign, actor: @operator)
+    @campaign.record do
+      previous = events.crew
+      @campaign.crew_members.create!(role: "flightOperator", name: @follower.full_name)
+      events.crew_changed(previous)
+    end
+
+    owner_notice = FlightNotification.find_by!(user: @pilot)
+    assert_equal "Field Operator assigned #{@follower.full_name} the Operator role on First flights.", owner_notice.title
+    assert events.current?(owner_notice)
+    @campaign.crew_members.find_by!(user: @follower).destroy!
+    assert_not events.current?(owner_notice)
+  end
+
+  test "campaign logistics reach both crew and team" do
+    events = FlightOperations::CampaignEvents.new(@campaign, actor: @operator)
+    @campaign.record do
+      @campaign.update!(location: "New site", ends_on: @campaign.ends_on + 1.day)
+      events.program_changed(@campaign.saved_changes)
+    end
+    assert_equal [ @pilot.id, @engineer.id, @follower.id ].sort, FlightNotification.pluck(:user_id).sort
+    notice = FlightNotification.find_by!(user: @follower)
+    assert_includes notice.title, "Field Operator rescheduled First flights"
+    assert_includes notice.body, "Site: New site."
+    assert events.current?(notice)
+  end
+
+  test "event delivery waits through Taxi and rechecks the recipient after" do
+    phone(@follower)
+    flight = plan(14, "12:00")
+    sign("flight_2", @campaign.checklist.phase("flight_2")["items"], flight:)
+    FlightOperations::CampaignEvents.new(@campaign, actor: @operator).team_added([])
+    notice = FlightNotification.sole
+    travel 1.minute
+    CampaignNoticesJob.perform_now
+    expo_answers(->(*) { flunk "No push during Taxi" }) { PushNotificationJob.perform_now(notice) }
+    assert_nil notice.reload.sent_at
+
+    taxi = @campaign.checklist.phase("flight_7")["items"]
+    sign("flight_7", taxi, flight:)
+    @campaign.team.delete(@follower)
+    travel 1.minute
+    expo_answers(->(*) { flunk "No push after access is removed" }) { PushNotificationJob.perform_now(notice) }
+    assert_nil notice.reload.dispatch_at
+  end
+
+  test "an unresolved maintenance blocker is only raised for the pilot and maintenance" do
+    flight = plan(14, "14:00")
+    @wing.update!(serviceability_state: "quarantined")
+    blocked = due(Time.current).select { |notice| notice.key.start_with?("blocked/") }
+    assert_equal [ @pilot, @engineer ], blocked.map(&:user)
+    assert_equal [ "Wing release blocked for #{flight.code}" ], blocked.map(&:title).uniq
+    assert_empty titles(Time.current, only: "wing/")
+
+    @wing.update!(serviceability_state: "serviceable")
+    assert_empty titles(Time.current, only: "blocked/")
+  end
+
   test "forecasts are refreshed with no page open, for flights close enough" do
     plan(14, "15:00")
     assert_enqueued_jobs(1, only: WeatherForecastJob) { CampaignForecastsJob.perform_now }

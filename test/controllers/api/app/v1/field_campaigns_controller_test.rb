@@ -106,6 +106,30 @@ class Api::App::V1::FieldCampaignsControllerTest < ActionDispatch::IntegrationTe
     assert_response :forbidden
   end
 
+  test "a published pilot debrief reaches only people who can open the flight log" do
+    follower = users(:member)
+    @campaign.team << follower
+    @campaign.flight_folder.update!(visibility: "shared")
+    @campaign.flight_folder.members << follower
+    debrief = @flight.flight_debriefs.create!(user: @pilot, uuid: SecureRandom.uuid, status: "uploaded", summary: "Observations")
+    debrief.publish_entry!(@pilot)
+    assert_empty FlightNotification.all
+
+    debrief.update!(status: "published")
+    notification = FlightNotification.sole
+    assert_equal follower, notification.user
+    assert_equal "Debrief available for #{@flight.code}.", notification.title
+    assert_equal "/ops/flight/#{@flight.id}", notification.path
+
+    get @path, headers: auth(follower)
+    assert_equal true, response.parsed_body.fetch("flights").sole.fetch("debriefAvailable")
+    get @path, headers: auth(@operator)
+    assert_equal false, response.parsed_body.fetch("flights").sole.fetch("debriefAvailable")
+
+    @campaign.flight_folder.members.delete(follower)
+    assert_not FlightOperations::CampaignEvents.new(@campaign).current?(notification)
+  end
+
   test "mobile maintenance signs the aircraft and rejects a stale configuration" do
     engineer = users(:member)
     engineer.update!(role: "operator", first_name: "Field", last_name: "Engineer")

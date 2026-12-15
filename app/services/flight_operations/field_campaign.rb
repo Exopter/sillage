@@ -32,6 +32,7 @@ module FlightOperations
       wing = @operation.wing
       release = @operation.current_release
       blockers = wing && !release ? wing.release_blockers.map(&:display_name) : []
+      debriefed = FlightDebrief.available.where(flight_id: flights.visible_to(@user).select(:id)).distinct.pluck(:flight_id).to_set
       summary.merge(
         roles:, actor: @user.full_name, crew: @operation.crew_names, operators: @operation.crew_by_role.fetch("flightOperator", []).map(&:name),
         team: team_names, people: people_payload, pilotId: @operation.pilot&.id,
@@ -47,6 +48,7 @@ module FlightOperations
         flights: flights.includes(:saved_debrief, :test_flight, :checklist_version).order(id: :desc).map do |flight|
           { id: flight.id, code: flight.code, date: flight.flown_on, time: flight.flown_at&.strftime("%H:%M"),
             status: flight.operational_status.humanize, version: @operation.checklist_for(flight).label,
+            debriefAvailable: debriefed.include?(flight.id),
             marks: marks_for(flight) }
         end
       )
@@ -262,8 +264,10 @@ module FlightOperations
 
     def prepare!(params)
       raise Forbidden unless roles.intersect?(%w[pilot flightOperator]) && @operation.qualified_member("pilot")
-      flight = @user.flights.create!(flight_operation: @operation, status: "preparation", environment: "sky",
+      flight = @user.flights.new(flight_operation: @operation, status: "preparation", environment: "sky",
         flown_on: params[:date].presence, flown_at: params[:time].presence, description: params[:description].to_s.strip)
+      flight.campaign_event_actor = @user
+      flight.save!
       flight.capture_configuration!
     end
 

@@ -15,6 +15,7 @@ module Flights
       result = Result.new(0, 0, [])
       Flight.visible_to(@user).where(id: @flight_ids).order(:id).find_each do |flight|
         flight.folder_assignment_user = @user
+        flight.campaign_event_actor = @user
         flight.assign_attributes(@changes)
         if !flight.changed?
           result.unchanged += 1

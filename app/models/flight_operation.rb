@@ -172,7 +172,7 @@ class FlightOperation < ApplicationRecord
     end
   end
 
-  def adopt_checklist!(target_id, expected_revision)
+  def adopt_checklist!(target_id, expected_revision, actor: nil)
     record do
       # Serialize with a prepared flight starting or being logged on another screen.
       flights.where(status: %w[preparation live]).lock.pluck(:id)
@@ -185,9 +185,13 @@ class FlightOperation < ApplicationRecord
       raise ActiveRecord::RecordInvalid, self if errors.any?
 
       prepared = flights.where(status: "preparation", started_at: nil).where.not(id: checklist_flights_started)
-      checks.in_force.where(flight_id: [ nil ] + prepared.ids).update_all(removed_at: Time.current, updated_at: Time.current)
+      reset_checks = checks.in_force.where(flight_id: [ nil ] + prepared.ids)
+      signatures = actor ? reset_checks.to_a : []
+      reset_checks.update_all(removed_at: Time.current, updated_at: Time.current)
       prepared.update_all(checklist_version_id: latest.id, updated_at: Time.current)
+      previous = checklist.label
       self.checklist_version = latest
+      FlightOperations::CampaignEvents.new(self, actor:).checklist_changed(previous, signatures) if actor
     end
   end
 

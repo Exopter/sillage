@@ -87,6 +87,34 @@ class CampaignTeamFlowTest < ActionDispatch::IntegrationTest
     assert_empty @campaign.reload.team
   end
 
+  test "an adjacent team addition and role assignment produce one named notice" do
+    @follower.update!(role: "operator")
+    @follower.user_certifications.create!(code: "operator", granted_by: users(:julien))
+    sign_in_as @operator
+
+    patch team_flight_operation_path(@campaign), params: { member_ids: [ @follower.id ] }
+    notice = FlightNotification.sole
+    assert_equal "Olga Perez added you to Followed.", notice.title
+
+    patch crew_flight_operation_path(@campaign), params: { crew: { flightOperator: [ @follower.full_name ] } }
+    notices = FlightNotification.where(user: @follower)
+    events = FlightOperations::CampaignEvents.new(@campaign)
+    assignment = notices.find { |entry| entry.event["added"].present? }
+    assert_equal "Olga Perez assigned you the Operator role on Followed.", assignment.title
+    assert events.current?(assignment)
+    assert_not events.current?(notice)
+
+    assert_no_difference "FlightNotification.count" do
+      patch crew_flight_operation_path(@campaign), params: { crew: { flightOperator: [ @follower.full_name ] } }
+    end
+    patch crew_flight_operation_path(@campaign), params: { crew: { flightOperator: [ "" ] } }
+    removed = notices.reload.find { |entry| entry.event["removed"] == [ "flightOperator" ] }
+    assert_equal "Olga Perez removed your Operator role on Followed.", removed.title
+    assert events.current?(removed)
+    assert_not events.current?(assignment)
+    assert events.current?(notice)
+  end
+
   test "people cited in a campaign show their photo, or their initials" do
     @follower.avatar.attach(io: file_fixture("feedback.png").open, filename: "elias.png", content_type: "image/png")
     photo = attachment_path(@follower.avatar.attachment)

@@ -31,6 +31,7 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     values = { version_id: latest.id, revision: campaign.revision }
     patch path, params: values
     assert_response :forbidden
+    users(:julien).update!(first_name: "Julien", last_name: "Blancher")
     sign_in_as_admin users(:julien)
     get flight_operation_path(campaign)
     assert_response :success
@@ -46,6 +47,11 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     patch path, params: values
     assert_redirected_to flight_operation_path(campaign)
     assert_equal latest, campaign.reload.checklist
+    notification = FlightNotification.where(user: @user, flight_operation: campaign).sole
+    assert_equal "#{users(:julien).full_name} updated the checklist for #{campaign.name} from #{old.label} to #{latest.label}.", notification.title
+    assert_includes notification.body, "Review and approve #{latest.label}."
+    assert_includes notification.body, "Pre-ops"
+    assert_equal "/ops/action/approve", notification.path
     assert_nil campaign.approval_of("Check-list")
     assert_equal 1, campaign.procedure_approvals.count
     assert_equal latest, prepared.reload.checklist_version

@@ -51,6 +51,7 @@ class FlightsController < ApplicationController
     prepare_manual_location(attributes)
     status = params[:intent] == "prepare" ? "preparation" : "logged"
     @flight = Current.user.flights.new(attributes.merge(status:))
+    @flight.campaign_event_actor = Current.user
 
     if @flight.save
       @flight.capture_configuration!
@@ -237,6 +238,7 @@ class FlightsController < ApplicationController
       @flight.lock!
       return head :forbidden unless @flight.cancellable_by?(Current.user)
 
+      @flight.campaign_event_actor = Current.user
       @flight.update!(status: "cancelled")
       operation&.increment!(:revision)
     end
@@ -251,6 +253,7 @@ class FlightsController < ApplicationController
   def save_flight_changes(attributes, status: nil)
     @flight.flown_on ||= @flight.display_flown_on if !@flight.preparation? && attributes.key?(:location) && !attributes.key?(:flown_on)
     @flight.folder_assignment_user = Current.user
+    @flight.campaign_event_actor = Current.user
     @flight.assign_attributes(attributes)
     @flight.status = status if status
     @flight.status = "logged" if @logging_preparation
