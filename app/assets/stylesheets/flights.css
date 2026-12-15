@@ -98,8 +98,15 @@
 .flight-debrief-entry { display: grid; grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; gap: var(--sp-3); margin-top: var(--sp-3); }
 .flight-debrief-badge { display: inline-flex; align-items: center; justify-self: start; gap: 6px; min-height: 22px; padding: 0 8px; border-radius: var(--ex-radius-instrument); background: var(--ex-state-live-bg); color: var(--status-live-text); font: 700 var(--fs-xs)/1 var(--font-mono); letter-spacing: var(--ls-label); text-transform: uppercase; }
 .flight-debrief-summary { display: grid; gap: var(--sp-2); margin: 0; padding: 0; list-style: none; }
-.flight-debrief-summary li { padding: var(--sp-3) var(--sp-4); border-left: 2px solid var(--border-strong); border-radius: 0 var(--ex-radius-surface) var(--ex-radius-surface) 0; background: var(--surface-app); color: var(--text-body); font-size: var(--fs-text); line-height: 1.5; overflow-wrap: anywhere; }
+.flight-debrief-summary > li { padding: var(--sp-3) var(--sp-4); border-left: 2px solid var(--border-strong); border-radius: 0 var(--ex-radius-surface) var(--ex-radius-surface) 0; background: var(--surface-app); color: var(--text-body); font-size: var(--fs-text); line-height: 1.5; overflow-wrap: anywhere; }
 .flight-debrief-summary strong { display: block; margin-bottom: 2px; color: var(--text-muted); font: 700 var(--fs-xs)/1.45 var(--font-mono); letter-spacing: var(--ls-label); text-transform: uppercase; }
+.flight-debrief-notes { display: grid; gap: 2px; margin: 0; padding-left: 1.1em; list-style: disc; }
+.flight-debrief-notes li::marker { color: var(--text-muted); }
+.flight-debrief-summary > li.is-actions { border: 1px solid var(--border-strong); border-radius: var(--ex-radius-surface); background: var(--surface-card); }
+.is-actions .flight-debrief-notes { gap: 0; padding: 0; list-style: none; }
+.is-actions .flight-debrief-notes li { display: flex; gap: var(--sp-2); padding: 6px 0; border-top: 1px solid var(--border-rule); color: var(--text-strong); }
+.is-actions .flight-debrief-notes li:first-child { border-top: 0; padding-top: 2px; }
+.is-actions .flight-debrief-notes li::before { content: ""; flex: 0 0 auto; width: 12px; height: 12px; margin-top: calc((1.5em - 12px) / 2); border: 1.5px solid var(--text-muted); border-radius: 3px; }
 .flight-debrief-pending { display: flex; align-items: center; gap: var(--sp-3); margin: 0; padding: var(--sp-3) var(--sp-4); border-radius: var(--ex-radius-surface); background: var(--surface-app); color: var(--text-muted); font-size: var(--fs-text); line-height: 1.5; }
 .flight-debrief-pending .flight-debrief-spinner { width: 18px; height: 18px; flex: 0 0 auto; border-width: 2px; }
 .flight-debrief-checklist { container-type: inline-size; display: flex; flex-wrap: wrap; gap: 1px; margin: 0; overflow: hidden; border: 1px solid var(--border-rule); border-radius: var(--ex-radius-surface); background: var(--border-rule); }

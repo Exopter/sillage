@@ -32,6 +32,7 @@ class Debriefs::OpenAiTest < ActiveSupport::TestCase
     assert_equal "Feel: IDK 10.", client.summarize("Good feeling. IDK 10 on 10.")
     assert_includes sent[:instructions], "indice de kiff"
     assert_includes sent[:instructions], "never means \"I don't know\""
+    assert_includes sent[:instructions], "group labelled \"Actions\""
     assert_includes Debriefs::OpenAi::CONTEXT, "IDK and IDP"
   end
 

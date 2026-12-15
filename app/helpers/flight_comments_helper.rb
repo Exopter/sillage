@@ -1,17 +1,20 @@
 module FlightCommentsHelper
   DEBRIEF_LABEL = /\A(?<label>\p{L}[\p{L} '\u2019\/-]{1,39}?)\s*:\s+(?<text>\S.*)\z/
+  DEBRIEF_HEADING = /\A(?<label>\p{L}[\p{L} '\u2019\/-]{1,39}?)\s*:\z/
+  DEBRIEF_ACTIONS = /\A(?:(?:next\s+)?actions?|to-?\s?do|prochaines?\s+actions?|\u00e0\s+faire)\z/i
+  DEBRIEF_BULLET = /\A[-*\u2022]\s+/
 
   def comment_author_name(user)
     user.email_address.split("@").first.split(/[._-]/).map(&:capitalize).join(" ")
   end
 
-  # Debrief summaries are short lines, each optionally opened by a label
-  # ("Positives: ..."). Older entries use Markdown bullets and bold labels.
+  # Debrief summaries are groups of short notes: a "Label:" line, then "- note"
+  # lines. The "Actions" group renders as a to-do list. Older entries hold one
+  # "Label: text" line per section, sometimes with Markdown bullets and bold.
   # Every fragment is escaped by content_tag and safe_join.
   def debrief_summary(text)
-    lines = text.to_s.lines.map { |line| line.strip.sub(/\A[-*\u2022]\s+/, "") }.reject(&:blank?)
     content_tag(:ul, class: "flight-debrief-summary") do
-      safe_join(lines.map { |line| content_tag(:li, debrief_line(line)) })
+      safe_join(debrief_sections(text).map { |section| debrief_section(section) })
     end
   end
 
@@ -24,8 +27,41 @@ module FlightCommentsHelper
 
   private
 
-  def debrief_line(line)
-    plain = line.gsub(/\*\*(.+?)\*\*/, "\\1")
+  def debrief_sections(text)
+    sections = []
+    group = nil
+    text.to_s.lines.each do |raw|
+      line = raw.strip
+      next if line.blank?
+
+      bullet = line.match?(DEBRIEF_BULLET)
+      plain = line.sub(DEBRIEF_BULLET, "").gsub(/\*\*(.+?)\*\*/, "\\1").strip
+      if (heading = DEBRIEF_HEADING.match(plain))
+        group = { label: heading[:label].strip, notes: [] }
+        sections << group
+      elsif group && (bullet || !DEBRIEF_LABEL.match?(plain))
+        group[:notes] << plain
+      else
+        group = nil
+        sections << { line: plain }
+      end
+    end
+    sections.reject { |section| section[:notes]&.empty? }
+  end
+
+  def debrief_section(section)
+    return content_tag(:li, debrief_line(section[:line])) if section[:line]
+
+    actions = DEBRIEF_ACTIONS.match?(section[:label])
+    content_tag(:li, class: ("is-actions" if actions)) do
+      safe_join([
+        content_tag(:strong, section[:label]),
+        content_tag(:ul, class: "flight-debrief-notes") { safe_join(section[:notes].map { |note| content_tag(:li, note) }) }
+      ])
+    end
+  end
+
+  def debrief_line(plain)
     match = DEBRIEF_LABEL.match(plain)
     return plain unless match
 

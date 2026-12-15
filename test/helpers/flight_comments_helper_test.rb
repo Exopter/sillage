@@ -26,4 +26,20 @@ class FlightCommentsHelperTest < ActionView::TestCase
     assert_not_includes html, "<b>"
     assert_includes html, "&lt;script&gt;"
   end
+
+  test "renders grouped notes and the actions as a to-do list" do
+    html = debrief_summary("Opening:\n- Drogue out immediately\n- Altimeter: not readable\n\nActions:\n- Set the brakes about 5 cm shorter\n- Find how to fly under the drogue?\nEmpty:\n")
+    fragment = Nokogiri::HTML5.fragment(html)
+
+    assert_equal 2, fragment.css("ul.flight-debrief-summary > li").size
+    assert_equal %w[Opening Actions], fragment.css("ul.flight-debrief-summary > li > strong").map(&:text)
+    assert_equal [ "Drogue out immediately", "Altimeter: not readable" ], fragment.css("li:not(.is-actions) .flight-debrief-notes > li").map(&:text)
+    assert_equal 2, fragment.css("li.is-actions .flight-debrief-notes > li").size
+  end
+
+  test "recognises the French actions label" do
+    fragment = Nokogiri::HTML5.fragment(debrief_summary("Prochaines actions :\n- Raccourcir les freins"))
+
+    assert_equal 1, fragment.css("li.is-actions").size
+  end
 end
