@@ -1,54 +1,45 @@
 <% content_for :title, "Users" %>
 
-<section class="core-users">
-  <%= render "core/navigation", title: "Users", lede: "People, roles and access to Sillage.", action: link_to("Invite user", new_core_user_path, class: "button-primary exds-btn exds-btn--primary") %>
+<section class="core-users core-directory" data-controller="user-directory" data-action="keydown.esc->user-directory#escape turbo:before-cache@document->user-directory#reset">
+  <%= render "core/navigation", title: "Users", compact: true, lede: "People, roles and access to Sillage.", action: link_to(new_core_user_path, class: "button-primary exds-btn exds-btn--primary") { sillage_icon("plus", size: 16) + "Invite user" } %>
 
-  <section class="workspace-panel is-flush" aria-label="Directory">
-    <div class="workspace-table-wrap">
-      <table class="workspace-table is-stacked">
-        <thead><tr><th>User</th><th>Role</th><th>Certifications</th><th>Flight Club</th><th>Two-factor</th><th>State</th><th class="workspace-table-actions">Actions</th></tr></thead>
-        <tbody>
-          <% @users.each do |user| %>
-            <tr class="core-user-row">
-              <td>
-                <div class="core-user-identity">
-                  <%= render "shared/user_avatar", user: user %>
-                  <div><strong><%= user.full_name || user.email_address %></strong><% if user.full_name %><small><%= user.email_address %></small><% end %></div>
-                </div>
-              </td>
-              <td data-label="Role"><%= user.role.titleize %></td>
-              <td data-label="Certifications"><%= link_to "Certifications (#{user.active_certifications.size})", core_user_certifications_path(user) %></td>
-              <td data-label="Flight Club"><% if user.member? %><span class="status-pill"><%= user.membership_rank %></span><% else %>Not a member<% end %></td>
-              <td data-label="Two-factor"><%= user.admin? ? (user.totp_configured? ? "Enabled" : "Setup required") : "Not required" %></td>
-              <td>
-                <% if user.disabled? %>
-                  <span class="status-dot is-unknown"><span></span>Disabled</span>
-                <% elsif user.invitation_pending? %>
-                  <span class="status-dot is-caution"><span></span>Invited</span>
-                <% else %>
-                  <span class="status-dot is-ready"><span></span>Active</span>
-                <% end %>
-              </td>
-              <td class="workspace-table-actions">
-                <div class="workspace-actions">
-                  <%= link_to "Edit", edit_core_user_path(user), class: "button-secondary exds-btn exds-btn--secondary is-compact" %>
-                  <% if user.invitation_pending? %>
-                    <%= button_to "Resend", resend_invitation_core_user_path(user), method: :post, class: "button-secondary exds-btn exds-btn--secondary is-compact" %>
-                  <% end %>
-                  <% if user.disabled? %>
-                    <%= button_to "Enable", enable_core_user_path(user), method: :patch, class: "button-secondary exds-btn exds-btn--secondary is-compact" %>
-                  <% else %>
-                    <%= button_to "Disable", disable_core_user_path(user), method: :patch, class: "button-secondary exds-btn exds-btn--secondary is-compact" %>
-                  <% end %>
-                  <% if user.totp_configured? %>
-                    <%= button_to "Reset 2FA", reset_two_factor_core_user_path(user), method: :patch, class: "button-secondary exds-btn exds-btn--secondary is-compact" %>
-                  <% end %>
-                </div>
-              </td>
-            </tr>
-          <% end %>
-        </tbody>
-      </table>
-    </div>
-  </section>
+  <div class="core-directory-layout">
+    <section class="core-directory-list" aria-label="Directory">
+      <div class="core-directory-tools" role="search">
+        <label class="exds-input-wrap">
+          <%= sillage_icon "search" %>
+          <input type="search" class="exds-input" placeholder="Search by name or email" aria-label="Search by name or email" data-action="input->user-directory#filter">
+        </label>
+        <% { "Role" => ["All roles", User::ROLE_LABELS.values], "State" => ["All states", %w[Active Invited Disabled]], "2FA" => ["All", ["Enabled", "Setup required", "Not required"]] }.each do |label, (all, options)| %>
+          <label class="exds-select-wrap">
+            <span><%= label %></span>
+            <select class="exds-select" data-action="change->user-directory#filter">
+              <option value=""><%= all %></option>
+              <%= options_for_select(options) %>
+            </select>
+            <span class="exds-select-wrap__chev"><%= sillage_icon "chevron-down" %></span>
+          </label>
+        <% end %>
+      </div>
+      <div class="workspace-panel is-flush">
+        <div class="workspace-table-wrap">
+          <table class="workspace-table core-directory-table">
+            <thead><tr>
+              <% ["User", "Role", "Flight Club", "Certifications", "Two-factor", "State"].each do |column| %>
+                <th scope="col"><button type="button" data-action="user-directory#sort"><%= column %><%= sillage_icon "chevron-up", size: 14 %></button></th>
+              <% end %>
+              <th scope="col"><span class="sr-only">Actions</span></th>
+            </tr></thead>
+            <tbody>
+              <%= render partial: "row", collection: @users, as: :user %>
+            </tbody>
+          </table>
+        </div>
+        <div class="workspace-empty" role="status" hidden data-empty>
+          No matching users. <button class="exds-btn exds-btn--secondary" type="button" data-action="user-directory#reset">Clear filters</button>
+        </div>
+      </div>
+    </section>
+    <aside class="core-inspector" id="account-inspector" aria-labelledby="account-name" hidden></aside>
+  </div>
 </section>
