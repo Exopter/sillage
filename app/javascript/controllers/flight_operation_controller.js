@@ -14,7 +14,6 @@ export default class extends Controller {
   /** @param {Event} event */
   changed = (event) => {
     if (event.target === this.operation) this.refresh(true)
-    if (event.target instanceof HTMLInputElement && event.target.name === "flight[flown_at]") this.requireDate()
     if (event.target === this.aircraft) this.requireOperation()
   }
 
@@ -33,7 +32,6 @@ export default class extends Controller {
 
   requireDate() {
     const date = /** @type {HTMLInputElement} */ (this.element.querySelector("[name='flight[flown_on]']"))
-    const time = /** @type {HTMLInputElement} */ (this.element.querySelector("[name='flight[flown_at]']"))
     if (date.dataset.optional !== "true") return
     date.required = Boolean(date.min)
     const label = this.element.querySelector("[data-date-label]")

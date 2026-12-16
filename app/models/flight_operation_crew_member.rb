@@ -50,6 +50,18 @@ class FlightOperationCrewMember < ApplicationRecord
     ROLES.key?(role) && self.class.eligible?(user, role)
   end
 
+  # The mobile snapshot polls frequently. Only load names and ids, keeping ambiguous names out.
+  def self.eligible_pilot_options
+    accounts = User.available_as_pilot
+    unique = accounts.group("lower(concat_ws(' ', first_name, last_name))").having("COUNT(*) = 1").select("MIN(users.id)")
+    accounts.where(id: unique, role: %w[admin operator]).where.not(invitation_accepted_at: nil).where.not(password_digest: [ nil, "" ]).joins(:active_certifications)
+      .where(user_certifications: { code: "test_pilot" }).order(:first_name, :last_name)
+      .select(:id, :first_name, :last_name).filter_map do |person|
+        name = person.full_name
+        { id: person.id, name: } if name.present? && name.size <= 100
+      end
+  end
+
   def self.suggested_accounts
     accounts = User.available_as_pilot.includes(:active_certifications, :avatar_attachment).order(:first_name, :last_name)
     unique = accounts.group_by { |account| account.full_name&.downcase }.filter_map do |name, matches|

@@ -9,18 +9,11 @@
     <%= form_with scope: :flight, url: prepare_flight_operation_path(operation), class: "workspace-form", data: { controller: "flight-operation" } do |form| %>
       <p class="workspace-muted"><%= operation.name %> · <%= operation.location %> · <%= operation.aircraft.display_name %></p>
       <div id="flight-pilots" role="radiogroup" aria-label="Pilot" aria-required="true">
-        <div class="workspace-panel-header">
+        <div class="workspace-actions">
           <strong>Pilot *</strong>
           <button type="button" class="exds-btn exds-btn--secondary exds-btn--sm" aria-controls="crew-editor" data-action="operation-live#openDialog">Campaign pilots</button>
         </div>
-        <% if pilots.empty? %><p class="workspace-muted">Assign a qualified pilot to this campaign first.</p><% end %>
-        <% pilots.each do |pilot| %>
-          <label class="workspace-radio-choice exds-browser-member">
-            <%= person_avatar(person_for(pilot), labelled: false) %>
-            <span class="exds-browser-member-email"><%= pilot.full_name %></span>
-            <%= form.radio_button :pilot_id, pilot.id, checked: pilots.one?, required: true %>
-          </label>
-        <% end %>
+        <div id="pilot-choices"><%= render "pilot_choices", pilots: %></div>
       </div>
       <div class="workspace-form-grid">
         <label><span>Date *</span><%= form.date_field :flown_on, required: true, min: operation.starts_on, max: operation.ends_on, value: operation.today.clamp(operation.starts_on, operation.ends_on) %></label>
@@ -33,7 +26,7 @@
       </details>
       <div class="operations-form-actions">
         <button type="button" class="button-secondary exds-btn exds-btn--secondary" data-action="operation-live#closeDialog">Cancel</button>
-        <%= form.submit "Prepare flight", disabled: pilots.empty?, class: "button-primary exds-btn exds-btn--primary" %>
+        <%= form.submit "Prepare flight", id: "prepare-submit", disabled: pilots.empty?, class: "button-primary exds-btn exds-btn--primary" %>
       </div>
     <% end %>
   </div>

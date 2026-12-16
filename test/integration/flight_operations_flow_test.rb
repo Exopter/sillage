@@ -162,7 +162,10 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     assert_no_difference("Flight.count") { post path, params: { flight: schedule } }
     second = users(:julien)
     assign_campaign_pilot(campaign, second)
-    patch crew_flight_operation_path(campaign), params: { crew: { pilot: [ @user.full_name, second.full_name, "" ] } }
+    patch crew_flight_operation_path(campaign, return_to_plan: 1), params: { crew: { pilot: [ @user.full_name, second.full_name, "" ] } },
+      headers: { "Accept" => "text/vnd.turbo-stream.html" }
+    assert_response :success
+    assert_select "turbo-stream[target=pilot-choices] input[type=radio]", count: 2
     get flight_operation_path(campaign)
     assert_select "#prepare-flight input[type=radio][required]:not([checked])", count: 2
     assert_select "#prepare-flight input[type=time][required]"

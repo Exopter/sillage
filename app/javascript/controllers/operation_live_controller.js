@@ -48,6 +48,22 @@ export default class extends Controller {
     const dialog = document.getElementById(trigger.getAttribute("aria-controls") || "")
     if (!(dialog instanceof HTMLDialogElement)) return
     event.preventDefault()
+    if (dialog.id === "crew-editor") {
+      const form = dialog.querySelector("form")
+      const plan = this.element.querySelector("#prepare-flight[open]")
+      if (form && plan) {
+        const url = new URL(form.action)
+        url.searchParams.set("return_to_plan", "1")
+        const selected = plan.querySelector("input[type=radio]:checked")
+        if (selected instanceof HTMLInputElement) url.searchParams.set("selected", selected.value)
+        form.action = url.href
+        dialog.addEventListener("close", () => {
+          url.searchParams.delete("return_to_plan")
+          url.searchParams.delete("selected")
+          form.action = url.href
+        }, { once: true })
+      }
+    }
     dialog.showModal()
   }
 

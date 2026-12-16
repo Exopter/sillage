@@ -397,8 +397,8 @@ class FlightOperations::NoticesTest < ActiveSupport::TestCase
   end
 
   test "untimed flight waits for its own first mark, updates and ends on cancellation" do
-    flight = plan(14, nil)
-    other = plan(14, nil)
+    flight = legacy_flight
+    other = legacy_flight
     activity_phone(@follower)
     activity_pushes do |sent|
       sign("phase_0", @campaign.checklist.phase("phase_0")["items"].first(1))
@@ -432,7 +432,7 @@ class FlightOperations::NoticesTest < ActiveSupport::TestCase
   end
 
   test "recording data triggers untimed flights only and removed followers stop receiving updates" do
-    flight = plan(14, nil)
+    flight = legacy_flight
     later = plan(14, "14:00")
     activity_phone(@follower)
     activity_pushes do |sent|
@@ -467,8 +467,7 @@ class FlightOperations::NoticesTest < ActiveSupport::TestCase
   end
 
   test "an undated flight starts on a remote request and no start is sent after landing" do
-    flight = plan(14, nil)
-    flight.update!(flown_on: nil)
+    flight = legacy_flight(undated: true)
     activity_phone(@operator)
     activity_pushes do |sent|
       perform_enqueued_jobs(only: FlightActivitiesJob) { flight.update!(remote_start_requested_at: Time.current) }
@@ -509,6 +508,13 @@ class FlightOperations::NoticesTest < ActiveSupport::TestCase
 
   def titles(now, only: "", except: nil)
     due(now).select { |notice| notice.key.start_with?(only) && !(except && notice.key.start_with?(except)) }.map(&:title)
+  end
+
+  # Reproduce records created before campaign schedules became mandatory.
+  def legacy_flight(undated: false)
+    flight = plan(14, "12:00")
+    flight.update_columns(flown_at: nil, flown_on: undated ? nil : flight.flown_on)
+    flight
   end
 
   def plan(day, time)

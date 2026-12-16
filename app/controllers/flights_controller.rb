@@ -53,7 +53,11 @@ class FlightsController < ApplicationController
     @flight = Current.user.flights.new(attributes.merge(status:))
     @flight.campaign_event_actor = Current.user
 
-    if @flight.save
+    saved = Flight.transaction do
+      @flight.flight_operation&.lock!
+      @flight.save
+    end
+    if saved
       @flight.capture_configuration!
       context = params[:return_to_browser] == "1" ? browser_return_parameters : {}
       if @flight.flight_operation_id && !@flight.visible_to?(Current.user)

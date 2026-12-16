@@ -1,0 +1,8 @@
+<% if pilots.empty? %><p class="workspace-muted">Assign a qualified pilot to this campaign first.</p><% end %>
+<% pilots.each do |pilot| %>
+  <label class="workspace-radio-choice exds-browser-member">
+    <%= person_avatar(person_for(pilot), labelled: false) %>
+    <b class="exds-browser-member-email"><%= pilot.full_name %></b>
+    <%= radio_button_tag "flight[pilot_id]", pilot.id, pilots.one? || pilot.id.to_s == local_assigns[:selected], required: true %>
+  </label>
+<% end %>

@@ -12,7 +12,7 @@ module FlightOperations
     end
 
     def roles
-      @operation.crew_members.select { |member| member.user_id == @user.id && member.active_holder? }.map(&:role)
+      @roles ||= @operation.crew_members.select { |member| member.user_id == @user.id && member.active_holder? }.map(&:role)
         .sort_by { |role| FlightOperationCrewMember::ROLES.keys.index(role) }
     end
 
@@ -38,7 +38,7 @@ module FlightOperations
         roles:, actor: @user.full_name, crew: @operation.crew_names, operators: @operation.crew_by_role.fetch("flightOperator", []).map(&:name),
         team: team_names, people: people_payload, pilotId: pilots.one? ? pilots.first.id : nil,
         pilots: pilots.map { |user| { id: user.id, name: user.full_name } },
-        pilotOptions: pilot_options, actorId: @user.id,
+        pilotOptions: pilot_options, actorId: @user.id, pilotRequiredForAccess: pilot_required_for_access?,
         revision: @operation.revision, version: version.label, day: @operation.today, zone: @operation.time_zone,
         aircraft: @operation.aircraft&.registration, mothership: @operation.mothership, gates: @operation.gates,
         displayPass: DisplayAccess.new(@operation, @user).id,
@@ -99,6 +99,7 @@ module FlightOperations
 
     def apply!(params)
       @operation.record do
+        @roles = nil
         raise Forbidden if roles.empty?
         raise Conflict if @operation.closed? || params.require(:version) != @operation.checklist.label ||
           params[:pilotId].to_s != @operation.pilot&.id.to_s
@@ -282,7 +283,11 @@ module FlightOperations
     def pilot_options
       return unless @user.operations_access? && roles.intersect?(%w[pilot flightOperator])
 
-      FlightOperationCrewMember.suggested_accounts.fetch("pilot").map { |user| { id: user.id, name: user.full_name } }
+      FlightOperationCrewMember.eligible_pilot_options
+    end
+
+    def pilot_required_for_access?
+      roles == [ "pilot" ] && !@operation.followed_by?(@user)
     end
 
     def assign_pilots!(params)
@@ -292,7 +297,7 @@ module FlightOperations
       ids = params[:pilotIds]
       raise Conflict unless ids.is_a?(Array) && ids.uniq == ids && (ids - options.pluck(:id)).empty?
       raise Conflict unless params[:previousIds] == @operation.pilots.map(&:id)
-      raise Conflict if roles == [ "pilot" ] && !ids.include?(@user.id) && !@operation.followed_by?(@user)
+      raise Conflict if pilot_required_for_access? && !ids.include?(@user.id)
 
       events = CampaignEvents.new(@operation, actor: @user)
       previous = events.crew

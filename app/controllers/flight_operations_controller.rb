@@ -117,6 +117,16 @@ class FlightOperationsController < ApplicationController
       end
       events.crew_changed(previous)
     end
+    if params[:return_to_plan] == "1" && request.format.turbo_stream?
+      pilots = @operation.reload.pilots
+      return render turbo_stream: [
+        turbo_stream.replace("crew", partial: "flight_operations/crew", locals: { operation: @operation, editable: true }),
+        turbo_stream.update("pilot-choices", partial: "flight_operations/pilot_choices", locals: { pilots:, selected: params[:selected] }),
+        turbo_stream.replace("prepare-submit", helpers.submit_tag("Prepare flight", id: "prepare-submit",
+          disabled: pilots.empty?, class: "button-primary exds-btn exds-btn--primary")),
+        turbo_stream.update("prepare-flight-errors", "")
+      ]
+    end
     redirect_to_operation(notice: "Crew saved.")
   rescue ActiveRecord::RecordInvalid => error
     redirect_to_operation(alert: error.record.errors.full_messages.to_sentence)
