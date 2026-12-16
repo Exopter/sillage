@@ -53,7 +53,7 @@ class MigrateTunnelArchivesAndFlightCodes < ActiveRecord::Migration[8.1]
     members = select_values("SELECT user_id FROM flight_folder_memberships WHERE flight_folder_id = #{folder.id}")
     members << folder.user_id
     members.concat(rows.flat_map { |row| row.last(2) }) if folder.visibility == "club"
-    campaign = Campaign.create!(name: "Tunnel | Testing Nov.2026 - #{group}", environment: "tunnel",
+    campaign = Campaign.create!(name: "Tunnel Testing Nov.2026 - #{group}", environment: "tunnel",
       reference: format("E001-T%02d", number), aircraft_id: wing, location: "Inclined Slovenia",
       starts_on: dates.min, ends_on: dates.max, time_zone: "Europe/Ljubljana", closed_at: Time.current)
     members.uniq.each do |id|
