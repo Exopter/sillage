@@ -33,6 +33,15 @@ class CampaignTeamFlowTest < ActionDispatch::IntegrationTest
     end
     assert_select ".exds-browser-preview-heading h2", text: "Flight 01"
     assert_select ".exds-browser-preview-heading p", text: "Private note"
+    assert_select ".exds-browser-preview-heading .exds-browser-caption", text: @flight.code
+    assert_select "#flight-preview" do
+      assert_select "dt", text: /^(Operation|Reference|Folder)$/, count: 0
+      assert_select "dt", text: "Aircraft", count: 1
+      assert_select "dt", text: "FDR", count: 1
+      assert_select "dd", text: /Campaign team/
+      assert_select "h3", text: /^(Equipment|Recording)$/, count: 0
+      assert_select "a", text: /Edit equipment|Start Signal session/, count: 0
+    end
     get edit_flight_path(second, folder: @campaign.flight_folder.id)
     assert_select "#flight-panel-title", text: "Edit Flight 02"
     assert_select "input[name='flight[description]'][value]:not([value=''])", count: 0

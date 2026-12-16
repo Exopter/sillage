@@ -215,7 +215,7 @@ class FlightLogFlowTest < ActionDispatch::IntegrationTest
     get preview_flights_path(id: flight.id)
     assert_select "select[name='flight[fdr_id]']", count: 0
     assert_select "a[href=?]", new_flight_import_path(flight_id: flight.id)
-    assert_select "a[href=?]", signal_path(flight_id: flight.id)
+    assert_select "a[href=?]", signal_path(flight_id: flight.id), count: 0
     recorder = create_embedded_controller(assembly: fdr, device_id: "ECU-112233445566")
     session = Signal::StartSession.new(device_id: recorder.device_id, user: @owner, flight_id: flight.id).call
     assert_equal flight, session.flight
