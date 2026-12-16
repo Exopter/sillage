@@ -9,7 +9,8 @@ module FlightCommentsHelper
   end
 
   # Debrief summaries are groups of short notes: a "Label:" line, then "- note"
-  # lines. The "Actions" group renders as a to-do list. Older entries hold one
+  # lines. A repeated label joins its first group and the "Actions" group comes
+  # last, as a to-do list. Older entries hold one
   # "Label: text" line per section, sometimes with Markdown bullets and bold.
   # Every fragment is escaped by content_tag and safe_join.
   def debrief_summary(text)
@@ -37,8 +38,10 @@ module FlightCommentsHelper
       bullet = line.match?(DEBRIEF_BULLET)
       plain = line.sub(DEBRIEF_BULLET, "").gsub(/\*\*(.+?)\*\*/, "\\1").strip
       if (heading = DEBRIEF_HEADING.match(plain))
-        group = { label: heading[:label].strip, notes: [] }
-        sections << group
+        # A label said twice is one group: the pilot may come back to a phase later in the debrief.
+        label = heading[:label].strip
+        group = sections.find { |section| section[:label]&.casecmp?(label) }
+        sections << (group = { label:, notes: [] }) unless group
       elsif group && (bullet || !DEBRIEF_LABEL.match?(plain))
         group[:notes] << plain
       else
@@ -46,7 +49,7 @@ module FlightCommentsHelper
         sections << { line: plain }
       end
     end
-    sections.reject { |section| section[:notes]&.empty? }
+    sections.reject { |section| section[:notes]&.empty? }.partition { |section| !DEBRIEF_ACTIONS.match?(section[:label].to_s) }.flatten
   end
 
   def debrief_section(section)
