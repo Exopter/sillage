@@ -202,10 +202,12 @@ class Api::App::V1::FieldCampaignsControllerTest < ActionDispatch::IntegrationTe
     assert_equal "Field Operator pour Field Pilot", @campaign.checks.in_force.sole.signer_name
     submit(@operator, kind: "checks", changes: [ item("flight_1"), item("flight_3"), item("flight_7") ])
     assert_response :success
-    assert_equal "landed", @flight.reload.operational_status
+    assert_equal "completed", @flight.reload.operational_status
+    assert_equal [ "Completed", "Landed" ], response.parsed_body.fetch("flights").sole.values_at("operationalStatus", "status")
     submit(@pilot, kind: "debrief", flightId: @flight_id, summary: "Done")
     assert_response :success
-    assert_equal "debriefed", @flight.reload.operational_status
+    assert_equal "completed", @flight.reload.operational_status
+    assert_equal [ "Completed", "Debriefed" ], response.parsed_body.fetch("flights").sole.values_at("operationalStatus", "status")
   end
 
   test "a stale batch cannot overwrite checks or sign for another crew or version" do

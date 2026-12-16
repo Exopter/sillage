@@ -20,7 +20,7 @@ module FlightImports
         @flight_import.reload
         @flight_import.update!(status: "failed", error_message: error.message)
         target = @flight_import.target_flight
-        target.update!(status: "review") if target&.visible_to?(@flight_import.user)
+        target.update!(status: "review") if target&.processing? && target.visible_to?(@flight_import.user)
         @processing_error = error
       end
       raise @processing_error if @processing_error

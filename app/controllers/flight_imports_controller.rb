@@ -7,7 +7,7 @@ class FlightImportsController < ApplicationController
     no_store
     @aircraft = Aircraft.active.where.not(id: Aircraft.with_exowing.select(:id)).ordered
     @target_flight = Flight.visible_to(Current.user).find(params[:flight_id]) if params[:flight_id].present?
-    if @target_flight && !@target_flight.recording_enabled?
+    if @target_flight && !@target_flight.accepts_flysight? && !@target_flight.recording_enabled?
       redirect_to edit_flight_path(@target_flight), alert: "Link an FDR to this flight before importing a recording."
       return
     end
@@ -16,7 +16,8 @@ class FlightImportsController < ApplicationController
 
   def create
     target_flight = Flight.visible_to(Current.user).find(import_params[:target_flight_id]) if import_params[:target_flight_id].present?
-    if target_flight && !target_flight.recording_enabled?
+    flysight = import_params[:import_type] == "flysight" && target_flight&.accepts_flysight?
+    if target_flight && !flysight && !target_flight.recording_enabled?
       raise FlySight::Error, "Link an FDR to this flight before importing a recording."
     end
     aircraft = target_flight&.aircraft || Aircraft.find_by(id: import_params[:aircraft_id])
@@ -32,7 +33,7 @@ class FlightImportsController < ApplicationController
       aircraft:,
       target_flight:
     )
-    target_flight&.update!(status: "processing")
+    target_flight&.update!(status: "processing") unless target_flight&.preparation? || target_flight&.logged?
     (flight_import.import_type == "exofdr" ? ExoFdrImportJob : FlySightImportJob).perform_later(flight_import)
 
     respond_to_upload_success(flights_path(recording: flight_import.id), t(".queued"))

@@ -15,6 +15,9 @@
     <% operator = can_manage_operations? %>
     <section class="exds-browser-editor-section" aria-label="Flight recording">
       <h3>Recording</h3>
+      <% if flight.recording_expected? %><p>Waiting for recording</p><% end %>
+      <% if flight.flight_import&.source_missing? %><p role="status">Source missing</p><% end %>
+      <% if flight.flight_import&.needs_activity_review? %><p role="status">Needs review</p><% end %>
       <% if flight.processing? %><p role="status">Recording is being processed.</p><% elsif flight.review? %><p role="status">The recording needs review. You can retry the import.</p><% end %>
       <div class="workspace-actions">
         <%= link_to new_flight_import_path(**browser_context, flight_id: flight.id), class: "button-secondary exds-btn exds-btn--secondary", data: { turbo_frame: "flight-browser" } do %><%= sillage_icon "upload", size: 17 %> Import data<% end %>

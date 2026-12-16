@@ -46,8 +46,9 @@ module FlightOperations
         phases: version.phases.select { |phase| PHASES.include?(phase["key"]) }.map { |phase| phase_payload(phase) },
         marks: marks_for(nil),
         flights: flights.includes(:saved_debrief, :test_flight, :checklist_version).order(id: :desc).map do |flight|
+          status = flight.operational_status.humanize
           { id: flight.id, code: flight.code, date: flight.flown_on, time: flight.flown_at&.strftime("%H:%M"),
-            status: flight.operational_status.humanize, version: @operation.checklist_for(flight).label,
+            status: legacy_status(flight, status), operationalStatus: status, version: @operation.checklist_for(flight).label,
             debriefAvailable: debrief_links.include?(flight.id),
             marks: marks_for(flight) }
         end
@@ -293,10 +294,18 @@ module FlightOperations
         bytes == rate * 2 && align == 2 && bits == 16 && payload == audio.size - 44 && payload.positive? && payload.even?
     end
 
+    # Installed v1 clients use these values to enable the debrief action.
+    def legacy_status(flight, status)
+      return status unless status == "Completed"
+
+      flight.debrief_saved? ? "Debriefed" : "Landed"
+    end
+
     def debrief!(params, uuid: SecureRandom.uuid, flight: nil)
       raise Forbidden unless roles.include?("pilot")
       flight ||= locked_flight(params)
-      raise Conflict unless flight.operational_status == "landed" && flight.pilot == @user && !flight.live?
+      raise Conflict unless flight.operational_status == "completed" && flight.pilot == @user
+      raise Conflict if flight.live? || flight.debrief_saved?
       raise Conflict if flight.flight_debriefs.exists?(status: "recording")
 
       audio = params[:audio]

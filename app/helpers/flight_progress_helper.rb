@@ -1,6 +1,6 @@
 module FlightProgressHelper
-  CAMPAIGN_TONES = { "ready" => "is-available", "in_flight" => "is-live", "debriefed" => "is-available" }.freeze
-  LOGBOOK_TONES = { "ready" => "ready", "in_flight" => "live", "landed" => "active", "debriefed" => "ready" }.freeze
+  CAMPAIGN_TONES = { "ready" => "is-available", "in_flight" => "is-live", "completed" => "is-available" }.freeze
+  LOGBOOK_TONES = { "ready" => "ready", "in_flight" => "live", "completed" => "ready" }.freeze
 
   def flight_progress_badge(record, context)
     status = record.is_a?(TestFlight) ? FlightProgress.for_test_flight(record) : record.operational_status
@@ -32,30 +32,23 @@ module FlightProgressHelper
   def flight_progress_steps(record, status)
     case status
     when "cancelled" then return [ "Flight cancelled", "No further steps." ]
-    when "debriefed" then return [ "Debrief saved", "No further steps." ]
+    when "completed" then return [ "Flight completed", "No further flight steps." ]
     end
 
     test = record.is_a?(TestFlight) ? record : record.test_flight
-    if status == "landed"
-      steps = [ "Next · Debriefed" ]
-      steps << "Finish #{flight_phase_name(record, 7)}." if test && !test.state.ended?
-      steps << test.missing_in_debrief if test
-      return steps.compact << "Save the flight debrief."
-    end
-
     operation = record.flight_operation
     unless operation
-      return [ "Next · Landed", "End the live session." ] if status == "in_flight"
+      return [ "Next · Completed", "End the live session." ] if status == "in_flight"
       return [ "Next · In flight", "Waiting for the station to start recording." ] if status == "preparation"
 
-      return [ "Next · Preparation", "Request a remote start, or start recording directly to move to In flight." ]
+      return [ "Planned flight", "Start a live session or mark the flight as completed after flying." ]
     end
 
     case status
     when "planned" then [ "Next · Preparation", "Sign the first check in #{flight_phase_name(record, 1)}." ]
     when "preparation" then [ "Next · Ready", *flight_ready_steps(record, operation, test) ]
     when "ready" then [ "Next · In flight", "Sign the first check in #{flight_phase_name(record, 2)}." ]
-    when "in_flight" then [ "Next · Landed", "#{test ? "Reach" : "Sign the first check in"} #{flight_phase_name(record, 7)}." ]
+    when "in_flight" then [ "Next · Completed", "#{test ? "Reach" : "Sign the first check in"} #{flight_phase_name(record, 7)}." ]
     end
   end
 

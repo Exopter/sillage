@@ -94,18 +94,22 @@ class FlightLogFlowTest < ActionDispatch::IntegrationTest
 
   test "preparation can be logged only after required details are supplied" do
     flight = @owner.flights.create!(status: "preparation", description: "Upcoming flight")
-    get edit_flight_path(flight, intent: "log")
-    assert_select "#flight-panel-title", text: "Log a flight"
-    assert_select "input[name=intent][value=log]"
+    [ flight_path(flight), preview_flights_path(id: flight.id) ].each do |path|
+      get path
+      assert_select ".exds-browser-preview-menu a[href=?]", edit_flight_path(flight, intent: "complete"), text: "Mark as completed"
+    end
+    get edit_flight_path(flight, intent: "complete")
+    assert_select "#flight-panel-title", text: "Mark as completed"
+    assert_select "input[name=intent][value=complete]"
     assert_select "input[name='flight[flown_on]'][required]"
-    assert_select "input[type=submit][value='Log flight']"
+    assert_select "input[type=submit][value='Mark as completed']"
 
-    patch flight_path(flight), params: { intent: "log", return_to_browser: "1", flight: { flown_on: "", location: "" } }
+    patch flight_path(flight), params: { intent: "complete", return_to_browser: "1", flight: { flown_on: "", location: "" } }
     assert_response :unprocessable_entity
     assert flight.reload.preparation?
-    assert_select "input[name=intent][value=log]"
+    assert_select "input[name=intent][value=complete]"
 
-    patch flight_path(flight), params: { intent: "log", flight: { flown_on: "2026-11-15", location: "Bouloc", flown_at: "14:35" } }
+    patch flight_path(flight), params: { intent: "complete", flight: { flown_on: "2026-11-15", location: "Bouloc", flown_at: "14:35" } }
     assert_response :redirect
     assert flight.reload.logged?
     assert_equal Date.new(2026, 11, 15), flight.flown_on
@@ -227,9 +231,35 @@ class FlightLogFlowTest < ActionDispatch::IntegrationTest
       Signal::StartSession.new(device_id: signal_recorder.device_id, user: @owner, flight_id: flight.id).call
     end
     assert_no_difference "FlightImport.count" do
-      post flight_imports_path, params: { flight_import: { target_flight_id: flight.id, import_type: "flysight",
+      post flight_imports_path, params: { flight_import: { target_flight_id: flight.id, import_type: "exofdr",
         source_files: [ fixture_file_upload("flysight_v2/TRACK.CSV", "text/csv") ] } }, as: :html
     end
+  end
+
+  test "a FlySight upload completes the selected standalone plan only after import" do
+    flight = @owner.flights.create!(status: "preparation", location: "Bouloc")
+    get new_flight_import_path(flight_id: flight.id)
+    assert_select "input[value=flysight][checked]"
+    assert_select "input[value=exofdr][disabled]"
+    assert_no_difference "Flight.count" do
+      post flight_imports_path, params: { flight_import: { target_flight_id: flight.id, import_type: "flysight",
+        source_files: [ fixture_file_upload("flysight_v2/TRACK.CSV", "text/csv"), fixture_file_upload("flysight_v2/SENSOR.CSV", "text/csv") ] } }
+      assert_response :redirect
+      assert_equal "planned", flight.reload.operational_status
+      perform_enqueued_jobs only: FlySightImportJob
+    end
+    assert_equal "completed", flight.reload.operational_status
+    assert_equal flight, flight.flight_import.target_flight
+  end
+
+  test "a tunnel plan can be completed once without a location or recording" do
+    flight = @owner.flights.create!(status: "preparation", environment: "tunnel")
+    patch flight_path(flight), params: { intent: "complete", flight: { flown_on: Date.current } }
+    assert_response :redirect
+    assert_equal "completed", flight.reload.operational_status
+    patch flight_path(flight), params: { intent: "complete", flight: { flown_on: Date.yesterday } }
+    assert_response :forbidden
+    assert_equal Date.current, flight.reload.flown_on
   end
 
   test "a recording preserves log metadata and optional aircraft" do

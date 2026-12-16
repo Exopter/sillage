@@ -411,6 +411,15 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     campaign.crew_members.create!(role: "pilot", name: @user.full_name)
     flight = @user.flights.create!(flight_operation: campaign, status: "preparation")
     assert_equal "planned", flight.operational_status
+    get preview_flights_path(id: flight.id)
+    assert_select "a", text: "Mark as completed", count: 0
+    %w[complete log].each do |intent|
+      get edit_flight_path(flight, intent:)
+      assert_response :forbidden
+      patch flight_path(flight), params: { intent:, flight: { flown_on: Date.current } }
+      assert_response :forbidden
+      assert_predicate flight.reload, :preparation?
+    end
     sign = lambda do |list, item|
       campaign.checks.create!(flight:, list:, item_key: item["id"], day: Date.current, recorded_by: @user,
         signer_name: @user.full_name, signed_at: Time.current)
@@ -442,11 +451,11 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     patch flight_path(flight), params: { flight: { status: "cancelled" } }
     assert_response :forbidden
     sign.call("flight_7", campaign.checklist.phase("flight_7")["items"].first)
-    assert_equal "landed", flight.reload.operational_status
+    assert_equal "completed", flight.reload.operational_status
     debrief = flight.flight_debriefs.create!(user: @user, uuid: SecureRandom.uuid, status: "recording")
-    assert_equal "landed", flight.reload.operational_status
+    assert_equal "completed", flight.reload.operational_status
     debrief.update!(status: "uploaded")
-    assert_equal "debriefed", flight.reload.operational_status
+    assert_equal "completed", flight.reload.operational_status
     assert_not campaign.reload.checklist_update_blocked?
 
     other = @user.flights.create!(flight_operation: campaign, status: "preparation")

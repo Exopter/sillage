@@ -225,8 +225,16 @@ class Flight < ApplicationRecord
     recording_enabled?
   end
 
-  def completable_without_recording?
-    waiting_for_recording? && flight_import_id.nil?
+  def debrief_saved?
+    saved_debrief.present? || test_flight&.debriefed?
+  end
+
+  def manually_completable?
+    preparation? && !flight_operation_id && !test_flight && !remote_start_requested_at && !started_at && !flight_import_id
+  end
+
+  def accepts_flysight?
+    sky? && !flight_operation_id && !flight_import_id && (logged? || manually_completable?)
   end
 
   # A flight flown from the remote ends with a spoken debrief: once closed, it waits

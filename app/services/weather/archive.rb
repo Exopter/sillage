@@ -5,7 +5,7 @@ module Weather
     end
 
     def eligible?
-      @flight.sky? && !@flight.live? && @flight.operational_status.in?(%w[landed debriefed])
+      @flight.sky? && !@flight.live? && @flight.operational_status == "completed"
     end
 
     def capture(provider: Observations.new, places: PlaceFinder.new)

@@ -98,7 +98,11 @@
                   </span>
                   <span class="exds-browser-entry-meta">
                     <% if flight && browser_visibility(entry) == "private" %><span title="Private"><%= sillage_icon "lock-keyhole", size: 14 %><span class="sr-only">Private</span></span><% end %>
-                    <% if flight && (cameras = @camera_counts&.fetch(entry.id, nil)) %><span class="exds-browser-entry-cameras" title="<%= pluralize(cameras, "camera") %>"><%= sillage_icon "video", size: 14 %><%= cameras %><span class="sr-only"> <%= "camera".pluralize(cameras) %></span></span><% end %>
+                    <% if flight && entry.live? %><span title="Live telemetry"><%= sillage_icon "radio", size: 14 %><span class="sr-only">Live telemetry</span></span><% end %>
+                    <% if flight && (entry.sample_count.positive? || entry.sensor_sample_count.positive?) %><span title="Flight data"><%= sillage_icon "activity", size: 14 %><span class="sr-only">Flight data</span></span><% end %>
+                    <% if flight && entry.debrief_saved? %><span title="Debrief saved"><%= sillage_icon "mic", size: 14 %><span class="sr-only">Debrief saved</span></span><% end %>
+                    <% if flight && (cameras = @camera_counts&.fetch(entry.id, nil)) %><span class="exds-browser-entry-cameras" title="<%= pluralize(cameras, "camera") %>"><%= sillage_icon "video", size: 14 %><%= cameras %><span class="sr-only"> <%= "camera".pluralize(cameras) %></span></span>
+                    <% elsif flight && entry.video_ready? %><span title="Video"><%= sillage_icon "video", size: 14 %><span class="sr-only">Video</span></span><% end %>
                     <% if flight %>
                       <%= flight_progress_badge(entry, :row) %>
                     <% else %>

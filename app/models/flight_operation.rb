@@ -168,7 +168,8 @@ class FlightOperation < ApplicationRecord
     return true if closed? || active_flight.present? || flights.exists?(status: "live")
 
     flights.where(id: checklist_flights_started).where.missing(:test_flight).includes(:saved_debrief).any? do |flight|
-      flight.operational_status.in?(%w[in_flight landed])
+      status = flight.operational_status
+      status == "in_flight" || (status == "completed" && !flight.saved_debrief)
     end
   end
 

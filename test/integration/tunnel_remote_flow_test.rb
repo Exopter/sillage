@@ -189,9 +189,9 @@ class TunnelRemoteFlowTest < ActionDispatch::IntegrationTest
     assert flight.debrief_expected?
     assert_select "section[aria-label='Waiting for debrief'] a[href='#pilot-log']", text: "Record debrief"
     get flights_path
-    assert_select ".exds-browser-entry .status-dot", text: "Landed"
+    assert_select ".exds-browser-entry .status-dot", text: "Completed"
     get preview_flights_path(id: flight.id, kind: "flight"), headers: { "Turbo-Frame" => "flight-preview" }
-    assert_select ".status-dot", text: "Waiting for debrief"
+    assert_select ".status-dot", text: "Completed", count: 1
     post remote_station_path, params: { key: SecureRandom.uuid, ready: true }, as: :json
     assert_empty response.parsed_body
 
@@ -206,9 +206,9 @@ class TunnelRemoteFlowTest < ActionDispatch::IntegrationTest
     get flight_path(flight)
     assert_select "section[aria-label='Waiting for debrief']", count: 0
     get flights_path
-    assert_select ".exds-browser-entry .status-dot", text: "Debriefed"
+    assert_select ".exds-browser-entry .status-dot", text: "Completed"
     get preview_flights_path(id: flight.id, kind: "flight"), headers: { "Turbo-Frame" => "flight-preview" }
-    assert_select ".status-dot", text: "Debriefed"
+    assert_select ".status-dot", text: "Completed"
   end
 
   test "a reservation opened early and never used does not block the next recording" do

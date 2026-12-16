@@ -21,22 +21,6 @@ module MetricsHelper
     logbook_value(value.present? ? duration(value) : nil)
   end
 
-  def recording_status(flight)
-    return if flight.preparation? || flight.cancelled?
-    return if flight.completed? || flight.logged?
-    return [ "live", "Live" ] if flight.live?
-    # The debrief comes first: it is recorded on the spot, the recording is imported later.
-    return [ "caution", "Waiting for debrief" ] if flight.debrief_expected?
-    return [ "caution", "Waiting for recording" ] if flight.recording_expected?
-    return if flight.waiting_for_recording?
-    return [ "active", "Processing" ] if flight.processing?
-    return [ "caution", "Review" ] if flight.review?
-    return [ "active", "Processing" ] if flight.video_processing?
-    return [ "fault", "Video fault" ] if flight.video_failed?
-    return [ "fault", "Source missing" ] if flight.flight_import&.source_missing?
-    [ "caution", "Needs review" ] if flight.flight_import&.needs_activity_review?
-  end
-
   def meters(value)
     return "—" if value.blank?
 

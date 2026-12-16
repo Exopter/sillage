@@ -15,23 +15,14 @@ class FlightBrowserFlowTest < ActionDispatch::IntegrationTest
     assert_select ".exds-browser-preview > header + a", count: 0
   end
 
-  test "a flight waiting for a recording can be completed from its preview" do
+  test "a missing recording does not change completion or add another status" do
     @flight.update!(status: "waiting_for_recording", flight_import: nil)
     @flight.signal_sessions.create!(user: @owner, status: "completed")
-
-    get preview_flights_path(id: @flight.id, kind: "flight", folder: @folder.id), headers: { "Turbo-Frame" => "flight-preview" }
-    assert_select "summary[aria-label='Edit recording'] .status-dot", text: "Waiting for recording"
-    assert_select "form[data-turbo-frame='flight-browser'] select[name='flight[status]'] option[value='completed']", text: "Completed"
-
-    patch flight_path(@flight), params: { flight: { status: "completed" }, return_to_browser: "1", folder: @folder.id }
-    assert_redirected_to flights_path(folder: @folder.id, selected: "flight:#{@flight.id}")
-    assert_predicate @flight.reload, :completed?
-    follow_redirect!
-    assert_select ".exds-browser-entry[data-entry=?]", "flight:#{@flight.id}", count: 1 do
-      assert_select ".status-dot", text: "Landed"
-    end
-    assert_select "#flight-preview .status-dot", text: "Landed"
-    assert_select "#flight-preview summary[aria-label='Edit recording']", count: 0
+    get preview_flights_path(id: @flight.id, kind: "flight", folder: @folder.id)
+    assert_select "#flight-preview .status-dot", text: "Completed", count: 1
+    assert_select "section[aria-label='Flight recording'] p", text: "Waiting for recording"
+    assert_select "select[name='flight[status]']", count: 0
+    assert_select "a", text: "Mark as completed", count: 0
   end
 
   test "a status edit does not complete a flight with a recording" do
@@ -131,7 +122,7 @@ class FlightBrowserFlowTest < ActionDispatch::IntegrationTest
     assert_select ".exds-browser-entries > .exds-browser-day[data-day-header]", text: "Fri 15 May 2026"
     assert_select ".exds-browser-entry[data-entry=?]", "flight:#{@flight.id}" do
       assert_select ".exds-browser-entry-link > *", 7
-      assert_select ".status-dot", text: "Landed"
+      assert_select ".status-dot", text: "Completed"
       assert_select ".exds-browser-entry-time", text: "20:01"
       assert_select ".exds-browser-entry-copy strong", text: "Test flight"
       assert_select ".exds-browser-entry-link", text: /FLT-/, count: 0

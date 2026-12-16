@@ -4,6 +4,7 @@ class FlightsController < ApplicationController
 
   before_action :set_flight, only: [ :show, :edit, :update, :destroy ]
   before_action :disable_caching
+  before_action :check_completion, only: %i[edit update]
 
   def index
     if params[:recording].present?
@@ -67,7 +68,6 @@ class FlightsController < ApplicationController
   end
 
   def edit
-    @logging_preparation = @flight.preparation? && params[:intent] == "log"
     load_browser(panel: "edit", focus: @flight)
     load_form_options
   end
@@ -106,7 +106,6 @@ class FlightsController < ApplicationController
   end
 
   def update
-    @logging_preparation = @flight.preparation? && params[:intent] == "log"
     attributes = flight_params
     prepare_manual_location(attributes, current_location: @flight.location)
     requested_status = attributes.delete(:status)
@@ -118,10 +117,11 @@ class FlightsController < ApplicationController
       return
     end
 
-    saved = if requested_status == "completed"
+    saved = if @logging_preparation
       @flight.with_lock do
-        status = "completed" if @flight.completable_without_recording?
-        save_flight_changes(attributes, status:)
+        return head :forbidden unless @flight.manually_completable? && attributes[:flight_operation_id].blank?
+
+        save_flight_changes(attributes)
       end
     else
       save_flight_changes(attributes)
@@ -231,6 +231,12 @@ class FlightsController < ApplicationController
     no_store
   end
 
+  def check_completion
+    # Older forms sent "log" for both ordinary edits and completion of a plan.
+    @logging_preparation = params[:intent] == "complete" || (params[:intent] == "log" && @flight.preparation?)
+    head :forbidden if @logging_preparation && !@flight.manually_completable?
+  end
+
   def cancel_flight
     operation = @flight.flight_operation
     Flight.transaction do
@@ -250,12 +256,11 @@ class FlightsController < ApplicationController
     redirect_to destination, status: :see_other, notice: "#{@flight.code} cancelled."
   end
 
-  def save_flight_changes(attributes, status: nil)
+  def save_flight_changes(attributes)
     @flight.flown_on ||= @flight.display_flown_on if !@flight.preparation? && attributes.key?(:location) && !attributes.key?(:flown_on)
     @flight.folder_assignment_user = Current.user
     @flight.campaign_event_actor = Current.user
     @flight.assign_attributes(attributes)
-    @flight.status = status if status
     @flight.status = "logged" if @logging_preparation
     context = !@flight.preparation? && (attributes.key?(:flown_on) || attributes.key?(:location)) ? :logbook : nil
     @flight.save(context:)

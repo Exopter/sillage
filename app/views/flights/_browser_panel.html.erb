@@ -1,6 +1,6 @@
 <% title, description = {
   "new" => @flight&.preparation? ? ["Prepare a flight", "Choose an operation for an Exowing flight."] : ["Log a flight", "Enter the date and location or select an operation."],
-  "edit" => [@logging_preparation ? "Log a flight" : "Edit flight", @flight&.label],
+  "edit" => [@logging_preparation ? "Mark as completed" : "Edit flight", @flight&.label],
   "preparation" => [@flight&.title, @flight&.display_flown_on&.strftime("%d %b %Y")],
   "bulk_edit" => ["Edit #{pluralize(@bulk_ids&.size.to_i, "flight")}", "Only the fields you change are written. Everything else stays as it is on each flight."],
   "import" => ["Import flight data", "Add FlySight or ExoFDR files from removable media."]
@@ -12,6 +12,7 @@
       <div class="exds-browser-preview-actions">
         <% if @browser_panel == "preparation" && can_manage_flight?(@flight) %>
           <%= link_to edit_flight_path(@flight, **browser_context), class: "exds-browser-icon-button", title: "Edit flight", aria: { label: "Edit flight" }, data: { turbo_frame: "flight-browser" } do %><%= sillage_icon "pencil", size: 17 %><% end %>
+          <%= render "flights/flight_menu", entry: @flight unless @flight.live? %>
         <% end %>
         <%= link_to browser_path(selected: (@flight && @flight.persisted? ? browser_key(@flight) : nil)), class: "exds-browser-icon-button is-quiet", title: "Close panel", aria: { label: "Close panel" }, data: { turbo_frame: "flight-browser" } do %><%= sillage_icon "x", size: 18 %><% end %>
       </div>

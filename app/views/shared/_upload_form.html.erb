@@ -1,16 +1,17 @@
 <%= form_with url: flight_imports_path, scope: :flight_import, html: { multipart: true, class: "operations-form", data: { controller: "upload", turbo: false, action: "submit->upload#start", upload_failed_label_value: t("imports.form.upload_failed"), upload_processing_label_value: t("imports.form.uploading") } } do |form| %>
   <%= form.hidden_field :target_flight_id, value: local_assigns[:target_flight]&.id %>
 
+  <% flysight_only = local_assigns[:target_flight]&.accepts_flysight? && !target_flight.recording_enabled? %>
   <fieldset class="import-source-picker">
     <legend>Data source</legend>
     <label class="import-source-card">
-      <%= form.radio_button :import_type, "exofdr", checked: true %>
+      <%= form.radio_button :import_type, "exofdr", checked: !flysight_only, disabled: flysight_only %>
       <%= sillage_icon "exopter", size: 21 %>
       <strong>ExoFDR</strong>
       <span>Binary recorder file copied from the FDR microSD card.</span>
     </label>
     <label class="import-source-card">
-      <%= form.radio_button :import_type, "flysight" %>
+      <%= form.radio_button :import_type, "flysight", checked: flysight_only %>
       <%= sillage_icon "flysight", size: 21 %>
       <strong>FlySight</strong>
       <span>TRACK.CSV and SENSOR.CSV, a V1 CSV, or a ZIP archive.</span>

@@ -116,7 +116,7 @@ class WingServiceTest < ActionDispatch::IntegrationTest
 
     travel 1.minute
     sign_check("flight_7")
-    assert_equal "landed", @flight.reload.operational_status
+    assert_equal "completed", @flight.reload.operational_status
     travel 1.minute
     sign_release
     travel 1.minute

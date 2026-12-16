@@ -34,7 +34,7 @@ class ReadOnlyAccessTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_equal [ "Flights", "Signal" ], css_select(".sillage-room-nav a").map { |link| link.text.strip }
     assert_select ".exds-browser-create a[href^='#{new_flight_path}']", count: 2
-    assert_select "a[href^='#{new_flight_import_path}'], a[href='#{new_flight_folder_path}']", count: 0
+    assert_select ".exds-browser-header a[href^='#{new_flight_import_path}'], a[href='#{new_flight_folder_path}']", count: 0
     assert_select "a[href*='/hangar'], a[href*='/forge'], a[href*='/core']", count: 0
     # Signing out remains available, next to everything the viewer does on the selected flight.
     assert_select "form[method='post']:not([action^='#{flight_path(@own_flight)}'])", count: 1
@@ -52,7 +52,8 @@ class ReadOnlyAccessTest < ActionDispatch::IntegrationTest
     get preview_flights_path(id: @own_flight.id)
     assert_response :success
     assert_select "a[aria-label='Edit flight'][href^='#{edit_flight_path(@own_flight)}']", count: 1
-    assert_select "button[aria-label='Move flight'], a[href^='#{new_flight_import_path}']", count: 0
+    assert_select "button[aria-label='Move flight']", count: 0
+    assert_select "a[href=?]", new_flight_import_path(flight_id: @own_flight.id), text: "Import FlySight"
     foreign = @flight.comments.create!(user: users(:julien), body: "Owner comment")
     get flight_comments_path(@flight)
     assert_response :success
@@ -182,7 +183,7 @@ class ReadOnlyAccessTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "#flight-preview a[href=?]", edit_flight_path(prepared, intent: "log"), count: 0
     assert_select "#flight-preview header a[aria-label='Edit flight'][href=?]", edit_flight_path(prepared), count: 1
-    assert_select "a[href^='#{new_flight_import_path}']", count: 0
+    assert_select "a[href=?]", new_flight_import_path(flight_id: prepared.id), text: "Import FlySight"
     assert_select "form[action='#{flight_comments_path(prepared)}']", count: 1
     assert_select "input[type='file'][name='flight[video_upload]']", count: 1
 
@@ -262,7 +263,8 @@ class ReadOnlyAccessTest < ActionDispatch::IntegrationTest
         source_files: [ fixture_file_upload("flysight_v2/TRACK.CSV", "text/csv") ] } }
     end
     assert_response :redirect
-    assert target.reload.processing?
+    assert_equal "completed", target.reload.operational_status
+    assert_predicate @viewer.flight_imports.where(target_flight: target).sole, :pending?
     assert_no_difference -> { FlightImport.count } do
       post flight_imports_path, params: { flight_import: { import_type: "flysight", source_files: [ fixture_file_upload("flysight_v2/TRACK.CSV", "text/csv") ] } }
       assert_response :forbidden

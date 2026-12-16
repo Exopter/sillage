@@ -1,7 +1,7 @@
 <% campaign = flight.flight_operation %>
 <% preparation = flight.preparation? && !@logging_preparation %>
 <%= form_with model: flight, class: "exds-browser-form", data: { turbo_frame: "flight-browser", controller: "flight-operation", flight_operation_wings_value: @wing_ids } do |form| %>
-  <%= hidden_field_tag :intent, preparation ? "prepare" : "log", id: nil %>
+  <%= hidden_field_tag :intent, @logging_preparation ? "complete" : (preparation ? "prepare" : "log"), id: nil %>
   <%= hidden_field_tag :return_to_browser, "1", id: nil %>
   <% browser_context.each do |key, value| %><%= hidden_field_tag key, value, id: nil %><% end %>
   <% if flight.errors.any? %>
@@ -14,7 +14,9 @@
       <%= form.select :environment, [["Sky", "sky"], ["Tunnel", "tunnel"]], {}, required: true, aria: { describedby: "flight-mode-help" } %>
       <small id="flight-mode-help" class="exds-browser-autocomplete-help">Tunnel flights have no GPS track. Their location is Inclined Slovenia unless another one is entered.</small>
     </label>
-    <%= render "flights/operation_field", form:, flight: %>
+    <% unless @logging_preparation %>
+      <%= render "flights/operation_field", form:, flight: %>
+    <% end %>
     <% if can_manage_operations? %>
       <label class="exds-browser-field is-wide">
         <span>Pilot *</span>
@@ -81,6 +83,13 @@
 
   <div class="exds-browser-form-actions">
     <%= link_to "Cancel", browser_path(selected: (browser_key(flight) if flight.persisted?)), class: "button-secondary exds-btn exds-btn--secondary", data: { turbo_frame: "flight-browser" } %>
-    <%= form.submit @logging_preparation || (flight.new_record? && !preparation) ? "Log flight" : (flight.persisted? ? "Save flight" : "Create flight"), class: "button-primary exds-btn exds-btn--primary" %>
+    <% submit_label = if @logging_preparation
+      "Mark as completed"
+    elsif flight.persisted?
+      "Save flight"
+    else
+      preparation ? "Create flight" : "Log flight"
+    end %>
+    <%= form.submit submit_label, class: "button-primary exds-btn exds-btn--primary" %>
   </div>
 <% end %>
