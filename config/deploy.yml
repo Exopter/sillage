@@ -92,6 +92,7 @@ registry:
 # Inject ENV variables into containers. Secrets are read from .kamal/secrets.
 env:
   clear:
+    FLIGHT_LIVE_ACTIVITIES_ENABLED: "false"
     SOLID_QUEUE_IN_PUMA: true
     RAILS_LOG_LEVEL: info
     POSTGRES_HOST: sillage-postgres
@@ -121,6 +122,11 @@ env:
     OBJECT_STORAGE_REGION: "<%= ENV.fetch("OBJECT_STORAGE_REGION", "") %>"
     OBJECT_STORAGE_BUCKET: "<%= ENV.fetch("OBJECT_STORAGE_BUCKET", "") %>"
   secret:
+<% if ENV["APNS_PRIVATE_KEY_BASE64"].to_s.strip != "" %>
+    - APNS_TEAM_ID
+    - APNS_KEY_ID
+    - APNS_PRIVATE_KEY_BASE64
+<% end %>
     - RAILS_MASTER_KEY
     - OPENAI_API_KEY
     - CESIUM_ION_TOKEN

@@ -1,4 +1,10 @@
 class Flight < ApplicationRecord
+  after_commit on: %i[create update], if: :flight_operation_id? do
+    fields = %w[flight_operation_id flown_on flown_at status started_at remote_start_requested_at exit_at opening_at landing_at ended_at pilot_id]
+    first_samples = %w[sample_count sensor_sample_count].any? { |key| previous_changes[key]&.first == 0 && self[key].positive? }
+    FlightActivitiesJob.refresh(id) if first_samples || previous_changes.keys.intersect?(fields)
+  end
+
   STATUSES = FlightProgress::STATES
   # Kept for recording, import and log entry compatibility. Use operational_status for flight progress.
   RECORDING_STATUSES = %w[logged preparation live waiting_for_recording processing analysed review completed cancelled].freeze

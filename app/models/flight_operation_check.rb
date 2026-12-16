@@ -1,5 +1,7 @@
 # One signed item, scoped to an operation, a day or an individual flight.
 class FlightOperationCheck < ApplicationRecord
+  after_commit { FlightActivitiesJob.refresh(flight_id) }
+
   belongs_to :flight_operation, inverse_of: :checks
   belongs_to :recorded_by, class_name: "User", optional: true
 

@@ -20,6 +20,10 @@ gem "bcrypt", "~> 3.1"
 # Send transactional email through Postmark.
 gem "postmark-rails"
 
+# ActivityKit pushes use HTTP/2 and Apple provider tokens.
+gem "httpx"
+gem "jwt"
+
 # Generate and verify authenticator-app TOTP codes.
 gem "rotp"
 gem "rqrcode"
