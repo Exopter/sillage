@@ -12,6 +12,7 @@ class FlightWeatherFlowTest < ActionDispatch::IntegrationTest
     wing.installations.create!(installable: Assembly.create!(name: "Wing"), installed_at: Time.current)
     sign_in_as @user
     @campaign = FlightOperation.create!(name: "First flights", starts_on: "2026-12-14", ends_on: "2026-12-30", location: "Marnaz", aircraft: wing, mothership: "Carrier")
+    @campaign.team << @user
   end
 
   teardown { Rails.cache = @previous_cache }

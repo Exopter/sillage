@@ -73,11 +73,15 @@
     <p class="operations-help" id="flight-fdr-help">The FDR is the one installed in the aircraft. To fly another FDR, change the aircraft installation in Hangar.</p>
   <% end %>
 
-  <details class="exds-browser-fieldset exds-disclosure">
-    <summary>Organization &amp; access</summary>
-    <div class="exds-browser-field"><%= render "flights/folder_field", form: form %></div>
-    <div class="exds-browser-field"><%= render "flights/visibility_field", form: form %></div>
-  </details>
+  <% if flight.flight_operation_id_in_database %>
+    <%= link_to flight.flight_operation.name, flight_operation_path(flight.flight_operation), data: { turbo_frame: "_top" } %>
+  <% else %>
+    <details class="exds-browser-fieldset exds-disclosure" data-personal-access <%= "hidden" if flight.flight_operation_id %>>
+      <summary>Organization &amp; access</summary>
+      <div class="exds-browser-field"><%= render "flights/folder_field", form: form %></div>
+      <div class="exds-browser-field"><%= render "flights/visibility_field", form: form %></div>
+    </details>
+  <% end %>
 
   <div class="exds-browser-form-actions">
     <%= link_to "Cancel", browser_path(selected: (browser_key(flight) if flight.persisted?)), class: "button-secondary exds-btn exds-btn--secondary", data: { turbo_frame: "flight-browser" } %>

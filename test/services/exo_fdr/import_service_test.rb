@@ -11,6 +11,7 @@ class ExoFdr::ImportServiceTest < ActiveSupport::TestCase
     version = ChecklistVersion.create!(phases: ExowingChecklist.phases("v07"), version_label: "V0.7", published_at: Time.current)
     operation = FlightOperation.create!(name: "Campaign", aircraft: wing, starts_on: Date.current, ends_on: Date.tomorrow,
       mothership: "Carrier", location: "Test", created_by: users(:julien), checklist_version: version)
+    operation.team << users(:julien)
     configuration = create_fdr_functional_configuration(version: 2)
     system = Assembly.create!(fdr_component_type: "SYSTEMS", fdr_functional_configuration: configuration)
     seat = Assembly.create!(fdr_component_type: "SEAT", fdr_functional_configuration: configuration, parent: system)
@@ -30,6 +31,9 @@ class ExoFdr::ImportServiceTest < ActiveSupport::TestCase
     another = fdr_import(binary, device_id: board.device_id)
     ExoFdr::ImportService.new(another).call
     assert_nil another.reload.target_flight
+    assert another.awaiting_campaign?
+    assert_empty another.flights
+    assert_raises(ExoFdr::Error) { another.include_in_flights! }
     assert_equal imported, flight.reload.flight_import
   end
 
@@ -221,7 +225,7 @@ class ExoFdr::ImportServiceTest < ActiveSupport::TestCase
     flight = flight_import.flights.sole
     assert_equal Time.utc(2026, 7, 29, 10, 11, 0), flight.started_at
     assert_equal flight.started_at, flight_import.reload.log_started_at
-    assert_match(/\AFLT-2026-/, flight.code)
+    assert_match(/\AP#{flight.pilot_id}-S\d+\z/, flight.code)
     assert_equal "ExoFDR 2026-07-29 10:11", flight.name
     assert_equal flight.started_at + 7, flight.ended_at
     assert_equal [ 1, 6 ], flight.track_points.ordered.pluck(:elapsed_seconds)

@@ -8,6 +8,8 @@ module RecordingActivityHelper
   end
 
   def recording_activity_reason(flight_import)
+    return "Open the intended campaign flight and import the original recording there." if flight_import.awaiting_campaign?
+
     {
       "system_events_only" => "System events only; no flight telemetry.",
       "stationary_with_reliable_gps" => "Reliable GPS coverage with no significant movement detected.",

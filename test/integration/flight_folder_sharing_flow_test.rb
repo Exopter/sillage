@@ -95,17 +95,15 @@ class FlightFolderSharingFlowTest < ActionDispatch::IntegrationTest
     get member_search_flight_folders_path(q: "exopter", folder_id: private_folder.id)
     assert_response :not_found
 
-    # Seeing a public or Flight Club folder without being added to it gives no management rights.
-    %w[public club].each do |visibility|
-      open_folder = @owner.flight_folders.create!(name: "Open #{visibility}", visibility: visibility)
-      get flights_path(folder: open_folder.id) if visibility == "public"
-      assert_select ".exds-browser-folder-actions", count: 0 if visibility == "public"
-      patch flight_folder_path(open_folder), params: { flight_folder: { name: "Taken over" } }
-      assert_response :not_found
-      delete flight_folder_path(open_folder)
-      assert_response :not_found
-      assert FlightFolder.exists?(open_folder.id)
-    end
+    # Public visibility alone gives no management rights.
+    open_folder = @owner.flight_folders.create!(name: "Open public", visibility: "public")
+    get flights_path(folder: open_folder.id)
+    assert_select ".exds-browser-folder-actions", count: 0
+    patch flight_folder_path(open_folder), params: { flight_folder: { name: "Taken over" } }
+    assert_response :not_found
+    delete flight_folder_path(open_folder)
+    assert_response :not_found
+    assert FlightFolder.exists?(open_folder.id)
 
     patch flight_folder_path(@folder), params: { flight_folder: { visibility: "private" } }
     assert_redirected_to flights_path

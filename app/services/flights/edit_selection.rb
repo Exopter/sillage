@@ -12,6 +12,10 @@ module Flights
     end
 
     def call
+      if @changes.key?(:folder_id) && Flight.visible_to(@user).where(id: @flight_ids).where.not(flight_operation_id: nil).exists?
+        raise Invalid, "Campaign flights cannot be moved."
+      end
+
       result = Result.new(0, 0, [])
       Flight.visible_to(@user).where(id: @flight_ids).order(:id).find_each do |flight|
         flight.folder_assignment_user = @user

@@ -14,7 +14,7 @@ module Flights
     def call
       @import.with_lock do
         raise InvalidMerge, "Select a completed ExoFDR import with access to the target flight." unless
-          @import.imported? && @import.import_type == "exofdr" && @target.visible_to?(@import.user)
+          @import.imported? && @import.import_type == "exofdr" && Flight.editable_by(@import.user).exists?(@target.id)
 
         sources = @import.flights.reload.to_a
         raise InvalidMerge, "The import must contain exactly one flight." unless sources.one?

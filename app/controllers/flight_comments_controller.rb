@@ -48,7 +48,8 @@ class FlightCommentsController < ApplicationController
   end
 
   def set_flight
-    @flight = Flight.visible_to(Current.user).find(params[:flight_id])
+    scope = action_name == "index" ? Flight.visible_to(Current.user) : Flight.editable_by(Current.user)
+    @flight = scope.find(params[:flight_id])
   end
 
   def set_owned_comment

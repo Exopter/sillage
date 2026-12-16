@@ -19,6 +19,8 @@ module Flights
         folder = FlightFolder.contributable_to(@user).lock.find(@folder_id) unless @folder_id == "unfiled"
         # Keep ownership; effective visibility follows the destination folder.
         flights = Flight.visible_to(@user).order(:id).lock.find(@ids)
+        raise InvalidSelection, "Campaign flights cannot be moved." if flights.any?(&:flight_operation_id?)
+
         Flight.where(id: flights.map(&:id)).update_all(folder_id: folder&.id, updated_at: Time.current)
       end
     end

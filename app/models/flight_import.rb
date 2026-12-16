@@ -49,6 +49,10 @@ class FlightImport < ApplicationRecord
     activity_classification == "needs_review" && included_in_flights_at.nil?
   end
 
+  def awaiting_campaign?
+    activity_summary["reason"] == "campaign_assignment"
+  end
+
   def source_missing?
     activity_summary["reason"].in?(%w[source_missing source_unavailable])
   end
@@ -62,6 +66,7 @@ class FlightImport < ApplicationRecord
 
   def include_in_flights!
     with_lock do
+      raise ExoFdr::Error, "Import this recording from the intended campaign flight." if awaiting_campaign?
       raise ExoFdr::Error, "The original source file is missing from storage." if source_missing?
       return if included_in_flights_at? && !failed?
 

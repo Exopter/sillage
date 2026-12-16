@@ -1,8 +1,7 @@
-<%# People who follow the campaign without a role in it. %>
-<% team = operation.team.sort_by { |member| signature_name(member).downcase } %>
+<% team = operation.team_members.sort_by { |member| signature_name(member).downcase } %>
 <% if editable || team.any? %>
-  <div class="campaign-team">
-    <span class="campaign-team-label">Team<% if team.any? %> · <%= team.size %> following<% end %></span>
+  <div class="campaign-team" id="campaign-team">
+    <span class="campaign-team-label">Team<% if team.any? %> · <%= team.size %><% end %></span>
     <%= team.any? ? people_stack(team.map { |member| campaign_person(operation, signature_name(member), id: member.id) }, limit: 8) : tag.span("No one yet", class: "workspace-muted") %>
     <% if editable %>
       <button type="button" class="button-secondary exds-btn exds-btn--secondary exds-btn--sm"

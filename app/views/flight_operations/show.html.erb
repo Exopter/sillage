@@ -4,7 +4,7 @@
   <meta name="turbo-refresh-scroll" content="preserve">
 <% end %>
 <% open = !@operation.closed? && can_manage_operations? %>
-<% gates = @operation.gates %>
+<% gates = @operation.gates unless @operation.tunnel? %>
 <% status, tone = operation_status(@operation) %>
 <section class="flight-operation" data-controller="operation-live" data-operation-live-url-value="<%= state_flight_operation_path(@operation, format: :json) %>"
   data-operation-live-revision-value="<%= @operation.revision %>" data-operation-live-wing-value="<%= @operation.wing_revision %>" data-operation-live-day-value="<%= @operation.today.iso8601 %>" data-operation-live-weather-value="<%= @operation.forecast.version %>">
@@ -16,11 +16,12 @@
         <span class="workspace-status <%= tone %>"><%= status %></span>
       </div>
       <dl class="campaign-facts">
+        <div><dt><%= @operation.environment.capitalize %></dt><dd><%= @operation.reference %></dd></div>
         <div><dt>Dates</dt><dd><%= operation_dates(@operation) %></dd></div>
         <div><dt>Location</dt><dd><%= @operation.location %></dd></div>
         <% if @operation.aircraft %><div><dt>Aircraft</dt><dd><%= @operation.aircraft.display_name %></dd></div><% end %>
         <% if @operation.mothership.present? %><div><dt>Mothership</dt><dd><%= @operation.mothership %></dd></div><% end %>
-        <div><dt>Checklist</dt><dd><%= @operation.checklist.label %></dd></div>
+        <% unless @operation.tunnel? %><div><dt>Checklist</dt><dd><%= @operation.checklist.label %></dd></div><% end %>
       </dl>
     </div>
     <div class="workspace-actions">
@@ -30,27 +31,32 @@
       <% elsif open %>
         <%= button_to "Close campaign", close_flight_operation_path(@operation), method: :patch, class: "button-secondary exds-btn exds-btn--secondary",
               form: { data: { turbo_confirm: "Close #{@operation.name}? Phones can no longer add to it. You can reopen it." } } %>
-      <% else %>
+      <% elsif !@operation.tunnel? %>
         <%= button_to "Reopen", reopen_flight_operation_path(@operation), method: :patch, class: "button-primary exds-btn exds-btn--primary" %>
       <% end %>
     </div>
   </header>
 
-  <%= render "readiness", operation: @operation, gates: gates %>
+  <% if @operation.tunnel? %>
+    <%= render "team", operation: @operation, editable: false %>
+    <%= render "flights", operation: @operation %>
+  <% else %>
+    <%= render "readiness", operation: @operation, gates: gates %>
 
-  <div class="flight-operation-columns">
-    <div>
-      <% ChecklistVersion::PREPARATION.each_key do |list| %>
-        <%= render "list", operation: @operation, list:, editable: open, expanded: gates.first == list %>
-      <% end %>
-      <%= render "flights", operation: @operation %>
+    <div class="flight-operation-columns">
+      <div>
+        <% ChecklistVersion::PREPARATION.each_key do |list| %>
+          <%= render "list", operation: @operation, list:, editable: open, expanded: gates.first == list %>
+        <% end %>
+        <%= render "flights", operation: @operation %>
+      </div>
+      <aside class="workspace-panel campaign-overview" aria-label="Crew, wing and checklist">
+        <%= render "crew", operation: @operation, editable: open %>
+        <%= render "wing", operation: @operation, editable: open %>
+        <%= render "approvals", operation: @operation, editable: open %>
+      </aside>
     </div>
-    <aside class="workspace-panel campaign-overview" aria-label="Crew, wing and checklist">
-      <%= render "crew", operation: @operation, editable: open %>
-      <%= render "wing", operation: @operation, editable: open %>
-      <%= render "approvals", operation: @operation, editable: open %>
-    </aside>
-  </div>
 
-  <%= render "team_editor", operation: @operation if open %>
+    <%= render "team_editor", operation: @operation if open %>
+  <% end %>
 </section>

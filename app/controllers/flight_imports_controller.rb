@@ -6,7 +6,7 @@ class FlightImportsController < ApplicationController
   def new
     no_store
     @aircraft = Aircraft.active.where.not(id: Aircraft.with_exowing.select(:id)).ordered
-    @target_flight = Flight.visible_to(Current.user).find(params[:flight_id]) if params[:flight_id].present?
+    @target_flight = Flight.editable_by(Current.user).find(params[:flight_id]) if params[:flight_id].present?
     if @target_flight && !@target_flight.recording_enabled?
       redirect_to edit_flight_path(@target_flight), alert: "Link an FDR to this flight before importing a recording."
       return
@@ -15,7 +15,7 @@ class FlightImportsController < ApplicationController
   end
 
   def create
-    target_flight = Flight.visible_to(Current.user).find(import_params[:target_flight_id]) if import_params[:target_flight_id].present?
+    target_flight = Flight.editable_by(Current.user).find(import_params[:target_flight_id]) if import_params[:target_flight_id].present?
     if target_flight && !target_flight.recording_enabled?
       raise FlySight::Error, "Link an FDR to this flight before importing a recording."
     end

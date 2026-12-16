@@ -32,9 +32,11 @@
     <label class="exds-browser-field is-wide"><span>Date</span>
       <%= date_field_tag "changes[flown_on]", nil, id: nil %>
       <small class="exds-browser-autocomplete-help">Leave empty to keep each date. Times are never changed here.</small></label>
+    <% unless @bulk_flights.any?(&:flight_operation_id?) %>
     <label class="exds-browser-field is-wide"><span>Folder</span>
       <%= select_tag "changes[folder_id]", options_for_select([ [ "Keep as is", "" ], [ "Unfiled", "unfiled" ] ] + @destination_folders.map { |folder| [ folder.name, folder.id ] }), id: nil %>
       <small class="exds-browser-autocomplete-help"><%= bulk_current(@bulk_flights, "folder") { |flight| flight.folder&.name || "Unfiled" } %> · Visibility follows the folder.</small></label>
+    <% end %>
   </div>
   <div class="exds-browser-form-actions">
     <%= link_to "Cancel", browser_path, class: "button-secondary exds-btn exds-btn--secondary", data: { turbo_frame: "flight-browser" } %>

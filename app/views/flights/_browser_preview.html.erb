@@ -96,14 +96,17 @@
       <%= render "flights/log_equipment", flight: entry %>
     <% end %>
     <dl class="exds-browser-metadata">
+      <% if flight && entry.campaign_number %>
+        <div><dt>Reference</dt><dd><%= entry.campaign_label %> · <%= entry.code %></dd></div>
+      <% end %>
       <% if flight && (accessible || entry.folder&.visible_to?(Current.user)) %>
         <div data-folder-color-id="<%= entry.folder_id %>" style="--exds-folder-color: <%= browser_folder_color(entry.folder) %>"><dt>Folder</dt><dd><%= sillage_icon "folder", size: 22, class_name: "exds-browser-folder-icon" %><%= entry.folder&.name || "Unfiled" %>
-          <% if can_manage_operations? && accessible %>
+          <% if can_manage_operations? && accessible && !entry.flight_operation_id? %>
             <button type="button" class="exds-browser-icon-button is-quiet" title="Move flight" aria-label="Move flight" data-action="flight-browser#moveFlight" data-flight-key="<%= browser_key(entry) %>" data-flight-name="<%= browser_name(entry) %>" data-folder-id="<%= entry.folder_id || 'unfiled' %>"><%= sillage_icon "folder", size: 17 %><%= sillage_icon "chevron-down", size: 12 %></button>
           <% end %>
         </dd></div>
       <% end %>
-      <div><dt>Visibility</dt><dd><%= sillage_icon(browser_visibility(entry) == "private" ? "lock-keyhole" : "users", size: 19) %><%= visibility_label(browser_visibility(entry)) %><% if flight && entry.folder %><small>From folder</small><% elsif editable_flight %><%= link_to edit_flight_path(entry, **browser_context), class: "exds-browser-icon-button is-quiet", title: "Edit flight visibility", aria: { label: "Edit flight visibility" }, data: { turbo_frame: "flight-browser" } do %><%= sillage_icon "pencil", size: 16 %><% end %><% end %></dd></div>
+      <div><dt>Visibility</dt><dd><%= sillage_icon(browser_visibility(entry) == "private" ? "lock-keyhole" : "users", size: 19) %><%= visibility_label(browser_visibility(entry)) %><% if flight && entry.folder %><small><%= entry.flight_operation_id? ? "Campaign team" : "From folder" %></small><% elsif editable_flight %><%= link_to edit_flight_path(entry, **browser_context), class: "exds-browser-icon-button is-quiet", title: "Edit flight visibility", aria: { label: "Edit flight visibility" }, data: { turbo_frame: "flight-browser" } do %><%= sillage_icon "pencil", size: 16 %><% end %><% end %></dd></div>
     </dl>
   <% else %>
     <div class="exds-browser-empty"><%= sillage_icon "plane", size: 40 %><strong>Select a flight</strong><span>Its comments and details will appear here.</span></div>
