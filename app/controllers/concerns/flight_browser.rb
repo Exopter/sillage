@@ -32,7 +32,7 @@ module FlightBrowser
     @tunnel_flying_durations = Flights::TunnelFlyingDuration.for(@flights.grep(Flight).select(&:tunnel?).map(&:id))
     visible = Flight.visible_to(Current.user)
     @folder_counts = visible.where.not(flight_import_id: FlightImport.set_aside.select(:id)).or(visible.where(flight_import_id: nil)).group(:folder_id).count
-    @unfiled_count = visible.where(folder_id: nil).count
+    @unfiled_count = @folder_counts.fetch(nil, 0)
     @browser_title = @folder&.name || (@folder_filter == "unfiled" ? "Unfiled" : @filter == "set_aside" ? "Excluded recordings" : @filter == "mine" ? "My flights" : "All flights")
     @selected_entry = if panel == "recording"
       @flight_import

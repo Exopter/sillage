@@ -118,6 +118,15 @@ class FlightFoldersFlowTest < ActionDispatch::IntegrationTest
     unfiled = @owner.flights.create!(name: "Unfiled mission")
     other_flight = @other.flights.create!(name: "Other shared mission", visibility: "team")
     source = @owner.flight_imports.create!(source_filename: "Raw source", import_type: "exofdr", status: "pending")
+    technical_source = @owner.flight_imports.create!(source_filename: "Technical source", import_type: "exofdr",
+      status: "imported", activity_classification: "technical")
+    technical_flight = @owner.flights.create!(name: "Technical recording", flight_import: technical_source)
+
+    get flights_path(folder: "unfiled")
+    assert_select ".exds-browser-entry[data-entry=?]", "flight:#{technical_flight.id}", count: 0
+    assert_select ".exds-browser-sidebar a[href=?] small", flights_path(filter: "flights", folder: "unfiled"),
+      text: css_select(".exds-browser-entry").size.to_s
+
     get flights_path(folder: "unfiled", filter: "all")
     assert_select "a.exds-browser-entry-link[data-open-url=?]", flight_path(unfiled, folder: "unfiled", filter: "all")
     assert_select "a.exds-browser-entry-link[data-open-url=?]", flight_path(@flight), count: 0
