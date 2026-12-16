@@ -9,7 +9,12 @@
   <section class="exds-browser-editor" aria-labelledby="flight-panel-title">
     <header class="exds-browser-editor-heading">
       <div><h2 id="flight-panel-title"><%= title %></h2><p class="exds-browser-caption"><%= description %></p></div>
-      <%= link_to browser_path(selected: (@flight && @flight.persisted? ? browser_key(@flight) : nil)), class: "exds-browser-icon-button is-quiet", title: "Close panel", aria: { label: "Close panel" }, data: { turbo_frame: "flight-browser" } do %><%= sillage_icon "x", size: 18 %><% end %>
+      <div class="exds-browser-preview-actions">
+        <% if @browser_panel == "preparation" && can_manage_flight?(@flight) %>
+          <%= link_to edit_flight_path(@flight, **browser_context), class: "exds-browser-icon-button", title: "Edit flight", aria: { label: "Edit flight" }, data: { turbo_frame: "flight-browser" } do %><%= sillage_icon "pencil", size: 17 %><% end %>
+        <% end %>
+        <%= link_to browser_path(selected: (@flight && @flight.persisted? ? browser_key(@flight) : nil)), class: "exds-browser-icon-button is-quiet", title: "Close panel", aria: { label: "Close panel" }, data: { turbo_frame: "flight-browser" } do %><%= sillage_icon "x", size: 18 %><% end %>
+      </div>
     </header>
     <% if %w[new edit].include?(@browser_panel) %>
       <%= render "flights/form", flight: @flight %>

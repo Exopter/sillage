@@ -180,8 +180,8 @@ class ReadOnlyAccessTest < ActionDispatch::IntegrationTest
 
     follow_redirect!
     assert_response :success
-    assert_select "a[href^='#{edit_flight_path(prepared)}']", text: "Log flight"
-    assert_select "a[href^='#{edit_flight_path(prepared)}']", text: /Edit flight/
+    assert_select "#flight-preview a[href=?]", edit_flight_path(prepared, intent: "log"), count: 0
+    assert_select "#flight-preview header a[aria-label='Edit flight'][href=?]", edit_flight_path(prepared), count: 1
     assert_select "a[href^='#{new_flight_import_path}']", count: 0
     assert_select "form[action='#{flight_comments_path(prepared)}']", count: 1
     assert_select "input[type='file'][name='flight[video_upload]']", count: 1

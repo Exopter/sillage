@@ -39,7 +39,8 @@ class FlightLogFlowTest < ActionDispatch::IntegrationTest
     assert flight.reload.preparation?
     assert_nil flight.flown_on
     get flight_path(flight)
-    assert_select "a[href=?]", edit_flight_path(flight, intent: "log"), text: "Log flight"
+    assert_select "#flight-preview a[href=?]", edit_flight_path(flight, intent: "log"), count: 0
+    assert_select "#flight-preview header a[aria-label='Edit flight'][href=?]", edit_flight_path(flight), count: 1
   end
 
   test "logging requires date and location and keeps the local time default" do
