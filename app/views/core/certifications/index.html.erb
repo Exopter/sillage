@@ -2,7 +2,7 @@
 <section class="core-users is-form">
   <%= link_to "Users", core_users_path, class: "exds-back-link" %>
   <header class="exds-page-header">
-    <div><h1>Certifications</h1><p><%= person_tag(person_for(@user)) %> · <%= @user.role.titleize %></p></div>
+    <div><h1>Certifications</h1><p><%= person_tag(person_for(@user)) %> · <%= @user.role_label %></p></div>
     <%= link_to "Edit user", edit_core_user_path(@user), class: "button-secondary exds-btn exds-btn--secondary" %>
   </header>
   <div class="core-form-panels">

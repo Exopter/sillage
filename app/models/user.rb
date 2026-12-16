@@ -2,7 +2,8 @@ require "rotp"
 require "digest"
 
 class User < ApplicationRecord
-  ROLES = %w[admin operator user].freeze
+  ROLE_LABELS = { "admin" => "Admin", "operator" => "Operations", "user" => "User" }.freeze
+  ROLES = ROLE_LABELS.keys.freeze
   # `core_team` is the Exopter team edition; the other tiers are client memberships.
   MEMBERSHIP_TIERS = %w[pioneer explorer pathfinder trailblazer core_team].freeze
   MEMBER_NUMBER_SEQUENCE = "flight_club_member"
@@ -117,6 +118,10 @@ class User < ApplicationRecord
     user.disabled_at = nil
     user.send_invitation!
     user
+  end
+
+  def role_label
+    ROLE_LABELS.fetch(role)
   end
 
   def admin?

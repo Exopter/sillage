@@ -34,7 +34,7 @@ module Api
         private
 
         def require_operations_access
-          render_error :forbidden, "forbidden", "Flight operations need an Operator or Administrator account." unless current_user.operations_access?
+          render_error :forbidden, "forbidden", "Flight operations need an Operations or Administrator account." unless current_user.operations_access?
         end
 
         def set_operation

@@ -1,0 +1,37 @@
+<% name = user.full_name || user.email_address %>
+<% state = account_state(user) %>
+<% security = account_two_factor(user) %>
+<% membership = user.membership_rank || "Not a member" %>
+<% count = user.active_certifications.size %>
+<tr class="core-user-row" data-action="click->user-directory#inspect" data-search="<%= name %> <%= user.email_address %>">
+  <td data-value="<%= name %>">
+    <button type="button" class="core-user-identity" aria-controls="account-inspector" aria-expanded="false">
+      <%= render "shared/user_avatar", user: user, labelled: false %>
+      <span>
+        <strong><%= name %></strong>
+        <% if user.full_name %><small><%= user.email_address %></small><% end %>
+        <small class="core-user-summary"><%= user.role_label %> · <%= state %> · 2FA <%= security %></small>
+      </span>
+    </button>
+  </td>
+  <td data-value="<%= user.role_label %>"><%= user.role_label %></td>
+  <td data-value="<%= membership %>">
+    <% if user.member? %><span class="status-pill"><%= membership %></span><% else %><%= membership %><% end %>
+  </td>
+  <td data-value="<%= count %>">
+    <%= link_to count, core_user_certifications_path(user), class: "core-cert-count", aria: { label: "#{pluralize(count, 'certification')} for #{name}" } %>
+  </td>
+  <td data-value="<%= security %>"><%= account_two_factor_tag(security) %></td>
+  <td data-value="<%= state %>"><%= account_state_tag(state) %></td>
+  <td class="workspace-table-actions">
+    <%= link_to edit_core_user_path(user), class: "exds-iconbtn exds-iconbtn--ghost", title: "Edit #{name}", aria: { label: "Edit #{name}" } do %>
+      <%= sillage_icon "pencil" %>
+    <% end %>
+    <button type="button" class="exds-iconbtn exds-iconbtn--ghost" aria-controls="account-inspector" aria-label="Actions for <%= name %>" data-actions>
+      <%= sillage_icon "ellipsis" %>
+    </button>
+    <template>
+      <%= render "inspector", user: user, name: name, state: state, security: security, membership: membership, count: count %>
+    </template>
+  </td>
+</tr>

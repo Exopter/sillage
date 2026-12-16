@@ -67,7 +67,7 @@ module RoleAccess
 
   def deny_role_access(message = nil)
     rooms = can_access_signal? ? "Flights and Signal" : "Flights"
-    message ||= "Your account works on the flights it can see and has read-only access to the rest of #{rooms}. Operator or Administrator access is required for this action."
+    message ||= "Your account works on the flights it can see and has read-only access to the rest of #{rooms}. Operations or Administrator access is required for this action."
     if request.format.json? || controller_path.start_with?("api/")
       render json: { error: message }, status: :forbidden
     else
