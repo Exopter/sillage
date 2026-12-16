@@ -1,6 +1,8 @@
 # The check-list record of one flight of an operation. The flight itself, with its recording,
 # is an ordinary Flight.
 class TestFlight < ApplicationRecord
+  after_commit { FlightActivitiesJob.refresh(flight_id) }
+
   LAST_PHASE = 7
   # Reached once only the debrief is left.
   ENDED = 8

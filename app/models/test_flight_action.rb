@@ -1,5 +1,7 @@
 # One step of a test flight. Never deleted: an undone action keeps the time it was undone.
 class TestFlightAction < ApplicationRecord
+  after_commit { FlightActivitiesJob.refresh(test_flight&.flight_id) if PushNotifications::ActivityKit.configured? }
+
   KINDS = %w[checked validated skipped reached emergency jumpCancelled stopped].freeze
 
   belongs_to :test_flight, inverse_of: :actions

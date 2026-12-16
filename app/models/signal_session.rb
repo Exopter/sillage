@@ -1,4 +1,6 @@
 class SignalSession < ApplicationRecord
+  after_commit(on: %i[create update]) { FlightActivitiesJob.refresh(flight_id) if saved_change_to_flight_id? || saved_change_to_status? }
+
   STATUSES = %w[live syncing completed discarded failed].freeze
 
   belongs_to :flight, optional: true

@@ -62,6 +62,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_174000) do
     t.datetime "last_used_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "activity_token"
+    t.boolean "activity_sandbox", default: false, null: false
+    t.index ["activity_token"], name: "index_app_tokens_on_activity_token", unique: true
     t.index ["token_digest"], name: "index_app_tokens_on_token_digest", unique: true
     t.index ["user_id"], name: "index_app_tokens_on_user_id"
   end
@@ -289,6 +292,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_174000) do
     t.index ["model", "revision"], name: "index_firmware_publications_on_model_and_revision", unique: true, where: "active"
     t.index ["model", "version"], name: "index_firmware_publications_on_model_and_version", unique: true
     t.index ["publisher_id"], name: "index_firmware_publications_on_publisher_id"
+  end
+
+  create_table "flight_activities", force: :cascade do |t|
+    t.bigint "app_token_id", null: false
+    t.bigint "flight_id", null: false
+    t.string "update_token"
+    t.string "state_digest"
+    t.datetime "started_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["app_token_id"], name: "index_flight_activities_on_app_token_id"
+    t.index ["flight_id", "app_token_id"], name: "index_flight_activities_on_flight_id_and_app_token_id", unique: true
+    t.index ["flight_id"], name: "index_flight_activities_on_flight_id"
   end
 
   create_table "flight_comments", force: :cascade do |t|
@@ -1202,6 +1218,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_174000) do
   add_foreign_key "fdr_wifi_uploads", "flight_imports"
   add_foreign_key "feedbacks", "users"
   add_foreign_key "firmware_publications", "users", column: "publisher_id"
+  add_foreign_key "flight_activities", "app_tokens", on_delete: :cascade
+  add_foreign_key "flight_activities", "flights", on_delete: :cascade
   add_foreign_key "flight_comments", "flights"
   add_foreign_key "flight_comments", "users"
   add_foreign_key "flight_debriefs", "flight_comments"

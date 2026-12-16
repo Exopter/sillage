@@ -1,4 +1,6 @@
 class OperatorEvent < ApplicationRecord
+  after_create_commit { FlightActivitiesJob.refresh(flight_id) }
+
   EVENT_TYPES = %w[marker note warning].freeze
 
   belongs_to :signal_session

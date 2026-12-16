@@ -371,7 +371,136 @@ class FlightOperations::NoticesTest < ActiveSupport::TestCase
     assert_no_enqueued_jobs(only: WeatherForecastJob) { CampaignForecastsJob.perform_now }
   end
 
+  test "activities start once per linked phone at local H-30 including across midnight" do
+    flight = plan(15, "00:15")
+    @campaign.team << @operator
+    phones = [ @pilot, @operator, @follower, @engineer, @pilot ].map { |user| activity_phone(user) }
+    activity_phone(users(:invited))
+    activity_phone(User.create!(email_address: "other@example.com", password: "password123456", invitation_accepted_at: Time.current))
+    activity_pushes do |sent|
+      travel_to at(14, 23, 44)
+      FlightActivitiesJob.perform_now(flight.id)
+      assert_empty sent
+      travel_to at(14, 23, 45)
+      perform_enqueued_jobs { FlightActivitiesJob.perform_now }
+      FlightActivitiesJob.perform_now(flight.id)
+      assert_equal phones.map(&:activity_token).sort, sent.map(&:first).sort
+      payload = sent.first.last
+      assert_equal "start", payload[:event]
+      assert_equal flight.id, payload[:attributes][:flight]
+      assert_equal "First flights", payload[:"content-state"][:campaignName]
+      assert_equal "Beni Mellal", payload[:"content-state"][:location]
+      assert_equal at(15, 0, 15).to_i - 978_307_200, payload[:"content-state"][:departure]
+      assert_equal "Planned 00:15", payload[:"content-state"][:detail]
+      assert_equal Time.current.to_i - 978_307_200, payload[:"content-state"][:updated]
+    end
+  end
+
+  test "untimed flight waits for its own first mark, updates and ends on cancellation" do
+    flight = plan(14, nil)
+    other = plan(14, nil)
+    activity_phone(@follower)
+    activity_pushes do |sent|
+      sign("phase_0", @campaign.checklist.phase("phase_0")["items"].first(1))
+      FlightActivitiesJob.perform_now(flight.id)
+      assert_empty sent
+      items = @campaign.checklist.phase("flight_1")["items"]
+      perform_enqueued_jobs(only: FlightActivitiesJob) { sign("flight_1", items.first(1), flight:) }
+      FlightActivitiesJob.perform_now(other.id)
+      assert_equal 1, sent.size
+      assert_nil sent.first.last[:"content-state"][:departure]
+      assert_equal "Park", sent.first.last[:"content-state"][:phase]
+      FlightActivity.sole.update!(update_token: "ab" * 32)
+      perform_enqueued_jobs(only: FlightActivitiesJob) do
+        sign("flight_1", [ items.second ], flight:)
+        assert_equal 1, sent.size
+        sign("flight_2", @campaign.checklist.phase("flight_2")["items"].first(1), flight:)
+        assert_equal "Ascent", sent.last.last[:"content-state"][:phase]
+        assert_equal Time.current.to_i - 978_307_200, sent.last.last[:"content-state"][:start]
+        sign("flight_3", @campaign.checklist.phase("flight_3")["items"].first(1), flight:)
+        assert_equal "Exit", sent.last.last[:"content-state"][:phase]
+        flight.update!(exit_at: Time.current)
+        assert_equal "Flight", sent.last.last[:"content-state"][:phase]
+        flight.update!(opening_at: Time.current)
+        assert_equal "Canopy", sent.last.last[:"content-state"][:phase]
+        flight.update!(status: "cancelled")
+      end
+      assert_equal %w[start update update update update end], sent.map { |_, aps| aps[:event] }
+      assert_equal "ab" * 32, sent.last.first
+      assert_empty FlightActivity.all
+    end
+  end
+
+  test "recording data triggers untimed flights only and removed followers stop receiving updates" do
+    flight = plan(14, nil)
+    later = plan(14, "14:00")
+    activity_phone(@follower)
+    activity_pushes do |sent|
+      perform_enqueued_jobs(only: FlightActivitiesJob) do
+        later.update!(remote_start_requested_at: Time.current)
+        flight.update!(sensor_sample_count: 1)
+      end
+      assert_equal [ flight.id ], sent.map { |_, aps| aps[:attributes][:flight] }
+      FlightActivity.sole.update!(update_token: "ab" * 32)
+      @campaign.team.delete(@follower)
+      FlightActivitiesJob.perform_now(flight.id)
+      assert_equal "end", sent.last.last[:event]
+    end
+  end
+
+  test "a reschedule ends the old activity and a delayed update token catches up" do
+    flight = plan(14, "12:20")
+    activity_phone(@pilot)
+    activity_pushes do |sent|
+      FlightActivitiesJob.perform_now(flight.id)
+      flight.update!(flown_at: "15:00")
+      FlightActivitiesJob.perform_now(flight.id)
+      assert_equal 1, sent.size
+      FlightActivity.sole.update!(update_token: "cd" * 32)
+      FlightActivitiesJob.perform_now(flight.id)
+      travel_to at(14, 14, 30)
+      FlightActivitiesJob.perform_now(flight.id)
+      assert_equal %w[start end start], sent.map { |_, aps| aps[:event] }
+      assert_not_equal sent.first.last[:attributes][:remoteID], sent.last.last[:attributes][:remoteID]
+      assert_equal "Planned 15:00", sent.last.last[:"content-state"][:detail]
+    end
+  end
+
+  test "an undated flight starts on a remote request and no start is sent after landing" do
+    flight = plan(14, nil)
+    flight.update!(flown_on: nil)
+    activity_phone(@operator)
+    activity_pushes do |sent|
+      perform_enqueued_jobs(only: FlightActivitiesJob) { flight.update!(remote_start_requested_at: Time.current) }
+      assert_equal 1, sent.size
+      FlightActivity.sole.update!(update_token: "ef" * 32)
+      flight.update!(landing_at: Time.current)
+      activity_phone(@follower)
+      FlightActivitiesJob.perform_now(flight.id)
+      assert_equal %w[start end], sent.map { |_, aps| aps[:event] }
+    end
+  end
+
   private
+
+  def activity_phone(user)
+    AppToken.issue!(user:).tap { |session| session.update!(activity_token: SecureRandom.hex(32)) }
+  end
+
+  def activity_pushes
+    provider = PushNotifications::ActivityKit
+    configured, send_event = provider.method(:configured?), provider.method(:send_event)
+    sent = []
+    provider.define_singleton_method(:configured?) { true }
+    provider.define_singleton_method(:send_event) do |token, sandbox:, aps:|
+      sent << [ token, aps ]
+      :accepted
+    end
+    yield sent
+  ensure
+    provider.define_singleton_method(:configured?, configured)
+    provider.define_singleton_method(:send_event, send_event)
+  end
 
   def at(day, hour, minute = 0) = @zone.local(2026, 12, day, hour, minute)
   def notices(now) = FlightOperations::Notices.new(FlightOperation.find(@campaign.id), now:)

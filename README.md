@@ -3,6 +3,10 @@
 Rails 8 application using ERB, Turbo, Stimulus, PostgreSQL, Active Storage, and
 Solid Queue.
 
+## Flight Live Activities
+
+Set `APNS_TEAM_ID`, `APNS_KEY_ID` and `APNS_PRIVATE_KEY_BASE64` (single-line base64 of the APNs signing key in .p8 format) for both the app and queue workers. Use a key authorized for `com.exopter.mobile`. Delivery requires both credentials and an explicit `FLIGHT_LIVE_ACTIVITIES_ENABLED=true`. Production keeps the switch off pending design approval. The iOS app registers ActivityKit tokens separately from Expo push tokens. Verify start, checklist updates and cancellation on a signed device after a new native build.
+
 ## Mobile firmware catalog
 
 The authenticated app endpoint `GET /api/app/v1/firmware/latest` looks up `model` and `current` in the private `storage/firmware/<model>/` directory. Supported models are `lite`, `v2-seat`, `v2-central`, `v2-airspeed` and `v2-display`. Each directory holds `<major>.<minor>.<patch>.json` and immutable `<sha256>.bin` files staged with the FDR release signer's `--catalog-dir` option. Install the binary before the manifest and grant the Rails process read access. Sillage returns 204 for an empty or current catalog. For a newer release it issues a model- and digest-bound download URL valid for 15 minutes. The app checks size and digest and the recorder verifies the signature.
