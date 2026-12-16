@@ -74,6 +74,11 @@ class CampaignTeamFlowTest < ActionDispatch::IntegrationTest
     @campaign.update!(closed_at: Time.current)
     get flights_path(folder: folder.id)
     assert_select "nav[aria-label=Campaigns] details[open] a", text: /Followed/
+    assert_select "summary.exds-browser-nav[aria-label=?]", "Archived campaigns (1)" do
+      assert_select "svg:first-child", count: 1
+      assert_select "span", text: "Archived campaigns"
+      assert_select "small", text: "1"
+    end
     @campaign.team << engineer
     assert_equal [ engineer ], @campaign.reload.team_members
     assignment.destroy!

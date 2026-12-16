@@ -35,7 +35,13 @@
             <%= render partial: "flights/campaign_link", collection: @campaigns, as: :campaign %>
             <% if @archives.any? %>
               <%= tag.details open: @campaign&.closed? do %>
-                <summary class="exds-browser-nav">Archived campaigns (<%= @archives.size %>)</summary>
+                <% archive_label = "Archived campaigns (#{@archives.size})" %>
+                <summary class="exds-browser-nav" title="<%= archive_label %>" aria-label="<%= archive_label %>">
+                  <%= sillage_icon "archive", size: 22 %>
+                  <span>Archived campaigns</span>
+                  <small><%= @archives.size %></small>
+                  <%= sillage_icon "chevron-right", size: 16 %>
+                </summary>
                 <%= render partial: "flights/campaign_link", collection: @archives, as: :campaign %>
               <% end %>
             <% end %>
