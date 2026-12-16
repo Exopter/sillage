@@ -1,0 +1,2 @@
+<div><dt>Aircraft</dt><dd><%= flight.display_aircraft %></dd></div>
+<div><dt>FDR</dt><dd><%= flight.fdr&.display_name || (flight.flight_import ? "Recording attached" : "Not linked") %></dd></div>

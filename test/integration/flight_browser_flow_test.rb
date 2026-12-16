@@ -21,6 +21,10 @@ class FlightBrowserFlowTest < ActionDispatch::IntegrationTest
     get preview_flights_path(id: @flight.id, kind: "flight", folder: @folder.id)
     assert_select "#flight-preview .status-dot", text: "Completed", count: 1
     assert_select "section[aria-label='Flight recording'] p", text: "Waiting for recording"
+    assert_select "#flight-preview dt", text: "Folder"
+    assert_select "#flight-preview a", text: /Import data/
+    assert_select "#flight-preview h3", text: /^(Equipment|Recording)$/, count: 0
+    assert_select "#flight-preview a", text: /Edit equipment|Start Signal session/, count: 0
     assert_select "select[name='flight[status]']", count: 0
     assert_select "a", text: "Mark as completed", count: 0
   end
@@ -324,7 +328,7 @@ class FlightBrowserFlowTest < ActionDispatch::IntegrationTest
     assert_select ".exds-browser-preview-actions a[href=?]", flight_path(created), text: /Open flight/
     assert_select "turbo-frame#flight-browser .flash.notice", text: /Flight logged/
     assert_select ".exds-browser-entry[aria-current=true][data-entry=?]", "flight:#{created.id}"
-    assert_select "a[href=?]", signal_path(flight_id: created.id)
+    assert_select "a[href=?]", signal_path(flight_id: created.id), count: 0
   end
 
   test "editing keeps validation in the workspace and returns to the selected flight" do
