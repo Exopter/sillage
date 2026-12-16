@@ -288,9 +288,9 @@ class FlightBrowserFlowTest < ActionDispatch::IntegrationTest
     assert_select ".exds-browser-collection h2", text: "New campaign"
   end
 
-  test "new edit preparation and import use the columns workspace even on direct navigation" do
+  test "new edit and import use the columns workspace even on direct navigation" do
     @flight.update!(status: "preparation")
-    [ new_flight_path(folder: @folder.id), edit_flight_path(@flight), flight_path(@flight), new_flight_import_path(flight_id: @flight.id) ].each do |path|
+    [ new_flight_path(folder: @folder.id), edit_flight_path(@flight), new_flight_import_path(flight_id: @flight.id) ].each do |path|
       get path
       assert_response :success
       assert_select ".app-shell.is-full-bleed turbo-frame#flight-browser"

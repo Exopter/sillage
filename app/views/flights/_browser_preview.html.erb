@@ -8,17 +8,13 @@
     <% subtitle = entry.import_type.upcase unless flight %>
     <header class="exds-browser-preview-heading"><div><h2><%= numbered ? entry.campaign_label : browser_name(entry) %></h2><% if subtitle.present? %><p><%= subtitle %></p><% end %></div>
       <% manageable = flight && can_manage_flight?(entry) %>
-      <% openable = !(flight && entry.logbook_view?) %>
-      <% editable_flight = manageable %>
-      <% if manageable || openable || editable_flight %>
-        <div class="exds-browser-preview-actions">
-          <%# The way into the flight leads the header actions, level with the title. %>
-          <% if openable %><%= link_to browser_open_path(entry), class: "button-primary exds-btn exds-btn--primary", data: { turbo_frame: "_top" } do %><%= sillage_icon "arrow-up-right", size: 18 %> <%= flight ? "Open flight" : "Open recording" %><% end %><% end %>
-          <% if manageable && !entry.live? %><%= link_to "##{dom_id(entry, :debrief)}", class: "exds-browser-icon-button", title: "Record debrief", aria: { label: "Record debrief" }, data: { turbo: false } do %><%= sillage_icon "mic", size: 17 %><% end %><% end %>
-          <% if editable_flight %><%= link_to edit_flight_path(entry, **browser_context), class: "exds-browser-icon-button", aria: { label: "Edit flight" }, data: { turbo_frame: "flight-browser" } do %><%= sillage_icon "pencil", size: 17 %><% end %><% end %>
-          <%= render "flights/flight_menu", entry: entry if manageable && !entry.live? %>
-        </div>
-      <% end %>
+      <div class="exds-browser-preview-actions">
+        <%# The way into the flight leads the header actions, level with the title. %>
+        <%= link_to browser_open_path(entry), class: "button-primary exds-btn exds-btn--primary", data: { turbo_frame: "_top" } do %><%= sillage_icon "arrow-up-right", size: 18 %> <%= flight ? "Open flight" : "Open recording" %><% end %>
+        <% if manageable && !entry.live? %><%= link_to "##{dom_id(entry, :debrief)}", class: "exds-browser-icon-button", title: "Record debrief", aria: { label: "Record debrief" }, data: { turbo: false } do %><%= sillage_icon "mic", size: 17 %><% end %><% end %>
+        <% if manageable %><%= link_to edit_flight_path(entry, **browser_context), class: "exds-browser-icon-button", aria: { label: "Edit flight" }, data: { turbo_frame: "flight-browser" } do %><%= sillage_icon "pencil", size: 17 %><% end %><% end %>
+        <%= render "flights/flight_menu", entry: entry if manageable && !entry.live? %>
+      </div>
     </header>
     <% if @preview_points.any? %>
       <div data-controller="flight-preview-map" data-flight-preview-map-points-value="<%= @preview_points.to_json %>">
@@ -27,7 +23,7 @@
       </div>
     <% end %>
     <% preview_videos = accessible ? Array(@preview_videos) : [] %>
-    <% editable = editable_flight && !entry.live? %>
+    <% editable = manageable && !entry.live? %>
     <dl class="exds-browser-metadata">
       <% if flight %><div><dt>Pilot</dt><dd>
         <% if editable && can_manage_operations? %>
@@ -84,7 +80,7 @@
           <% end %>
         </dd></div>
       <% end %>
-      <div><dt>Visibility</dt><dd><%= sillage_icon(browser_visibility(entry) == "private" ? "lock-keyhole" : "users", size: 19) %><%= visibility_label(browser_visibility(entry)) %><% if flight && entry.folder %><small><%= entry.flight_operation_id? ? "Campaign team" : "From folder" %></small><% elsif editable_flight %><%= link_to edit_flight_path(entry, **browser_context), class: "exds-browser-icon-button is-quiet", title: "Edit flight visibility", aria: { label: "Edit flight visibility" }, data: { turbo_frame: "flight-browser" } do %><%= sillage_icon "pencil", size: 16 %><% end %><% end %></dd></div>
+      <div><dt>Visibility</dt><dd><%= sillage_icon(browser_visibility(entry) == "private" ? "lock-keyhole" : "users", size: 19) %><%= visibility_label(browser_visibility(entry)) %><% if flight && entry.folder %><small><%= entry.flight_operation_id? ? "Campaign team" : "From folder" %></small><% elsif manageable %><%= link_to edit_flight_path(entry, **browser_context), class: "exds-browser-icon-button is-quiet", title: "Edit flight visibility", aria: { label: "Edit flight visibility" }, data: { turbo_frame: "flight-browser" } do %><%= sillage_icon "pencil", size: 16 %><% end %><% end %></dd></div>
     </dl>
   <% else %>
     <div class="exds-browser-empty"><%= sillage_icon "plane", size: 40 %><strong>Select a flight</strong><span>Its comments and details will appear here.</span></div>

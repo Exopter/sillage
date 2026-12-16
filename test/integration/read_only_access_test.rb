@@ -181,8 +181,8 @@ class ReadOnlyAccessTest < ActionDispatch::IntegrationTest
 
     follow_redirect!
     assert_response :success
-    assert_select "#flight-preview a[href=?]", edit_flight_path(prepared, intent: "log"), count: 0
-    assert_select "#flight-preview header a[aria-label='Edit flight'][href=?]", edit_flight_path(prepared), count: 1
+    assert_select ".flight-replay-page a[href=?]", edit_flight_path(prepared, intent: "log"), count: 0
+    assert_select ".flight-replay-header a[aria-label='Edit flight'][href=?]", edit_flight_path(prepared), count: 1
     assert_select "a[href=?]", new_flight_import_path(flight_id: prepared.id), text: "Import FlySight"
     assert_select "form[action='#{flight_comments_path(prepared)}']", count: 1
     assert_select "input[type='file'][name='flight[video_upload]']", count: 1

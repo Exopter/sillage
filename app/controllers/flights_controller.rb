@@ -56,11 +56,14 @@ class FlightsController < ApplicationController
     if @flight.save
       @flight.capture_configuration!
       context = params[:return_to_browser] == "1" ? browser_return_parameters : {}
-      # A preparation opens in its panel. A logged flight is a flight like any other: it comes back selected in the browser.
       if @flight.flight_operation_id && !@flight.visible_to?(Current.user)
         return redirect_to flight_operation_path(@flight.flight_operation, anchor: "flights"), notice: "Flight saved."
       end
-      destination = @flight.preparation? ? flight_path(@flight, **context) : flights_path(**context, selected: "flight:#{@flight.id}")
+      destination = if @flight.preparation? && !turbo_frame_request?
+        flight_path(@flight, **context)
+      else
+        flights_path(**context, selected: "flight:#{@flight.id}")
+      end
       redirect_to destination, notice: (@flight.preparation? ? "Flight prepared." : "Flight logged.")
     else
       load_browser(panel: "new")
@@ -86,14 +89,14 @@ class FlightsController < ApplicationController
       return
     end
 
-    load_form_options
     if @flight.logbook_view?
       @flight.flight_operation&.request_forecast
-      load_browser(panel: "preparation", focus: @flight)
+      load_browser_context
       render :preparation
       return
     end
 
+    load_form_options
     # Authorize on every request; cache only derived telemetry, never permissions or HTML.
     @telemetry_version = Flights::ProcessedTrack.version(@flight)
     payload = Rails.cache.fetch([ "flight-replay-quality", Flights::TrackQuality::VERSION, @flight.cache_key_with_version, @telemetry_version ], expires_in: 30.minutes) { replay_payload }

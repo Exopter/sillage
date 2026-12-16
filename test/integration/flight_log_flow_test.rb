@@ -39,8 +39,8 @@ class FlightLogFlowTest < ActionDispatch::IntegrationTest
     assert flight.reload.preparation?
     assert_nil flight.flown_on
     get flight_path(flight)
-    assert_select "#flight-preview a[href=?]", edit_flight_path(flight, intent: "log"), count: 0
-    assert_select "#flight-preview header a[aria-label='Edit flight'][href=?]", edit_flight_path(flight), count: 1
+    assert_select ".flight-replay-page a[href=?]", edit_flight_path(flight, intent: "log"), count: 0
+    assert_select ".flight-replay-header a[aria-label='Edit flight'][href=?]", edit_flight_path(flight), count: 1
   end
 
   test "logging requires date and location and keeps the local time default" do
@@ -366,13 +366,31 @@ class FlightLogFlowTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "section.video-sync form.video-upload-form[action='#{flight_path(flight)}']", 1
     assert_select "form.details-form[action='#{flight_path(flight)}']", 1
+  end
 
-    # A preparation stays in the flight log panel until it is logged.
-    sign_in_as @owner
-    preparation = @owner.flights.create!(status: "preparation")
-    get flight_path(preparation)
-    assert_select "#flight-panel-title", preparation.title
-    assert_select "[data-controller='flight-viewer']", 0
+  test "preparing from the browser returns a matching frame with the flight selected" do
+    post flights_path, params: { intent: "prepare", return_to_browser: "1", flight: { description: "Field test" } },
+      headers: { "Turbo-Frame" => "flight-browser" }
+    flight = @owner.flights.order(:id).last
+    assert_redirected_to flights_path(selected: "flight:#{flight.id}")
+    follow_redirect!
+    assert_select "turbo-frame#flight-browser #flight-preview a[href=?]", flight_path(flight), text: /Open flight/
+  end
+
+  test "every flight without a replay opens a standalone page from either browser action" do
+    %w[preparation cancelled review processing].each do |status|
+      flight = @owner.flights.create!(status: status, description: "Field test")
+      get flights_path(selected: "flight:#{flight.id}", q: "Field test")
+      url = flight_path(flight, q: "Field test")
+      assert_select ".exds-browser-entry-link[data-open-url=?]", url
+      assert_select ".exds-browser-preview-actions a[href=?][data-turbo-frame='_top']", url, text: /Open flight/
+      get url
+      assert_response :success
+      assert_select "turbo-frame#flight-browser, [data-controller='flight-viewer']", count: 0
+      assert_select ".flight-replay-header a[href=?]", flights_path(q: "Field test", selected: "flight:#{flight.id}")
+      assert_select ".flight-replay-page section[aria-label='Flight videos']"
+      assert_select ".flight-replay-page section[aria-label='Flight equipment']"
+    end
   end
 
   def log_entry(**attributes)

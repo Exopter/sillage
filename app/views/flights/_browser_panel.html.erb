@@ -4,7 +4,6 @@
 <% title, description = {
   "new" => @flight&.preparation? ? ["Prepare a flight", "Choose an operation for an Exowing flight."] : ["Log a flight", "Enter the date and location or select an operation."],
   "edit" => [edit_title, numbered ? [date, @flight.flight_operation.name].compact.join(" · ") : @flight&.label],
-  "preparation" => [numbered ? @flight.campaign_label : @flight&.title, [date, (@flight.display_description if numbered)].compact.join(" · ")],
   "bulk_edit" => ["Edit #{pluralize(@bulk_ids&.size.to_i, "flight")}", "Only the fields you change are written. Everything else stays as it is on each flight."],
   "import" => ["Import flight data", "Add FlySight or ExoFDR files from removable media."]
 }.fetch(@browser_panel) %>
@@ -13,10 +12,6 @@
     <header class="exds-browser-editor-heading">
       <div><h2 id="flight-panel-title"><%= title %></h2><p class="exds-browser-caption"><%= description %></p></div>
       <div class="exds-browser-preview-actions">
-        <% if @browser_panel == "preparation" && can_manage_flight?(@flight) %>
-          <%= link_to edit_flight_path(@flight, **browser_context), class: "exds-browser-icon-button", title: "Edit flight", aria: { label: "Edit flight" }, data: { turbo_frame: "flight-browser" } do %><%= sillage_icon "pencil", size: 17 %><% end %>
-          <%= render "flights/flight_menu", entry: @flight unless @flight.live? %>
-        <% end %>
         <%= link_to browser_path(selected: (@flight && @flight.persisted? ? browser_key(@flight) : nil)), class: "exds-browser-icon-button is-quiet", title: "Close panel", aria: { label: "Close panel" }, data: { turbo_frame: "flight-browser" } do %><%= sillage_icon "x", size: 18 %><% end %>
       </div>
     </header>
@@ -24,8 +19,6 @@
       <%= render "flights/form", flight: @flight %>
     <% elsif @browser_panel == "bulk_edit" %>
       <%= render "flights/bulk_edit" %>
-    <% elsif @browser_panel == "preparation" %>
-      <%= render "flights/preparation_details" %>
     <% else %>
       <%= render "flight_imports/import_details" %>
     <% end %>

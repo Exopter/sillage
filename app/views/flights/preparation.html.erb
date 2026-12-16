@@ -1,1 +1,55 @@
-<%= render "flights/workspace" %>
+<% content_for :title, @flight.label %>
+<% content_for :body_class, "flight-analysis-theme" %>
+<% content_for :head do %><meta name="turbo-cache-control" content="no-cache"><% end %>
+<h1 class="sr-only"><%= @flight.label %></h1>
+<section class="flight-replay-page">
+  <header class="flight-replay-header">
+    <%= link_to browser_path(selected: browser_key(@flight)), class: "exds-iconbtn exds-iconbtn--ghost", aria: { label: "Back to flights" } do %>
+      <%= sillage_icon "chevron-left", size: 18 %>
+    <% end %>
+    <div class="flight-replay-title"><span><%= @flight.campaign_number ? @flight.campaign_label : @flight.code %></span></div>
+    <%= render "flights/pilot", flight: @flight %>
+    <% if can_manage_flight?(@flight) %>
+      <div class="exds-browser-preview-actions">
+        <%= link_to edit_flight_path(@flight, **browser_context), class: "exds-browser-icon-button", title: "Edit flight", aria: { label: "Edit flight" } do %><%= sillage_icon "pencil", size: 17 %><% end %>
+        <%= render "flights/flight_menu", entry: @flight %>
+      </div>
+    <% end %>
+  </header>
+  <div class="flight-replay-content">
+    <%= render "flights/signal_processing", flight: @flight %>
+    <div class="flight-support-grid">
+      <div class="flight-analysis-workspace">
+        <section class="flight-instrument-panel">
+          <div class="flight-section-heading">
+            <div><span class="flight-section-kicker"><%= @flight.environment_label %> · <%= logbook_date(@flight) %></span>
+              <h2><%= @flight.title %></h2>
+            </div>
+            <%= flight_progress_badge(@flight, :preparation) %>
+          </div>
+          <%= render "flight_operations/flight_weather", flight: @flight, credit: true %>
+          <%= render "flight_comments/comments", flight: @flight %>
+        </section>
+        <div class="flight-instrument-panel">
+          <%= render "flights/videos_panel", flight: @flight, videos: @flight.tunnel_videos.ready.with_attached_file.playback_order.select(&:ready?),
+                upload: can_manage_flight?(@flight) %>
+        </div>
+      </div>
+      <aside class="flight-instrument-panel">
+        <dl class="exds-browser-metadata">
+          <% if @flight.campaign_number %>
+            <div><dt>Reference</dt><dd><%= @flight.campaign_label %> · <%= @flight.code %></dd></div>
+          <% end %>
+          <div><dt>Pilot</dt><dd><%= render "flights/pilot", flight: @flight %></dd></div>
+          <div><dt>Date</dt><dd><%= logbook_date(@flight) %></dd></div>
+          <div><dt>Location</dt><dd><%= @flight.display_location %></dd></div>
+          <div><dt>Visibility</dt><dd><%= visibility_label(@flight.effective_visibility) %></dd></div>
+          <% if @flight.visible_to?(Current.user) || @flight.folder&.visible_to?(Current.user) %>
+            <div><dt>Folder</dt><dd><%= @flight.folder ? link_to(@flight.folder.name, flights_path(folder: @flight.folder_id), data: { turbo_frame: "_top" }) : "Unfiled" %></dd></div>
+          <% end %>
+        </dl>
+        <%= render "flights/log_equipment", flight: @flight %>
+      </aside>
+    </div>
+  </div>
+</section>
