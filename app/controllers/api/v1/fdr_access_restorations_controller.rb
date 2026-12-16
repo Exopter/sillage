@@ -46,7 +46,7 @@ module Api
       def require_operator
         return if Current.user.active_for_authentication? && User::ROLES.include?(Current.user.role)
 
-        render_error("An active operator account is required to restore recorder access.", :forbidden)
+        render_error("An active account is required to restore recorder access.", :forbidden)
       end
 
       def set_recorder

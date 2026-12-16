@@ -3,7 +3,7 @@ module Core
     before_action :set_user, only: %i[edit update destroy resend_invitation disable enable reset_two_factor]
 
     def index
-      @users = User.account_directory.includes(:active_certifications).order(:email_address)
+      @users = User.account_directory.includes(:active_certifications, :avatar_attachment).order(:first_name, :last_name, :email_address)
     end
 
     def new

@@ -26,6 +26,46 @@ class Core::UsersControllerTest < ActionDispatch::IntegrationTest
     assert_select "form[action='#{core_users_path}'] input[name='user[email_address]']", count: 0
   end
 
+  test "the directory distinguishes Operations access from Operator certification" do
+    admin = users(:julien)
+    sign_in_as admin
+    account = users(:operator)
+    account.update!(role: "operator")
+    account.user_certifications.create!(code: "operator", granted_by: admin)
+
+    get core_users_path
+    assert_select ".core-directory-tools select", count: 3
+    assert_select "option", text: "Operations"
+    assert_select ".core-user-row[data-search*='#{account.email_address}']" do
+      assert_select "td[data-value='Operations']", count: 1
+      assert_select "td[data-value='Not required']"
+      assert_select "a.core-cert-count[href='#{core_user_certifications_path(account)}']", text: "1"
+      assert_select "template form[action='#{disable_core_user_path(account)}'][data-turbo-confirm]"
+    end
+    assert_select "form[action='#{disable_core_user_path(admin)}']", count: 0
+    assert_select "form[action='#{resend_invitation_core_user_path(users(:invited))}']"
+
+    get core_user_certifications_path(account)
+    assert_select "header p", text: /Operations/
+    assert_select "strong", text: "Operator"
+  end
+
+  test "the inspector offers actions that match the current account state" do
+    sign_in_as users(:julien)
+    account = users(:operator)
+    account.update!(role: "admin", disabled_at: Time.current)
+    account.enable_totp!(ROTP::Base32.random_base32)
+
+    get core_users_path
+    assert_select ".core-user-row[data-search*='#{account.email_address}']" do
+      assert_select "td[data-value='Disabled']"
+      assert_select "td[data-value='Enabled']"
+      assert_select "form[action='#{enable_core_user_path(account)}']"
+      assert_select "form[action='#{reset_two_factor_core_user_path(account)}'][data-turbo-confirm]"
+      assert_select "form[action='#{disable_core_user_path(account)}']", count: 0
+    end
+  end
+
   test "shows the invitation form on its own page" do
     sign_in_as users(:julien)
 
@@ -34,7 +74,7 @@ class Core::UsersControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "h1", "Invite user"
     assert_select "form[action='#{core_users_path}'] input[name='user[email_address]']"
-    assert_select "select[name='user[role]'] option[value='operator']", text: "Operator"
+    assert_select "select[name='user[role]'] option[value='operator']", text: "Operations"
     assert_select ".exds-form-actions a[href='#{core_users_path}']", text: "Cancel"
   end
 
@@ -91,12 +131,12 @@ class Core::UsersControllerTest < ActionDispatch::IntegrationTest
     assert_empty user.active_certifications
   end
 
-  test "assigns the Operator role to an existing user" do
+  test "assigns the Operations role to an existing user" do
     sign_in_as users(:julien)
     user = users(:operator)
 
     get edit_core_user_path(user)
-    assert_select "select[name='user[role]'] option[value='operator']", text: "Operator"
+    assert_select "select[name='user[role]'] option[value='operator']", text: "Operations"
     patch core_user_path(user), params: { user: { role: "operator" } }
 
     assert_redirected_to core_users_path

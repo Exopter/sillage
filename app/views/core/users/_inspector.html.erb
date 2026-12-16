@@ -1,0 +1,49 @@
+<button type="button" class="core-inspector-close exds-iconbtn exds-iconbtn--ghost" aria-label="Close profile" data-action="user-directory#close"><%= sillage_icon "x" %></button>
+<header>
+  <%= render "shared/user_avatar", user: user, large: true, labelled: false %>
+  <div>
+    <h2 id="account-name" tabindex="-1"><%= name %></h2>
+    <% if user.full_name %><p><%= user.email_address %></p><% end %>
+    <div class="core-inspector-controls">
+      <%= link_to "Edit", edit_core_user_path(user), class: "exds-btn exds-btn--secondary" %>
+      <% if user != Current.user || user.totp_configured? %>
+        <details data-controller="multi-select" data-action="click@window->multi-select#outside focusout->multi-select#leave">
+          <summary class="exds-btn exds-btn--secondary">More actions <%= sillage_icon "chevron-down", size: 15 %></summary>
+          <div class="core-inspector-menu">
+            <% if user.disabled? %>
+              <%= button_to "Enable", enable_core_user_path(user), method: :patch, class: "exds-btn exds-btn--ghost" %>
+            <% elsif user != Current.user %>
+              <% if user.invitation_pending? %>
+                <%= button_to "Resend invitation", resend_invitation_core_user_path(user), class: "exds-btn exds-btn--ghost" %>
+              <% end %>
+              <%= button_to "Disable", disable_core_user_path(user), method: :patch, class: "exds-btn exds-btn--ghost",
+                    form: { data: { turbo_confirm: "Disable #{user.email_address} and end all their sessions?" } } %>
+            <% end %>
+            <% if user.totp_configured? %>
+              <%= button_to "Reset 2FA", reset_two_factor_core_user_path(user), method: :patch, class: "exds-btn exds-btn--ghost",
+                    form: { data: { turbo_confirm: "Reset two-factor authentication for #{user.email_address}?" } } %>
+            <% end %>
+          </div>
+        </details>
+      <% end %>
+    </div>
+  </div>
+</header>
+<h3>Access</h3>
+<dl>
+  <div><dt>Role</dt><dd><%= user.role_label %></dd></div>
+  <div><dt>Account</dt><dd><%= account_state_tag(state) %></dd></div>
+  <div><dt>Two-factor</dt><dd><%= account_two_factor_tag(security) %></dd></div>
+</dl>
+<h3>Flight profile</h3>
+<dl>
+  <div><dt>Flight Club</dt><dd><%= membership %></dd></div>
+  <div><dt>Certifications</dt><dd><%= link_to core_user_certifications_path(user), aria: { label: "View certifications for #{name}" } do %>
+    <%= count %> <%= sillage_icon "chevron-right", size: 16 %>
+  <% end %></dd></div>
+</dl>
+<% if user.role == "operator" %>
+  <h3>Operations access</h3>
+  <p>Can manage campaigns, crews and equipment, use Signal and access public flights. Cannot administer accounts.</p>
+  <p>Signing as a flight operator requires an active Operator certification and a crew assignment.</p>
+<% end %>

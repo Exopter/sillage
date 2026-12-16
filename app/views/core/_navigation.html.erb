@@ -1,5 +1,5 @@
 <header class="exds-page-header">
-  <div>
+  <div<% if local_assigns[:compact] %> class="sr-only"<% end %>>
     <h1><%= title %></h1>
     <p<%= %( id="#{lede_id}").html_safe if local_assigns[:lede_id] %>><%= lede %></p>
   </div>
