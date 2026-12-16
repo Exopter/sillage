@@ -43,13 +43,18 @@ class TunnelCampaignMigrationTest < ActionDispatch::IntegrationTest
     assert_equal "P#{users(:member).id}-S18", Flight.create!(user: users(:member)).code
     assert_not Flight.exists?([ "code LIKE ?", "FLT-%" ])
     campaign = FlightOperation.find_by!(reference: "E001-T02")
+    assert_equal "Tunnel | Testing Nov.2026 - Flight Club", campaign.name
+    assert_equal campaign.name, campaign.flight_folder.name
     assert_equal 37, campaign.flights.count
     assert campaign.closed?
     assert campaign.flight_folder.visible_to?(users(:member))
     assert_equal [ user.id, users(:member).id ].sort, campaign.team.ids.sort
     assert_equal "E001-T02-F37", campaign.flights.order(:started_at).last.code
     assert_not FlightFolder.exists?(visibility: "club")
-    assert_equal 57, FlightOperation.find_by!(reference: "E001-T01").flights.count
+    engineering = FlightOperation.find_by!(reference: "E001-T01")
+    assert_equal "Tunnel | Testing Nov.2026 - Engineering", engineering.name
+    assert_equal engineering.name, engineering.flight_folder.name
+    assert_equal 57, engineering.flights.count
     assert campaign.followed_by?(users(:member))
     get flight_operation_path(campaign)
     assert_response :success
