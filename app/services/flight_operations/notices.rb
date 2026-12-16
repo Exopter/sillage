@@ -11,9 +11,11 @@ module FlightOperations
     LEAD = 3.hours
     HORIZON = 24.hours
     EXPIRY_WARNING = 2.hours
-    # Time to breathe after the last Taxi signature.
     RETURN_PAUSE = 5.minutes
-    RETURN_WINDOW = 2.hours
+    DEBRIEF_FOLLOW_UP = 90.minutes
+    DEBRIEF_GAP = 30.minutes
+    DEBRIEF_RECAP_HOUR = 9
+    DEBRIEF_KEYS = %w[return/ debrief-follow-up/ debrief-recap/].freeze
     # The next flight is often planned after the debrief: the day is over once none was.
     DAY_PAUSE = 2.hours
     DAY_WINDOW = 6.hours
@@ -37,14 +39,14 @@ module FlightOperations
       end
     end
 
-    def due?(notification)
-      due.any? { |notice| notice.key == notification.key && notice.user.id == notification.user_id }
+    def current_notice(notification)
+      due.find { |notice| notice.key == notification.key && notice.user.id == notification.user_id }
     end
 
     def due
       return [] if @operation.closed? || quiet?
 
-      [ *eve, *approval, *daily, *wing, *wing_blocked, *expiring_release, *all_met, *welcome_back, *day_complete ].compact
+      [ *eve, *approval, *daily, *wing, *wing_blocked, *expiring_release, *all_met, *debrief_reminder, *day_complete ].compact
     end
 
     # From the first boarding signature to the last Taxi one, the phones of the crew are in the air.
@@ -159,27 +161,109 @@ module FlightOperations
       end
     end
 
-    # Only after a Taxi list signed in full: a skipped item is for people to talk about first.
-    def welcome_back
-      flights.filter_map do |flight|
-        next unless flight.pilot == signers.assoc("pilot")&.last && all_signed?(flight, "flight_7") && flight.operational_status == "landed"
-        next if flight.flight_debriefs.any?
+    # Choose one current reminder. Later stages supersede earlier ones, including after a flight.
+    def debrief_reminder
+      pilot = signers.assoc("pilot")&.last
+      return unless pilot
 
-        ended = checks_of(flight).select { |check| check.list == "flight_7" }.map(&:signed_at).max
-        next unless ended.between?(@now - RETURN_WINDOW, @now - RETURN_PAUSE)
+      pending = flights.filter_map do |flight|
+        next unless flight.pilot_id == pilot.id && !flight.cancelled? && all_signed?(flight, "flight_7")
 
-        notice("return/#{flight.id}", flight.pilot, "Welcome back", "Whenever you're ready, record your debrief while it's fresh.",
-          "/ops/action/debrief?flight=#{flight.id}", lasts: RETURN_WINDOW)
+        taxi_at = checks_of(flight).select { |check| check.list == "flight_7" }.map(&:signed_at).max
+        taxi_day = taxi_at.in_time_zone(zone).to_date
+        next unless taxi_day.in?([ today - 1, today ]) && @now >= taxi_at + RETURN_PAUSE
+
+        state = debrief_state(flight)
+        [ flight, taxi_at, taxi_day, state ] if state
       end
+      return if pending.empty?
+
+      sent = FlightNotification.where(flight_operation: @operation, user: pilot, sent_at: 2.days.ago(@now)..)
+        .pluck(:key, :sent_at).to_h.select { |key, _| key.start_with?(*DEBRIEF_KEYS) }
+      return if sent.values.any? { |time| time > @now - DEBRIEF_GAP }
+
+      recap_key = "debrief-recap/#{today}"
+      recap_due = @now.in_time_zone(zone).hour >= DEBRIEF_RECAP_HOUR
+      overnight, recent = pending.partition { |_, _, day, _| recap_due && day < today }
+      if overnight.any? && !sent.key?(recap_key)
+        return debrief_recap(pilot, recap_key, overnight)
+      end
+
+      recent.sort_by { |flight, taxi_at, _, _| [ taxi_at, flight.id ] }.each do |flight, taxi_at, day, state|
+        follow_up = @now >= debrief_follow_up_at(flight, taxi_at, day)
+        key = "#{follow_up ? 'debrief-follow-up' : 'return'}/#{flight.id}"
+        next if sent.key?(key) || (!follow_up && sent.key?("debrief-follow-up/#{flight.id}"))
+
+        return debrief_notice(pilot, key, flight, state, follow_up)
+      end
+      nil
+    end
+
+    def debrief_state(flight)
+      debriefs = flight.flight_debriefs
+      return if debriefs.any? { |entry| entry.status == "published" }
+
+      latest = debriefs.max_by { |entry| [ entry.created_at, entry.id ] }
+      case latest&.status
+      when nil then :missing
+      when "recording" then :draft if latest.updated_at <= @now - FlightDebrief::AUDIO_GRACE
+      when "ready" then :review
+      when "failed" then :failed
+      end
+    end
+
+    def debrief_follow_up_at(flight, taxi_at, day)
+      departure = upcoming.filter_map do |planned|
+        next unless planned.pilot_id == flight.pilot_id && planned.flown_on == day
+
+        departure_of(planned)
+      end.find { |time| time >= taxi_at + RETURN_PAUSE + 2 * DEBRIEF_GAP }
+      [ taxi_at + DEBRIEF_FOLLOW_UP, (departure - DEBRIEF_GAP if departure) ].compact.min
+    end
+
+    def debrief_notice(pilot, key, flight, state, follow_up)
+      code = flight.code
+      case state
+      when :missing
+        title = follow_up ? "Debrief still pending for #{code}" : "Welcome back"
+        body = "Record your debrief for #{code} while it’s fresh."
+      when :draft
+        title = "Resume your debrief for #{code}"
+        body = "Open the debrief to continue your draft."
+      when :review
+        title = "Review your debrief for #{code}"
+        body = "Your draft summary is ready for review."
+      when :failed
+        title = "Retry your debrief for #{code}"
+        body = "Sillage could not finish processing it. Open the flight to recover the debrief."
+      end
+      path = if state.in?(%i[missing draft])
+        "/ops/action/debrief?flight=#{flight.id}"
+      else
+        "/ops/flight/#{flight.id}"
+      end
+      notice(key, pilot, title, body, path)
+    end
+
+    def debrief_recap(pilot, key, pending)
+      count = pending.size
+      summary = "#{count} #{"debrief".pluralize(count)} still pending for #{@operation.name}"
+      counts = pending.map(&:last).tally
+      details = { missing: "to record", draft: "to resume", review: "to review", failed: "to retry" }
+      body = details.filter_map { |state, label| "#{counts[state]} #{label}" if counts[state] }.to_sentence
+      notice(key, pilot, summary, "#{body}. Open the campaign to review its flights.", nil)
     end
 
     # A flight can end after midnight: the day is the one it was planned for.
     def day_complete
       [ today - 1, today ].flat_map do |day|
         flown = flights.select { |flight| flight.flown_on == day && !flight.cancelled? }
-        next if flown.empty? || flown.any? { |flight| !flight.saved_debrief || !all_signed?(flight, "flight_7") }
+        next if flown.empty? || flown.any? { |flight| !all_signed?(flight, "flight_7") }
 
-        ended = flown.map { |flight| flight.flight_debriefs.map(&:created_at).max }.max
+        published = flown.map { |flight| flight.flight_debriefs.select { |debrief| debrief.status == "published" }.map(&:updated_at).max }
+        next if published.any?(&:nil?)
+
+        ended = published.max
         next unless ended.between?(@now - DAY_WINDOW, @now - DAY_PAUSE)
 
         body = [ flown.one? ? "The debrief is in." : "All debriefs are in.", following(day) ].compact.join(" ")

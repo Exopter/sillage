@@ -115,6 +115,13 @@ class Api::App::V1::FieldCampaignsControllerTest < ActionDispatch::IntegrationTe
     debrief.publish_entry!(@pilot)
     assert_empty FlightNotification.all
 
+    debrief.update!(status: "failed")
+    get @path, headers: auth(@pilot)
+    assert_equal true, response.parsed_body.fetch("flights").sole.fetch("debriefAvailable")
+    get @path, headers: auth(follower)
+    assert_equal false, response.parsed_body.fetch("flights").sole.fetch("debriefAvailable")
+    assert_empty FlightNotification.all
+
     debrief.update!(status: "published")
     notification = FlightNotification.sole
     assert_equal follower, notification.user

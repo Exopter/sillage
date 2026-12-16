@@ -32,7 +32,7 @@ module FlightOperations
       wing = @operation.wing
       release = @operation.current_release
       blockers = wing && !release ? wing.release_blockers.map(&:display_name) : []
-      debriefed = FlightDebrief.available.where(flight_id: flights.visible_to(@user).select(:id)).distinct.pluck(:flight_id).to_set
+      debrief_links = pilot_log_flight_ids
       summary.merge(
         roles:, actor: @user.full_name, crew: @operation.crew_names, operators: @operation.crew_by_role.fetch("flightOperator", []).map(&:name),
         team: team_names, people: people_payload, pilotId: @operation.pilot&.id,
@@ -48,7 +48,7 @@ module FlightOperations
         flights: flights.includes(:saved_debrief, :test_flight, :checklist_version).order(id: :desc).map do |flight|
           { id: flight.id, code: flight.code, date: flight.flown_on, time: flight.flown_at&.strftime("%H:%M"),
             status: flight.operational_status.humanize, version: @operation.checklist_for(flight).label,
-            debriefAvailable: debriefed.include?(flight.id),
+            debriefAvailable: debrief_links.include?(flight.id),
             marks: marks_for(flight) }
         end
       )
@@ -134,6 +134,14 @@ module FlightOperations
 
     def team_names
       @operation.team.map { |person| person.full_name || person.email_address }.sort_by(&:downcase)
+    end
+
+    def pilot_log_flight_ids
+      visible = flights.visible_to(@user)
+      published = FlightDebrief.available.where(flight_id: visible.select(:id))
+      recoverable = FlightDebrief.where(user: @user, status: "failed", flight_id: visible.where(pilot_id: @user.id).select(:id))
+        .where.not(flight_comment_id: nil)
+      published.or(recoverable).distinct.pluck(:flight_id).to_set
     end
 
     def flights

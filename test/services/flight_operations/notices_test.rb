@@ -117,6 +117,92 @@ class FlightOperations::NoticesTest < ActiveSupport::TestCase
     assert_empty titles(Time.current + 5.minutes, only: "return/")
   end
 
+  test "a reminder progresses from Taxi to follow-up and the next local morning" do
+    flight = fly(plan(14, "12:00"))
+
+    assert_equal "Welcome back", titles(at(14, 12, 5), only: "return/").sole
+    assert_empty titles(at(14, 13, 29), only: "debrief-follow-up/")
+    assert_equal "Debrief still pending for #{flight.code}", titles(at(14, 13, 30), only: "debrief-follow-up/").sole
+    assert_empty titles(at(14, 13, 30), only: "return/")
+    assert_empty titles(at(15, 8, 59), only: "debrief-recap/")
+
+    recap = due(at(15, 9)).find { |notice| notice.key.start_with?("debrief-recap/") }
+    assert_equal @pilot, recap.user
+    assert_equal "1 debrief still pending for First flights", recap.title
+    assert_nil recap.path
+    assert_empty titles(at(16, 9), only: "debrief-")
+  end
+
+  test "a same-day flight moves a follow-up earlier without crowding the first reminder" do
+    flight = fly(plan(14, "12:00"))
+    plan(14, "12:45")
+    plan(14, "13:15")
+    FlightNotification.create!(flight_operation: @campaign, user: @pilot, key: "return/#{flight.id}",
+      title: "Welcome back", body: "Record your debrief.", sent_at: at(14, 12, 20), expires_at: at(14, 13, 20))
+
+    assert_empty titles(at(14, 12, 44), only: "debrief-follow-up/")
+    assert_empty titles(at(14, 12, 45), only: "debrief-follow-up/")
+    assert_equal "Debrief still pending for #{flight.code}", titles(at(14, 12, 50), only: "debrief-follow-up/").sole
+  end
+
+  test "reminder wording follows the actionable debrief state" do
+    flight = fly(plan(14, "12:00"))
+    entry = flight.flight_debriefs.create!(user: @pilot, uuid: SecureRandom.uuid, status: "recording")
+    assert_empty titles(at(14, 12, 5), only: "return/")
+    assert_equal "Resume your debrief for #{flight.code}", titles(at(14, 12, 11), only: "return/").sole
+
+    %w[uploaded processing].each do |status|
+      entry.update!(status:)
+      assert_empty titles(at(14, 13, 30), only: "debrief-follow-up/")
+      assert_empty titles(at(15, 9), only: "debrief-recap/")
+      assert_empty titles(at(14, 15), only: "day/")
+    end
+
+    entry.update!(status: "ready")
+    assert_equal "Review your debrief for #{flight.code}", titles(at(14, 13, 30), only: "debrief-follow-up/").sole
+    entry.update!(status: "failed")
+    assert_equal "Retry your debrief for #{flight.code}", titles(at(14, 13, 30), only: "debrief-follow-up/").sole
+    entry.update!(status: "published")
+    assert_empty titles(at(14, 13, 30), only: "debrief-follow-up/")
+    assert_empty titles(at(15, 9), only: "debrief-recap/")
+  end
+
+  test "the morning recap is grouped and rechecks its copy when the push is sent" do
+    missing = fly(plan(14, "12:00"))
+    failed = fly(plan(14, "12:00"))
+    failed.flight_debriefs.create!(user: @pilot, uuid: SecureRandom.uuid, status: "failed")
+    phone(@pilot)
+    travel_to at(15, 9)
+    notices(Time.current).publish!
+    recap = FlightNotification.find_by!(key: "debrief-recap/2026-12-15")
+    assert_equal "2 debriefs still pending for First flights", recap.title
+    assert_includes recap.body, "1 to record and 1 to retry"
+    debrief(missing)
+
+    sent = []
+    expo_answers(->(_action, messages) { sent.concat(messages) && [ { "status" => "ok", "id" => "receipt-1" } ] }) do
+      PushNotificationJob.perform_now(recap)
+      notices(Time.current + 45.minutes).publish!
+      PushNotificationJob.perform_now(recap)
+    end
+    assert_equal "1 debrief still pending for First flights", sent.sole[:title]
+    assert_includes sent.sole[:body], "1 to retry"
+    assert_equal 1, FlightNotification.where(key: "debrief-recap/2026-12-15").count
+  end
+
+  test "a reminder overtaken by another flight catches up at the current stage after Taxi" do
+    first = fly(plan(14, "12:00"))
+    second = plan(14, "13:00")
+    travel_to at(14, 12, 1)
+    sign("flight_2", @campaign.checklist.phase("flight_2")["items"], flight: second)
+    assert_empty titles(at(14, 13, 30), only: "debrief-follow-up/")
+
+    travel_to at(14, 14)
+    sign("flight_7", @campaign.checklist.phase("flight_7")["items"], flight: second)
+    reminders = due(at(14, 14, 5)).select { |notice| notice.key.start_with?("return/", "debrief-follow-up/") }
+    assert_equal "debrief-follow-up/#{first.id}", reminders.sole.key
+  end
+
   test "a skipped Taxi check ends the silence but sends no greeting and no summary" do
     flight = fly(plan(14, "12:00"), skip: true)
     assert_not quiet?

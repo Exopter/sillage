@@ -18,7 +18,9 @@ class PushNotificationJob < ApplicationJob
           next
         end
         events.refresh_delivery(notification)
-      elsif !notices.due?(notification)
+      elsif (current = notices.current_notice(notification))
+        notification.assign_attributes(title: current.title, body: current.body, path: current.path)
+      else
         # Leave a reminder free to come back when the situation warrants it again.
         notification.destroy!
         next
