@@ -17,6 +17,27 @@ class CampaignTeamFlowTest < ActionDispatch::IntegrationTest
     @flight = @operator.flights.create!(flight_operation: @campaign, status: "preparation", description: "Private note")
   end
 
+  test "the campaign number is separate from the editable description" do
+    @campaign.team << @operator
+    second = @operator.flights.create!(flight_operation: @campaign, status: "preparation")
+    sign_in_as @operator
+    get flights_path(folder: @campaign.flight_folder.id, selected: "flight:#{@flight.id}")
+    assert_select ".exds-browser-table-columns .is-number", text: "Flight"
+    assert_select ".exds-browser-entry[data-entry=?]", "flight:#{@flight.id}" do
+      assert_select ".is-number", text: "Flight 01"
+      assert_select ".exds-browser-entry-copy", text: "Private note"
+    end
+    assert_select ".exds-browser-entry[data-entry=?]", "flight:#{second.id}" do
+      assert_select ".is-number", text: "Flight 02"
+      assert_select ".exds-browser-entry-copy", text: "No description"
+    end
+    assert_select ".exds-browser-preview-heading h2", text: "Flight 01"
+    assert_select ".exds-browser-preview-heading p", text: "Private note"
+    get edit_flight_path(second, folder: @campaign.flight_folder.id)
+    assert_select "#flight-panel-title", text: "Edit Flight 02"
+    assert_select "input[name='flight[description]'][value]:not([value=''])", count: 0
+  end
+
   test "campaign access combines crew roles and explicit members, including archives" do
     engineer = @follower
     engineer.update!(role: "operator")
@@ -31,7 +52,8 @@ class CampaignTeamFlowTest < ActionDispatch::IntegrationTest
     get flights_path(folder: folder.id)
     assert_response :success
     assert_select "nav[aria-label=Campaigns] a", count: 1, text: /Followed/
-    assert_select ".exds-browser-entry[draggable=false]", text: /Flight 01/
+    assert_select ".exds-browser-entry[draggable=false] .is-number", text: "Flight 01"
+    assert_select ".exds-browser-entry-copy strong", text: "Private note"
     assert_select "button[aria-label='Move flight']", count: 0
     assert_not folder.manageable_by?(engineer)
     assert_not FlightFolder.contributable_to(engineer).exists?(folder.id)

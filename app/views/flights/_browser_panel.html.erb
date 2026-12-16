@@ -1,7 +1,10 @@
+<% numbered = @flight&.campaign_number %>
+<% edit_title = @logging_preparation ? "Mark as completed" : (numbered ? "Edit #{@flight.campaign_label}" : "Edit flight") %>
+<% date = @flight&.display_flown_on&.strftime("%d %b %Y") %>
 <% title, description = {
   "new" => @flight&.preparation? ? ["Prepare a flight", "Choose an operation for an Exowing flight."] : ["Log a flight", "Enter the date and location or select an operation."],
-  "edit" => [@logging_preparation ? "Mark as completed" : "Edit flight", @flight&.label],
-  "preparation" => [@flight&.title, @flight&.display_flown_on&.strftime("%d %b %Y")],
+  "edit" => [edit_title, numbered ? [date, @flight.flight_operation.name].compact.join(" · ") : @flight&.label],
+  "preparation" => [numbered ? @flight.campaign_label : @flight&.title, [date, (@flight.display_description if numbered)].compact.join(" · ")],
   "bulk_edit" => ["Edit #{pluralize(@bulk_ids&.size.to_i, "flight")}", "Only the fields you change are written. Everything else stays as it is on each flight."],
   "import" => ["Import flight data", "Add FlySight or ExoFDR files from removable media."]
 }.fetch(@browser_panel) %>
