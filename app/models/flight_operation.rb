@@ -2,16 +2,21 @@
 class FlightOperation < ApplicationRecord
   belongs_to :aircraft, optional: true
   belongs_to :checklist_version, optional: true
-  has_one :flight_folder, dependent: :nullify
-  after_create :sync_campaign_folder!, if: :created_by_id?
-  after_update :sync_campaign_folder!, if: -> { saved_change_to_name? && flight_folder.present? }
+  has_one :flight_folder, dependent: :destroy
+  after_create :sync_campaign_folder!
+  after_update :sync_campaign_folder!, if: :saved_change_to_name?
   has_many :flights, dependent: :restrict_with_error
   after_update :move_unflown_flights!, if: :saved_change_to_location?
   validate { errors.add(:checklist_version, "must be published") if checklist_version&.draft? }
-  before_create { self.checklist_version ||= ChecklistVersion.published.first }
+  before_create { self.checklist_version ||= ChecklistVersion.published.first unless tunnel? }
+  before_save :assign_reference, if: :will_save_change_to_aircraft_id?
+  validates :environment, inclusion: { in: Flight::ENVIRONMENTS }
+  validate :preserve_environment, on: :update
   normalizes :mothership, with: ->(value) { value.to_s.squish }
   validates :mothership, length: { maximum: 200 }
-  validates :mothership, :aircraft, presence: true, if: :planning?
+  validates :aircraft, presence: true, if: :planning?
+  validates :mothership, presence: true, if: -> { planning? && !tunnel? }
+  validates :closed_at, presence: true, if: :tunnel?
   validate :validate_plan, if: :planning?
   belongs_to :created_by, class_name: "User", optional: true
   has_many :crew_members, class_name: "FlightOperationCrewMember", dependent: :destroy, inverse_of: :flight_operation
@@ -43,18 +48,7 @@ class FlightOperation < ApplicationRecord
   scope :visible_to, ->(user) { user&.operations_access? ? all : followed_by(user) }
 
   def sync_campaign_folder!
-    folder = flight_folder || build_flight_folder(user: created_by)
-    folder.user.with_lock do
-      folders = FlightFolder.where(user: folder.user).where.not(id: folder.id)
-      number = 1
-      candidate = name.first(100).rstrip
-      while folders.exists?([ "LOWER(name) = LOWER(?)", candidate ])
-        number += 1
-        suffix = " (#{number})"
-        candidate = name.first(100 - suffix.length).rstrip + suffix
-      end
-      folder.update!(name: candidate)
-    end
+    (flight_folder || build_flight_folder).update!(name: name.first(100).rstrip)
   end
 
   # One writer at a time; the revision moves once per recorded change.
@@ -64,6 +58,14 @@ class FlightOperation < ApplicationRecord
       update!(revision: revision + 1)
       result
     end
+  end
+
+  def tunnel?
+    environment == "tunnel"
+  end
+
+  def flight_reference(number)
+    format("%s-F%02d", reference, number)
   end
 
   def closed?
@@ -303,10 +305,12 @@ class FlightOperation < ApplicationRecord
     user.present? && followers.any? { |follower| follower.user_id == user.id }
   end
 
-  # The team sees the progress of every flight of the campaign. The flight itself, with its
-  # recording and comments, keeps its own visibility.
   def flights_followed_by(user)
-    followed_by?(user) ? flights : flights.visible_to(user)
+    user&.operations_access? || followed_by?(user) ? flights : flights.none
+  end
+
+  def published_debrief_count
+    FlightDebrief.available.where(flight_id: flights.select(:id)).distinct.count(:flight_id)
   end
 
   def flight_count(user)
@@ -327,6 +331,23 @@ class FlightOperation < ApplicationRecord
   def unlink_renamed_place
     renamed = persisted? && will_save_change_to_location? && %w[place_name latitude longitude].none? { |key| will_save_change_to_attribute?(key) }
     assign_attributes(place_name: nil, latitude: nil, longitude: nil) if renamed || !(place_name && latitude && longitude)
+  end
+
+  def preserve_environment
+    errors.add(:environment, "is fixed at creation") if will_save_change_to_environment?
+  end
+
+  def assign_reference
+    return unless aircraft
+
+    wing = Aircraft.lock.find(aircraft_id)
+    unless wing.wing_number
+      serial = wing.registration[/SN_(\d+)\z/, 1]
+      IdentifierSequence.reserve_through!("wing_number", serial) if serial
+      wing.update_column(:wing_number, serial ? serial.to_i : IdentifierSequence.next_value!("wing_number"))
+    end
+    number = IdentifierSequence.next_value!("campaign/#{environment}/#{aircraft_id}")
+    self.reference = format("E%03d-%s%02d", wing.wing_number, tunnel? ? "T" : "S", number)
   end
 
   def planning?

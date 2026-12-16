@@ -1,10 +1,10 @@
-<% content_for :title, "#{@flight.code} · Checklist" %>
+<% content_for :title, "#{@flight.campaign_label} · Checklist" %>
 <% checklist = @operation.checklist_for(@flight) %>
 <% historical = @flight.checklist_version_id != @operation.checklist_version_id %>
 <section class="flight-operation is-reading">
   <%= link_to @operation.name, flight_operation_path(@operation), class: "exds-back-link" %>
   <header class="exds-page-header">
-    <div><h1><%= @flight.code %> · Checklist</h1><p><%= [ @flight.location, @operation.aircraft&.registration, @operation.mothership, checklist.label ].compact.join(" · ") %></p></div>
+    <div><h1><%= @flight.campaign_label %> · Checklist</h1><p><%= [ @flight.location, @operation.aircraft&.registration, @operation.mothership, checklist.label ].compact.join(" · ") %></p></div>
     <%= link_to "Open flight", flight_path(@flight), class: "button-secondary exds-btn exds-btn--secondary" if @flight.visible_to?(Current.user) %>
   </header>
   <%= turbo_frame_tag "flight-checklist", target: ("_top" unless turbo_frame_request?) do %>
@@ -17,7 +17,7 @@
       <% if @flight.cancellable_by?(Current.user) && !historical %>
         <%= button_to "Cancel flight", flight_path(@flight), method: :patch, class: "exds-btn exds-btn--ghost exds-btn--sm",
               params: { flight: { status: "cancelled" }, return_to_campaign: "1" },
-              form: { data: { action: "turbo:submit-start->operation-live#closeDialog", turbo_frame: "_top", turbo_confirm: "Cancel #{@flight.code}? Its checklist will be kept for reference." } } %>
+              form: { data: { action: "turbo:submit-start->operation-live#closeDialog", turbo_frame: "_top", turbo_confirm: "Cancel #{@flight.campaign_label}? Its checklist will be kept for reference." } } %>
       <% end %>
     </div>
     <% if @flight.cancelled? %>

@@ -219,7 +219,12 @@ export default class extends TypedController {
   startDrag(event) {
     const row = event.currentTarget
     if (!(row instanceof HTMLElement) || !row.draggable || !row.dataset.entry?.startsWith("flight:")) { event.preventDefault(); return }
-    const checked = Array.from(this.selectionTarget.querySelectorAll('input[name="entries[]"]:checked')).map((input) => /** @type {HTMLInputElement} */ (input).value)
+    const inputs = Array.from(this.selectionTarget.querySelectorAll('input[name="entries[]"]:checked'))
+    const checked = inputs.map((input) => /** @type {HTMLInputElement} */ (input).value)
+    if (checked.includes(row.dataset.entry) && inputs.some((input) => input.hasAttribute?.("data-campaign"))) {
+      event.preventDefault()
+      return
+    }
     this.dragEntries = checked.includes(row.dataset.entry) ? checked : [row.dataset.entry]
     if (this.dragEntries.some((key) => !key.startsWith("flight:"))) { this.endDrag(); event.preventDefault(); return }
     if (event.dataTransfer) { event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", `${this.dragEntries.length} flight(s)`) }

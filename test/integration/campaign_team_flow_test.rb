@@ -17,48 +17,56 @@ class CampaignTeamFlowTest < ActionDispatch::IntegrationTest
     @flight = @operator.flights.create!(flight_operation: @campaign, status: "preparation", description: "Private note")
   end
 
-  test "the qualified onboard engineer can open only their assigned campaign folder without managing it" do
+  test "campaign folders follow the team, including archives, independently of crew assignments" do
     engineer = @follower
     engineer.update!(role: "operator")
-    certification = engineer.user_certifications.create!(code: "onboard_systems_engineer", granted_by: users(:julien))
+    engineer.user_certifications.create!(code: "onboard_systems_engineer", granted_by: users(:julien))
+    @campaign.crew_members.create!(role: "onboardSystems", name: engineer.full_name)
     folder = @campaign.flight_folder
-    assert_equal folder, @flight.folder
-    unfiled = @operator.flights.create!(flight_operation: @campaign, status: "preparation")
-    unfiled.update!(folder: nil)
     sign_in_as engineer
-
+    get flights_path
+    assert_select "nav[aria-label=Campaigns]", count: 0
     get flights_path(folder: folder.id)
     assert_response :not_found
-    assignment = @campaign.crew_members.create!(role: "onboardSystems", name: engineer.full_name)
-    assert folder.visible_to?(engineer)
+    @campaign.team << engineer
+    get flights_path(folder: folder.id)
+    assert_response :success
+    assert_select "nav[aria-label=Campaigns] a", count: 1, text: /Followed/
+    assert_select ".exds-browser-entry[draggable=false]", text: /Flight 01/
+    assert_select "button[aria-label='Move flight']", count: 0
     assert_not folder.manageable_by?(engineer)
     assert_not FlightFolder.contributable_to(engineer).exists?(folder.id)
-    assert_empty folder.memberships
-    get flight_operation_path(@campaign)
-    assert_select "#flights a[aria-label='Open folder'][href=?]", flights_path(folder: folder.id)
-    assert_select "#flights a[href=?]", flight_path(@flight)
+    delete flight_folder_path(folder)
+    assert_response :not_found
+    @campaign.update!(closed_at: Time.current)
     get flights_path(folder: folder.id)
-    assert_response :success
-    assert_select "input[name='entries[]'][value=?]", "flight:#{@flight.id}"
-    assert_select "a[href=?]", edit_flight_folder_path(folder), count: 0
+    assert_select "nav[aria-label=Campaigns] details[open] a", text: /Followed/
+    @campaign.team.delete(engineer)
     get flight_path(@flight)
-    assert_response :success
-    get flight_path(unfiled)
     assert_response :not_found
-    get flights_path(folder: @other.flight_folder.id)
-    assert_response :not_found
-    patch flight_folder_path(folder), params: { flight_folder: { visibility: "public" } }
-    assert_response :not_found
+    get flights_path
+    assert_select "nav[aria-label=Campaigns]", count: 0
+  end
 
-    assignment.destroy!
-    get flights_path(folder: folder.id)
-    assert_response :not_found
-    @campaign.crew_members.create!(role: "onboardSystems", name: engineer.full_name)
-    certification.revoke!(users(:julien))
-    get flight_operation_path(@campaign)
-    assert_select "#flights a[aria-label='Open folder']", count: 0
-    get flight_path(@flight)
-    assert_response :not_found
+  test "campaign numbers survive edits and deletion and folder moves are atomic" do
+    @campaign.team << @operator
+    second = @operator.flights.create!(flight_operation: @campaign)
+    @flight.destroy!
+    second.update!(flown_on: Date.tomorrow)
+    assert_equal "Flight 02", second.reload.campaign_label
+    assert_equal "Flight 03", @operator.flights.create!(flight_operation: @campaign).campaign_label
+    assert_equal "Flight 01", @operator.flights.create!(flight_operation: @other).campaign_label
+    assert_not second.update(folder: nil)
+    free = @operator.flight_folders.create!(name: "Free")
+    standalone = @operator.flights.create!(folder: free)
+    assert_not standalone.update(folder: @campaign.flight_folder)
+    assert_raises(Flights::MoveSelection::InvalidSelection) do
+      Flights::MoveSelection.new(user: @operator, entries: [ "flight:#{standalone.id}", "flight:#{second.id}" ], folder_id: "unfiled").call
+    end
+    assert_equal free, standalone.reload.folder
+    assert_raises(ActiveRecord::InvalidForeignKey) do
+      Flight.transaction(requires_new: true) { second.update_columns(folder_id: free.id) }
+    end
   end
 
   test "an operator searches by name, saves the team and removes it" do
@@ -150,9 +158,9 @@ class CampaignTeamFlowTest < ActionDispatch::IntegrationTest
     assert_select "a[href=?]", new_flight_operation_path, count: 0
     get flight_operation_path(@campaign)
     assert_response :success
-    assert_select "#flights strong", text: @flight.code
-    assert_select "#flights a[href=?]", flight_path(@flight), count: 0
-    assert_select "#flights", text: /Private note/, count: 0
+    assert_select "#flights strong", text: @flight.campaign_label
+    assert_select "#flights a[href=?]", flight_path(@flight), count: 1
+    assert_select "#flights", text: /Private note/, count: 1
     assert_select ".flight-operation form", count: 0
     assert_select ".flight-operation a[href^='/hangar']", count: 0
     [ checklist_flight_operation_path(@campaign, flight_id: @flight.id), procedures_flight_operation_path(@campaign),
@@ -161,7 +169,13 @@ class CampaignTeamFlowTest < ActionDispatch::IntegrationTest
       assert_response :success
     end
     get flight_path(@flight)
+    assert_response :success
+    assert_select "a[aria-label='Edit flight']", count: 0
+    patch flight_path(@flight), params: { flight: { description: "Changed" } }
     assert_response :not_found
+    delete flight_path(@flight)
+    assert_response :not_found
+    assert_equal "Private note", @flight.reload.description
     [ flight_operation_path(@other), state_flight_operation_path(@other, format: :json), procedures_flight_operation_path(@other) ].each do |path|
       get path
       assert_response :not_found

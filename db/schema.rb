@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_15_110000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_16_174000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -50,7 +50,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_110000) do
     t.string "registration", null: false
     t.datetime "updated_at", null: false
     t.string "aircraft_type", default: "Other", null: false
+    t.integer "wing_number"
     t.index ["registration"], name: "index_aircraft_on_registration", unique: true
+    t.index ["wing_number"], name: "index_aircraft_on_wing_number", unique: true
   end
 
   create_table "app_tokens", force: :cascade do |t|
@@ -337,15 +339,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_110000) do
     t.datetime "created_at", null: false
     t.string "name", limit: 100, null: false
     t.datetime "updated_at", null: false
-    t.bigint "user_id", null: false
+    t.bigint "user_id"
     t.string "visibility", default: "private", null: false
     t.bigint "flight_operation_id"
+    t.virtual "campaign_key", type: :bigint, as: "COALESCE(flight_operation_id, (0)::bigint)", stored: true
     t.index "user_id, lower((name)::text)", name: "index_flight_folders_on_owner_and_name", unique: true
     t.index ["flight_operation_id"], name: "index_flight_folders_on_flight_operation_id", unique: true
+    t.index ["id", "campaign_key"], name: "index_flight_folders_on_id_and_campaign_key", unique: true
     t.index ["user_id"], name: "index_flight_folders_on_user_id"
     t.index ["visibility"], name: "index_flight_folders_on_visibility"
+    t.check_constraint "(user_id IS NULL) = (flight_operation_id IS NOT NULL)", name: "folder_owner"
     t.check_constraint "color::text = ANY (ARRAY['field'::character varying::text, 'sky'::character varying::text, 'aqua'::character varying::text, 'amber'::character varying::text, 'violet'::character varying::text, 'graphite'::character varying::text])", name: "flight_folder_color"
-    t.check_constraint "visibility::text = ANY (ARRAY['private'::character varying, 'public'::character varying, 'shared'::character varying, 'club'::character varying]::text[])", name: "flight_folder_visibility"
+    t.check_constraint "visibility::text = ANY (ARRAY['private'::character varying, 'shared'::character varying, 'public'::character varying]::text[])", name: "flight_folder_visibility"
   end
 
   create_table "flight_imports", force: :cascade do |t|
@@ -458,10 +463,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_110000) do
     t.string "place_name"
     t.float "latitude"
     t.float "longitude"
+    t.string "environment", default: "sky", null: false
+    t.string "reference"
     t.index ["aircraft_id"], name: "index_flight_operations_on_aircraft_id"
     t.index ["checklist_version_id"], name: "index_flight_operations_on_checklist_version_id"
     t.index ["created_by_id"], name: "index_flight_operations_on_created_by_id"
+    t.index ["reference"], name: "index_flight_operations_on_reference", unique: true
     t.check_constraint "ends_on >= starts_on", name: "flight_operations_dates"
+    t.check_constraint "environment::text = ANY (ARRAY['sky'::character varying::text, 'tunnel'::character varying::text])", name: "campaign_environment"
     t.check_constraint "num_nulls(place_name, latitude, longitude) = ANY (ARRAY[0, 3])", name: "flight_operations_place"
   end
 
@@ -532,6 +541,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_110000) do
     t.decimal "tunnel_glide_ratio", precision: 4, scale: 2
     t.bigint "flight_operation_id"
     t.bigint "checklist_version_id"
+    t.integer "campaign_number"
+    t.virtual "campaign_key", type: :bigint, as: "COALESCE(flight_operation_id, (0)::bigint)", stored: true
     t.index ["aircraft_id"], name: "index_flights_on_aircraft_id"
     t.index ["checklist_version_id"], name: "index_flights_on_checklist_version_id"
     t.index ["code"], name: "index_flights_on_code", unique: true
@@ -539,6 +550,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_110000) do
     t.index ["exit_at"], name: "index_flights_on_exit_at"
     t.index ["fdr_id"], name: "index_flights_on_fdr_id"
     t.index ["flight_import_id"], name: "index_flights_on_flight_import_id"
+    t.index ["flight_operation_id", "campaign_number"], name: "index_flights_on_flight_operation_id_and_campaign_number", unique: true
     t.index ["flight_operation_id"], name: "index_flights_on_flight_operation_id"
     t.index ["flown_on"], name: "index_flights_on_flown_on"
     t.index ["folder_id"], name: "index_flights_on_folder_id"
@@ -549,6 +561,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_110000) do
     t.index ["video_processing_status"], name: "index_flights_on_video_processing_status"
     t.index ["visibility"], name: "index_flights_on_team_visibility", where: "((visibility)::text = 'team'::text)"
     t.check_constraint "environment::text = ANY (ARRAY['sky'::character varying, 'tunnel'::character varying]::text[])", name: "flights_environment_check"
+    t.check_constraint "flight_operation_id IS NULL AND campaign_number IS NULL OR flight_operation_id IS NOT NULL AND folder_id IS NOT NULL AND campaign_number IS NOT NULL AND campaign_number > 0", name: "campaign_filing"
     t.check_constraint "visibility::text = ANY (ARRAY['private'::character varying::text, 'team'::character varying::text])", name: "flights_visibility_check"
   end
 
@@ -1221,6 +1234,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_110000) do
   add_foreign_key "flights", "assemblies", column: "fdr_id"
   add_foreign_key "flights", "checklist_versions"
   add_foreign_key "flights", "flight_folders", column: "folder_id", on_delete: :nullify
+  add_foreign_key "flights", "flight_folders", column: ["folder_id", "campaign_key"], primary_key: ["id", "campaign_key"]
   add_foreign_key "flights", "flight_imports"
   add_foreign_key "flights", "flight_operations"
   add_foreign_key "flights", "users"

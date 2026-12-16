@@ -29,6 +29,18 @@
             <% end %>
           <% end %>
         </nav>
+        <% if @campaigns.any? || @archives.any? %>
+          <div class="exds-browser-section-label"><span>Campaigns</span></div>
+          <nav aria-label="Campaigns">
+            <%= render partial: "flights/campaign_link", collection: @campaigns, as: :campaign %>
+            <% if @archives.any? %>
+              <%= tag.details open: @campaign&.closed? do %>
+                <summary class="exds-browser-nav">Archived campaigns (<%= @archives.size %>)</summary>
+                <%= render partial: "flights/campaign_link", collection: @archives, as: :campaign %>
+              <% end %>
+            <% end %>
+          </nav>
+        <% end %>
         <div class="exds-browser-section-label"><span>Folders</span><% if can_manage_operations? %><%= link_to new_flight_folder_path, class: "exds-browser-icon-button is-quiet", title: "New folder", aria: { label: "New folder" }, data: { turbo_frame: "folder-sharing" } do %><%= sillage_icon "folder-plus", size: 18 %><% end %><% end %></div>
         <nav aria-label="Folders">
           <% @folders.each do |folder| %>
@@ -47,13 +59,22 @@
             </div>
           <% end %>
         </nav>
-        <% if @folders.empty? %><p class="exds-browser-empty"><% if can_manage_operations? %>Group flights by project or campaign.<%= link_to "New folder", new_flight_folder_path, class: "button-secondary exds-btn exds-btn--secondary exds-btn--sm", data: { turbo_frame: "_top" } %><% else %>No accessible folders.<% end %></p><% end %>
+        <% if @folders.empty? %><p class="exds-browser-empty"><% if can_manage_operations? %>Group flights by project.<%= link_to "New folder", new_flight_folder_path, class: "button-secondary exds-btn exds-btn--secondary exds-btn--sm", data: { turbo_frame: "_top" } %><% else %>No accessible folders.<% end %></p><% end %>
       </aside>
       <section class="exds-browser-collection" aria-label="Flights in selected folder">
         <%= form_with url: (can_manage_operations? ? bulk_action_flights_path : flights_path), method: (can_manage_operations? ? :post : :get), class: "exds-browser-selection", data: { controller: ("table-selection" if can_manage_operations?), action: ("submit->table-selection#submit click->table-selection#range" if can_manage_operations?), table_selection_total_value: @flight_total.to_i, turbo_frame: "_top", flight_browser_target: "selection" } do |form| %>
           <header class="exds-browser-collection-header">
             <% if can_manage_operations? %><label><input type="checkbox" data-table-selection-target="all" data-action="change->table-selection#toggleAll"><span class="sr-only">Select all entries on this page</span></label><% end %>
-            <div><h2><%= @browser_title %></h2><p class="exds-browser-caption"><% if @folder %><% total = @folder_counts.fetch(@folder.id, 0) %><%= "#{@flights.length} of " if @flights.length != total %><%= pluralize(total, "flight") %><% else %><%= "#{@flights.length} entries#{' on this page' if @next_page || @page > 1}" %><% end %> · Newest first</p></div>
+            <div><h2><%= @browser_title %></h2><p class="exds-browser-caption"><% if @folder %><% total = @folder_counts.fetch(@folder.id, 0) %><%= "#{@flights.length} of " if @flights.length != total %><%= pluralize(total, @campaign ? "record" : "flight") %><% if @campaign %> · <%= pluralize(@campaign.published_debrief_count, "published debrief") %><% end %><% else %><%= "#{@flights.length} entries#{' on this page' if @next_page || @page > 1}" %><% end %> · Newest first</p>
+              <% if @campaign %>
+                <div class="workspace-actions">
+                  <%= link_to "Open campaign", flight_operation_path(@campaign, anchor: "flights"), class: "exds-btn exds-btn--ghost exds-btn--sm", data: { turbo_frame: "_top" } %>
+                  <%= link_to flight_operation_path(@campaign, anchor: "campaign-team"), title: (can_manage_operations? && !@campaign.closed? ? "Manage team in Ops" : "View team in Ops"), data: { turbo_frame: "_top" } do %>
+                    <%= people_stack(@campaign.team.includes(:avatar_attachment).map { |person| person_for(person) }, limit: 3) %>
+                  <% end %>
+                </div>
+              <% end %>
+            </div>
             <%# Each side pane can be collapsed to give the table room. %>
             <div class="exds-browser-panes" role="group" aria-label="Side panels">
               <button type="button" class="exds-browser-icon-button is-quiet" title="Hide folders" aria-label="Folders" aria-expanded="true" aria-controls="flight-browser-folders" data-flight-browser-target="paneToggle" data-pane="folders" data-action="flight-browser#togglePane"><%= sillage_icon "panel-left", size: 17 %></button>
@@ -75,14 +96,13 @@
               <% flight = entry.is_a?(Flight) %>
               <% tunnel = flight && entry.logbook_tunnel? %>
               <% mode = flight ? (tunnel ? "Tunnel" : "Sky") : nil %>
-              <% accessible = !flight || entry.visible_to?(Current.user) %>
               <% selected = entry == @selected_entry %>
               <% instant = browser_instant(entry) %>
               <% entry_day = browser_day(entry) %>
               <% if entry_day != day %><div class="exds-browser-day" data-day-header><%= entry_day %></div><% end %>
               <% day = entry_day %>
-              <%= tag.div class: "exds-browser-entry", aria: { current: selected.to_s }, draggable: (can_manage_operations? && accessible && flight).to_s, data: { entry: browser_key(entry), day_at: instant&.utc&.iso8601, day: (entry_day unless instant), action: "dragstart->flight-browser#startDrag" } do %>
-                <% if can_manage_operations? && accessible %><label><input type="checkbox" name="entries[]" value="<%= browser_key(entry) %>" <%= "checked" if flight && @bulk_ids&.include?(entry.id) %> data-table-selection-target="item" data-action="change->table-selection#update"><span class="sr-only">Select <%= browser_name(entry) %></span></label><% end %>
+              <%= tag.div class: "exds-browser-entry", aria: { current: selected.to_s }, draggable: (can_manage_operations? && flight && !entry.flight_operation_id?).to_s, data: { entry: browser_key(entry), day_at: instant&.utc&.iso8601, day: (entry_day unless instant), action: "dragstart->flight-browser#startDrag" } do %>
+                <% if can_manage_operations? %><label><input type="checkbox" name="entries[]" value="<%= browser_key(entry) %>" <%= "checked" if flight && @bulk_ids&.include?(entry.id) %> <%= "data-campaign" if flight && entry.flight_operation_id? %> data-table-selection-target="item" data-action="change->table-selection#update"><span class="sr-only">Select <%= browser_name(entry) %></span></label><% end %>
                 <%= link_to browser_preview_path(entry), class: "exds-browser-entry-link", draggable: false, data: { turbo_frame: "flight-preview", flight_browser_target: "entry", open_url: browser_open_path(entry), selected: selected, name: browser_name(entry), action: "click->flight-browser#select dblclick->flight-browser#open" }, aria: { label: ["Preview #{browser_name(entry)}", mode].compact.join(", ") } do %>
                   <%# One cell per column, always rendered so every row fills the shared grid. The day is the group header. %>
                   <span class="exds-browser-entry-time"><%= browser_time(entry) || "--:--" %></span>
@@ -93,6 +113,9 @@
                   <span class="exds-browser-cell is-flown <%= "is-blank" unless seconds %>"><%= seconds ? duration(seconds) : (browser_blank if flight) %></span>
                   <span class="exds-browser-entry-copy">
                     <% heading = flight ? entry.display_description : browser_name(entry) %>
+                    <% if flight && entry.campaign_number %>
+                      <% heading = [entry.title, (@campaign ? nil : entry.flight_operation.name)].compact.join(" · ") %>
+                    <% end %>
                     <% if heading %><strong title="<%= heading %>"><%= heading %></strong><% end %>
                     <% if (detail = browser_detail(entry)) %><small class="exds-browser-entry-detail" title="<%= detail %>"><%= detail %></small><% end %>
                   </span>
@@ -134,7 +157,7 @@
         <%= render "flights/browser_preview", entry: @selected_entry %>
       <% end %>
     </div>
-    <footer class="exds-browser-footer"><span><%= @browser_title %></span><span>↑ ↓ Navigate · Enter Open<%= " · Drag flights into folders" if can_manage_operations? %></span></footer>
+    <footer class="exds-browser-footer"><span><%= @browser_title %></span><span>↑ ↓ Navigate · Enter Open<%= " · Drag flights into folders" if can_manage_operations? && !@campaign %></span></footer>
     <%= turbo_frame_tag "folder-sharing" %>
     <% if can_manage_operations? %>
     <dialog class="exds-browser-dialog" data-flight-browser-target="moveDialog" aria-labelledby="move-dialog-title">

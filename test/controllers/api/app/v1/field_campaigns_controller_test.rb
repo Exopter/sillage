@@ -109,13 +109,14 @@ class Api::App::V1::FieldCampaignsControllerTest < ActionDispatch::IntegrationTe
   test "a published pilot debrief reaches only people who can open the flight log" do
     follower = users(:member)
     @campaign.team << follower
-    @campaign.flight_folder.update!(visibility: "shared")
-    @campaign.flight_folder.members << follower
     debrief = @flight.flight_debriefs.create!(user: @pilot, uuid: SecureRandom.uuid, status: "uploaded", summary: "Observations")
     debrief.publish_entry!(@pilot)
     assert_empty FlightNotification.all
 
     debrief.update!(status: "failed")
+    get @path, headers: auth(@pilot)
+    assert_equal false, response.parsed_body.fetch("flights").sole.fetch("debriefAvailable")
+    @campaign.team << @pilot
     get @path, headers: auth(@pilot)
     assert_equal true, response.parsed_body.fetch("flights").sole.fetch("debriefAvailable")
     get @path, headers: auth(follower)
@@ -133,7 +134,7 @@ class Api::App::V1::FieldCampaignsControllerTest < ActionDispatch::IntegrationTe
     get @path, headers: auth(@operator)
     assert_equal false, response.parsed_body.fetch("flights").sole.fetch("debriefAvailable")
 
-    @campaign.flight_folder.members.delete(follower)
+    @campaign.team.delete(follower)
     assert_not FlightOperations::CampaignEvents.new(@campaign).current?(notification)
   end
 
@@ -261,7 +262,9 @@ class Api::App::V1::FieldCampaignsControllerTest < ActionDispatch::IntegrationTe
     flight = @campaign.flights.order(:id).last
     assert_equal [ @pilot, @operator, @campaign.flight_folder, "planned" ], [ flight.pilot, flight.user, flight.folder, flight.operational_status ]
     assert_not flight.folder.manageable_by?(@operator)
-    assert flight.visible_to?(@operator)
+    assert_not flight.visible_to?(@operator)
+    assert_not flight.visible_to?(@pilot)
+    @campaign.team << @pilot
     assert flight.visible_to?(@pilot)
     submit(@operator, kind: "prepare", revision:)
     assert_response :conflict

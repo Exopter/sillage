@@ -128,7 +128,7 @@ class FlightDebriefsController < ApplicationController
 
   def set_flight
     no_store
-    @flight = Flight.visible_to(Current.user).find(params[:flight_id])
+    @flight = Flight.editable_by(Current.user).find(params[:flight_id])
   end
 
   def set_debrief

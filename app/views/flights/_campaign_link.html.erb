@@ -1,0 +1,8 @@
+<% folder = campaign.flight_folder %>
+<%= link_to browser_path(folder: folder.id, filter: "flights", page: nil), class: "exds-browser-nav",
+      aria: { current: ("page" if @campaign == campaign) }, title: campaign.name do %>
+  <%= sillage_icon(campaign.tunnel? ? "fan" : "plane", size: 22) %>
+  <span><%= campaign.name %><small class="exds-browser-folder-access"><%= campaign.reference %> · <%= campaign.starts_on.strftime("%d %b %Y") %></small></span>
+  <small><%= @folder_counts.fetch(folder.id, 0) %></small>
+  <%= sillage_icon "chevron-right", size: 16 %>
+<% end %>

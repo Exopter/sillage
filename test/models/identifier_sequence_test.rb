@@ -6,21 +6,27 @@ class IdentifierSequenceTest < ActiveSupport::TestCase
     second = Flight.new(user: users(:julien), name: "Second", started_at: Time.utc(2099))
     assert first.valid?
     assert second.valid?
-    assert_equal "FLT-2099-001", first.code
-    assert_equal "FLT-2099-002", second.code
+    assert_equal "P#{first.pilot_id}-S01", first.code
+    assert_equal "P#{second.pilot_id}-S02", second.code
+    assert_not_equal first.code, second.code
     first.save!
     second.save!
   end
 
-  test "explicit codes advance only their own sequence and deletions do not reuse identifiers" do
-    flight = Flight.create!(user: users(:julien), name: "Manual", code: "FLT-2099-008")
-    next_flight = Flight.create!(user: users(:julien), name: "Next", started_at: Time.utc(2099))
-    assert_equal "FLT-2099-009", next_flight.code
-    next_flight.destroy!
-    assert_equal "FLT-2099-010", Flight.create!(user: users(:julien), name: "Replacement", started_at: Time.utc(2099)).code
-    assert_equal "FLT-2100-001", Flight.create!(user: users(:julien), name: "Next year", started_at: Time.utc(2100)).code
-    flight.update!(name: "Renamed")
-    assert_equal 10, IdentifierSequence.find_by!(name: "flight_code/2099").last_value
+  test "pilot and environment each start their own sequence" do
+    first = Flight.create!(user: users(:julien))
+    other = Flight.create!(user: users(:member))
+    tunnel = Flight.create!(user: users(:julien), environment: "tunnel")
+    assert_equal "P#{first.pilot_id}-S01", first.code
+    assert_equal "P#{other.pilot_id}-S01", other.code
+    assert_equal "P#{first.pilot_id}-T01", tunnel.code
+  end
+
+  test "technical references remain stable across date and name changes" do
+    flight = Flight.create!(user: users(:julien), name: "First")
+    original = flight.code
+    flight.update!(name: "Changed", flown_on: Date.yesterday)
+    assert_equal original, flight.reload.code
   end
 end
 
@@ -48,6 +54,5 @@ class ConcurrentIdentifierTest < ActiveSupport::TestCase
   ensure
     threads&.each(&:join)
     Flight.where(name: "Concurrent identifiers").delete_all
-    IdentifierSequence.where(name: "flight_code/2098").delete_all
   end
 end

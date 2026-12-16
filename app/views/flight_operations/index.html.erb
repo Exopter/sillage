@@ -16,7 +16,7 @@
           <% status, tone = operation_status(operation) %>
           <%= link_to flight_operation_path(operation), class: "workspace-panel flight-operation-card" do %>
             <span class="campaign-title"><strong><%= operation.name %></strong><span class="workspace-status <%= tone %>"><%= status %></span></span>
-            <span class="workspace-muted"><%= [ operation_dates(operation), operation.location, operation.aircraft&.registration, operation.mothership ].compact_blank.join(" · ") %></span>
+            <span class="workspace-muted"><%= [ operation.environment.capitalize, operation.reference, operation_dates(operation), operation.location, operation.aircraft&.registration, operation.mothership ].compact_blank.join(" · ") %></span>
             <% unless operation.closed? %>
               <% gates = operation.gates %>
               <% steps = operation_readiness(operation, operation.prerequisites) %>

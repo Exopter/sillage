@@ -245,6 +245,10 @@
   .exds-browser-footer span:last-child { display: none; }
 }
 @media (max-width: 560px) {
+  .exds-browser-header { gap: 10px; }
+  .exds-browser-filters { order: 4; width: 100%; }
+  .exds-browser-filters .exds-select-wrap { flex: 1; min-width: 0; }
+  .exds-browser-filters .exds-select { width: 100%; min-width: 0; }
   .exds-browser-body { display: block; }
   .exds-browser-sidebar { padding: 4px 0; border-right: 0; border-bottom: 1px solid var(--border-rule); }
   .exds-browser-sidebar nav { display: flex; overflow-x: auto; }

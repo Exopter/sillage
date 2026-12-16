@@ -45,8 +45,8 @@ module FlightOperations
           available: !release && blockers.empty? && wing.releasable? && !@operation.wing_in_use? },
         phases: version.phases.select { |phase| PHASES.include?(phase["key"]) }.map { |phase| phase_payload(phase) },
         marks: marks_for(nil),
-        flights: flights.includes(:saved_debrief, :test_flight, :checklist_version).order(id: :desc).map do |flight|
-          { id: flight.id, code: flight.code, date: flight.flown_on, time: flight.flown_at&.strftime("%H:%M"),
+        flights: flights.includes(:saved_debrief, :test_flight, :checklist_version).logbook_order.map do |flight|
+          { id: flight.id, code: flight.code, campaignNumber: flight.campaign_number, date: flight.flown_on, time: flight.flown_at&.strftime("%H:%M"),
             status: flight.operational_status.humanize, version: @operation.checklist_for(flight).label,
             debriefAvailable: debrief_links.include?(flight.id),
             marks: marks_for(flight) }

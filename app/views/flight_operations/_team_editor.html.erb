@@ -5,7 +5,7 @@
     <button type="button" class="exds-iconbtn exds-iconbtn--ghost" aria-label="Close team editor" data-action="operation-live#closeDialog"><%= sillage_icon "x", size: 18 %></button>
   </div>
   <div class="workspace-dialog-section">
-    <p id="team-description" class="workspace-muted">The team follows this campaign on the web and in the app: crew, flight status and checklists. Being on the team gives no right to sign or edit.</p>
+    <p id="team-description" class="workspace-muted">Team members can read all campaign flights, recordings, debriefs and checklists. Their roles determine what they can edit or sign.</p>
     <%= form_with url: team_flight_operation_path(operation), method: :patch, class: "workspace-form", autocomplete: "off",
           data: { controller: "folder-members", folder_members_url_value: team_search_flight_operation_path(operation), folder_members_save_value: "Save the team", folder_members_prompt_value: "Try another name or email." } do %>
       <div class="exds-browser-member-search" data-action="focusout->folder-members#leaveSearch">

@@ -7,7 +7,7 @@ class TunnelRemoteFlowTest < ActionDispatch::IntegrationTest
   setup { sign_in_as users(:julien) }
 
   test "the remote offers each pilot only the folders that pilot can open" do
-    club = FlightFolder.create!(user: users(:julien), name: "FlightClub", visibility: "club")
+    club = FlightFolder.create!(user: users(:julien), name: "Shared", visibility: "shared", members: [ users(:member) ])
     mine = FlightFolder.create!(user: users(:julien), name: "Only mine", visibility: "private")
     member, outsider = users(:member), users(:operator)
 

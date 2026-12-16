@@ -9,7 +9,7 @@ class FlightOperationChecksController < ApplicationController
         return back(alert: "The local day changed. Review today's checklist.") unless params[:day] == day.iso8601
       end
     else
-      @flight = @operation.flights.visible_to(Current.user).find(params.require(:flight_id))
+      @flight = @operation.flights_followed_by(Current.user).find(params.require(:flight_id))
       day = @flight.flown_on || @operation.starts_on
     end
 
@@ -41,7 +41,7 @@ class FlightOperationChecksController < ApplicationController
   def destroy
     @operation.record do
       check = @operation.checks.in_force.find(params[:id])
-      @flight = @operation.flights.visible_to(Current.user).find(check.flight_id) if check.flight_id
+      @flight = @operation.flights_followed_by(Current.user).find(check.flight_id) if check.flight_id
       return head :forbidden if read_only_flight?
       return head :forbidden if @operation.closed? || check.recorded_by_id != Current.user.id
 

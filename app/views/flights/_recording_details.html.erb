@@ -46,7 +46,7 @@
           <p>Your decision to include this recording takes precedence over automatic classification.</p>
         <% end %>
         <% unless recording.source_missing? %>
-          <% if recording.imported? && !recording.included_in_flights_at? && recording.activity_classification != "moving" %>
+          <% if recording.imported? && !recording.awaiting_campaign? && !recording.included_in_flights_at? && recording.activity_classification != "moving" %>
             <%= button_to "Include in flights", include_in_flights_flight_import_path(recording), class: "button-primary exds-btn exds-btn--primary", form: { data: { turbo_frame: "_top" } } %>
           <% elsif recording.failed? && recording.included_in_flights_at? && @recording_flights.empty? %>
             <%= button_to "Retry import", include_in_flights_flight_import_path(recording), class: "button-primary exds-btn exds-btn--primary", form: { data: { turbo_frame: "_top" } } %>

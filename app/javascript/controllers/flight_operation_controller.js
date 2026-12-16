@@ -48,10 +48,10 @@ export default class extends Controller {
     const date = /** @type {HTMLInputElement} */ (this.element.querySelector("[name='flight[flown_on]']"))
     const location = /** @type {HTMLInputElement} */ (this.element.querySelector("[name='flight[location]']"))
     const pilot = /** @type {HTMLSelectElement} */ (this.element.querySelector("[name='flight[pilot_id]']"))
-    const folder = /** @type {HTMLSelectElement | null} */ (this.element.querySelector("[name='flight[folder_id]']"))
-    if (changed && folder && this.operation.dataset.defaultFolder === "true") {
-      folder.value = plan?.folder || ""
-      folder.dispatchEvent(new Event("change", { bubbles: true }))
+    const access = this.element.querySelector("[data-personal-access]")
+    if (access instanceof HTMLElement) {
+      access.hidden = Boolean(plan)
+      access.querySelectorAll("select").forEach((select) => { select.disabled = Boolean(plan) })
     }
     date.min = plan?.first || ""
     date.max = plan?.last || ""
