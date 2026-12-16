@@ -54,7 +54,8 @@ module Debriefs
     SUMMARY_INSTRUCTIONS = <<~TEXT.squish.freeze
       Summarize this pilot debrief as short notes, in the speaker's language, under 2500 characters.
       Group the notes by phase of the flight, in the order they happened (such as Flight, Climb and exit, Opening,
-      Landing), plus Equipment or Scores when the pilot spoke about them. Each group is one line with a short label
+      Landing), plus Equipment or Scores when the pilot spoke about them. Use each label once: when the pilot comes back
+      to a phase later, add those notes to its existing group. Each group is one line with a short label
       followed by a colon and nothing else, then one line per note starting with "- ".
       A note is terse, not a full sentence: at most 12 words, no filler, keep every figure and unit
       ("Climb at 180-200 km/h: wing more responsive"). Keep the pilot's point of view, never the third person.

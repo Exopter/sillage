@@ -69,6 +69,12 @@ module ExoFdr
       end
       # A phone checklist can identify a campaign flight without a Signal session.
       attach_campaign_recording(sources.first) if sources.one? && !@flight_import.target_flight_id
+      if campaign_review_required?(flight_ids, sources)
+        @flight_import.update!(status: "imported", activity_classification: "needs_review",
+          activity_summary: activity.merge("classification" => "needs_review", "reason" => "campaign_assignment"),
+          log_started_at: sources.first.fetch(:clock).started_at, firmware_version: headers.first["firmware"])
+        return
+      end
       set_aside = @flight_import.automatically_set_aside?
       @flight_import.flights.where.not(id: @flight_import.target_flight_id).destroy_all unless set_aside
       sources.each.with_index(1) do |source, index|
@@ -89,6 +95,20 @@ module ExoFdr
       @seen_sequences&.each_value(&:close)
     end
 
+    # Keep an unmatched campaign source intact until it is imported from the intended flight.
+    # Signal reconciles matched segments after decoding their samples.
+    def campaign_review_required?(flight_ids, sources)
+      return false if @flight_import.target_flight_id || @flight_import.details.to_h["signal_flight_id"]
+      return true if Flight.where(id: flight_ids.compact).where.not(flight_operation_id: nil).exists?
+      return true if @flight_import.aircraft&.exowing?
+      return false unless @flight_import.details.to_h["sync"]
+
+      sources.any? do |source|
+        at = source.fetch(:clock).started_at
+        FdrIdentity::Resolve.new(@flight_import.device_id, at:).call.aircraft&.exowing?
+      end
+    end
+
     def attach_campaign_recording(source)
       header = source.fetch(:header)
       return unless header["flight_id"] && header["device_id"].present? && header["device_id"] == @flight_import.device_id
@@ -96,7 +116,7 @@ module ExoFdr
       flight = Flight.lock.find_by(id: header["flight_id"], status: "preparation", flight_import_id: nil)
       return unless flight&.flight_operation_id && flight.fdr_id && !flight.started_at
       user = @flight_import.user
-      return unless flight.visible_to?(user)
+      return unless Flight.editable_by(user).exists?(flight.id)
       return unless flight.owned_by?(user) || flight.flight_operation.crew_members.any? { |member|
         member.user_id == user.id && member.role.in?(%w[pilot flightOperator]) && member.active_holder?
       }

@@ -164,7 +164,7 @@ class FlightLogFlowTest < ActionDispatch::IntegrationTest
     end
     flight = @owner.flights.order(:created_at).last
     assert flight.logged?
-    assert_match(/\AFLT-2025-/, flight.code)
+    assert_match(/\AP#{flight.pilot_id}-S\d+\z/, flight.code)
     assert_nil flight.aircraft
     assert_nil flight.fdr
     assert_nil flight.description

@@ -78,8 +78,10 @@ export default class extends TypedController {
     // Moving and deleting stay limited to the page; the whole list is changed through Edit.
     this.deleteTarget.disabled = count === 0 || everything
     this.clearTarget.disabled = count === 0
-    this.moveTarget.disabled = count === 0 || everything || !this.destinationTarget.value || recordings
-    this.moveTarget.title = recordings ? "Select only flights to move them into a folder." : ""
+    const campaign = selected.some((item) => item.dataset?.campaign !== undefined)
+    this.destinationTarget.disabled = campaign
+    this.moveTarget.disabled = campaign || count === 0 || everything || !this.destinationTarget.value || recordings
+    this.moveTarget.title = campaign ? "Campaign flights cannot be moved." : recordings ? "Select only flights to move them into a folder." : ""
     this.deleteTarget.title = everything ? "Deleting applies to one page at a time." : ""
     if (this.hasEditTarget) {
       this.editTarget.disabled = count === 0 || recordings

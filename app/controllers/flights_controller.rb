@@ -42,8 +42,7 @@ class FlightsController < ApplicationController
         pilot: operation.pilot || Current.user, flown_on: operation.today.clamp(operation.starts_on, operation.ends_on), environment: "sky")
     end
     load_browser(panel: "new")
-    @flight.folder = @folder if @folder&.contributable_by?(Current.user)
-    assign_campaign_folder
+    @flight.folder = @folder if !@flight.flight_operation_id && @folder&.contributable_by?(Current.user)
     load_form_options
   end
 
@@ -58,6 +57,9 @@ class FlightsController < ApplicationController
       @flight.capture_configuration!
       context = params[:return_to_browser] == "1" ? browser_return_parameters : {}
       # A preparation opens in its panel. A logged flight is a flight like any other: it comes back selected in the browser.
+      if @flight.flight_operation_id && !@flight.visible_to?(Current.user)
+        return redirect_to flight_operation_path(@flight.flight_operation, anchor: "flights"), notice: "Flight saved."
+      end
       destination = @flight.preparation? ? flight_path(@flight, **context) : flights_path(**context, selected: "flight:#{@flight.id}")
       redirect_to destination, notice: (@flight.preparation? ? "Flight prepared." : "Flight logged.")
     else
@@ -224,7 +226,8 @@ class FlightsController < ApplicationController
   end
 
   def set_flight
-    @flight = Flight.visible_to(Current.user).includes(:aircraft, :fdr, pilot: :avatar_attachment, folder: :memberships).find(params[:id])
+    scope = action_name == "show" ? Flight.visible_to(Current.user) : Flight.editable_by(Current.user)
+    @flight = scope.includes(:aircraft, :fdr, pilot: :avatar_attachment, folder: :memberships).find(params[:id])
   end
 
   def disable_caching
@@ -271,12 +274,6 @@ class FlightsController < ApplicationController
       Rails.application.credentials.dig(:cesium, :ion_token).presence
   end
 
-  def assign_campaign_folder
-    return unless @flight.flight_operation_id
-
-    @flight.folder = FlightFolder.contributable_to(Current.user).find_by(flight_operation_id: @flight.flight_operation_id)
-  end
-
   def flight_params
     attributes = params.require(:flight).permit(
       :name,
@@ -312,7 +309,7 @@ class FlightsController < ApplicationController
     @location_suggestions = Flight.visible_to(Current.user).where.not(location: [ nil, "" ])
       .distinct.order(:location).pluck(:location).map(&:strip).reject(&:blank?).uniq
     @form_folders = FlightFolder.contributable_to(Current.user).ordered
-    if @flight&.visible_to?(Current.user) && @flight.folder_id_in_database
+    if @flight && !@flight.flight_operation_id && @flight.visible_to?(Current.user) && @flight.folder_id_in_database
       @form_folders = @form_folders.or(FlightFolder.where(id: @flight.folder_id_in_database).ordered)
     end
     available_aircraft = Aircraft.active

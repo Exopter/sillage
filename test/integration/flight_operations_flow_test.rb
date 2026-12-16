@@ -203,6 +203,7 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     other = owner.flight_folders.create!(name: "Unrelated")
     assert_not @user.flights.new(flight_operation: campaign, status: "preparation", folder: other).valid?
 
+    campaign.team << owner
     sign_in_as owner
     get flights_path(folder: folder.id)
     assert_response :success
@@ -212,18 +213,19 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "campaigns create distinct private folders and default new flights to them" do
+  test "campaigns create distinct team folders and default new flights to them" do
     get flight_operations_path
     assert_select ".exds-tab[aria-current=page]", "Campaigns"
     attributes = { name: "First flights", starts_on: Date.current, ends_on: Date.tomorrow, location: "Zone", aircraft: @wing, mothership: "Carrier" }
     campaign = FlightOperation.create!(**attributes, created_by: @user)
     folder = campaign.flight_folder
-    assert_equal [ @user, "First flights", "private" ], [ folder.user, folder.name, folder.visibility ]
-    assert_equal "First flights (2)", FlightOperation.create!(**attributes, created_by: @user).flight_folder.name
+    campaign.team << @user
+    assert_equal [ nil, "First flights", "private" ], [ folder.user, folder.name, folder.visibility ]
+    assert_equal "First flights", FlightOperation.create!(**attributes, created_by: @user).flight_folder.name
     get flight_operation_path(campaign)
     assert_select "#flights .workspace-panel-header a.exds-iconbtn--outline[href=?][aria-label='Open folder'] svg", flights_path(folder: folder.id)
     get new_flight_path(intent: "prepare", flight_operation_id: campaign.id)
-    assert_select "#flight_folder_id option[selected][value=?]", folder.id.to_s
+    assert_select "#flight_folder_id option[value=?]", folder.id.to_s, count: 0
     post flights_path, params: { intent: "prepare", flight: { flight_operation_id: campaign.id, flown_on: Date.current } }
     assert_equal folder, campaign.flights.sole.folder
 
@@ -235,7 +237,7 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     campaign.update!(name: "WINTER CAMPAIGN")
     assert_equal "WINTER CAMPAIGN", folder.reload.name
     campaign.update!(name: "First flights (2)")
-    assert_equal "First flights (2) (2)", folder.reload.name
+    assert_equal "First flights (2)", folder.reload.name
     campaign.update!(name: "A" * 150)
     assert_equal "A" * 100, folder.reload.name
   end
@@ -350,7 +352,7 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
   test "an operation is prepared from the web until the flight is ready" do
     post flight_operations_path, params: { flight_operation: { name: "First flights", starts_on: "2026-12-14", ends_on: "2026-12-18", location: "Drop zone", aircraft_id: @wing.id, mothership: "Carrier", time_zone: "Europe/Paris" } }
     operation = FlightOperation.sole
-    assert_equal @user, operation.flight_folder.user
+    assert_equal [ @user ], operation.team.to_a
     assert_redirected_to flight_operation_path(operation)
     assert_equal %w[crew procedures phase_00 phase_0 wing_release], operation.gates
 
@@ -408,6 +410,7 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
 
   test "campaign and logbook share checklist milestones and cancellation" do
     campaign = create_operation
+    campaign.team << @user
     campaign.crew_members.create!(role: "pilot", name: @user.full_name)
     flight = @user.flights.create!(flight_operation: campaign, status: "preparation")
     assert_equal "planned", flight.operational_status

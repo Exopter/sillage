@@ -1,5 +1,8 @@
 <%= render "flights/signal_processing", flight: @flight %>
 <dl class="exds-browser-metadata">
+  <% if @flight.campaign_number %>
+    <div><dt>Reference</dt><dd><%= @flight.campaign_label %> · <%= @flight.code %></dd></div>
+  <% end %>
   <div><dt>Status</dt><dd><%= flight_progress_badge(@flight, :preparation) %></dd></div>
   <div><dt>Pilot</dt><dd><%= render "flights/pilot", flight: @flight %></dd></div>
   <div><dt>Date</dt><dd><%= logbook_date(@flight) %></dd></div>

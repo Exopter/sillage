@@ -436,8 +436,12 @@
               <%= form.label :tunnel_glide_ratio, "Tunnel glide ratio (optional)" %>
               <%= form.number_field :tunnel_glide_ratio, step: 0.01, min: Flight::TUNNEL_GLIDE_RATIOS.min, max: Flight::TUNNEL_GLIDE_RATIOS.max %>
             <% end %>
-            <%= render "flights/visibility_field", form: form %>
-            <%= render "flights/folder_field", form: form %>
+            <% if @flight.flight_operation %>
+              <%= link_to @flight.flight_operation.name, flight_operation_path(@flight.flight_operation) %>
+            <% else %>
+              <%= render "flights/visibility_field", form: form %>
+              <%= render "flights/folder_field", form: form %>
+            <% end %>
             <% if @flight.sky? %>
             <div class="flight-details-time-grid">
               <div><%= form.label :exit_at, t("flights.form.exit_at") %><%= form.datetime_field :exit_at, value: @flight.exit_at&.strftime("%Y-%m-%dT%H:%M:%S") %></div>

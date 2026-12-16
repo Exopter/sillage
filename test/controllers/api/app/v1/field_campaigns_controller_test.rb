@@ -109,8 +109,6 @@ class Api::App::V1::FieldCampaignsControllerTest < ActionDispatch::IntegrationTe
   test "a published pilot debrief reaches only people who can open the flight log" do
     follower = users(:member)
     @campaign.team << follower
-    @campaign.flight_folder.update!(visibility: "shared")
-    @campaign.flight_folder.members << follower
     debrief = @flight.flight_debriefs.create!(user: @pilot, uuid: SecureRandom.uuid, status: "uploaded", summary: "Observations")
     debrief.publish_entry!(@pilot)
     assert_empty FlightNotification.all
@@ -123,17 +121,17 @@ class Api::App::V1::FieldCampaignsControllerTest < ActionDispatch::IntegrationTe
     assert_empty FlightNotification.all
 
     debrief.update!(status: "published")
-    notification = FlightNotification.sole
-    assert_equal follower, notification.user
+    assert_equal [ follower.id, @operator.id ].sort, FlightNotification.pluck(:user_id).sort
+    notification = FlightNotification.find_by!(user: follower)
     assert_equal "Debrief available for #{@flight.code}.", notification.title
     assert_equal "/ops/flight/#{@flight.id}", notification.path
 
     get @path, headers: auth(follower)
     assert_equal true, response.parsed_body.fetch("flights").sole.fetch("debriefAvailable")
     get @path, headers: auth(@operator)
-    assert_equal false, response.parsed_body.fetch("flights").sole.fetch("debriefAvailable")
+    assert_equal true, response.parsed_body.fetch("flights").sole.fetch("debriefAvailable")
 
-    @campaign.flight_folder.members.delete(follower)
+    @campaign.team.delete(follower)
     assert_not FlightOperations::CampaignEvents.new(@campaign).current?(notification)
   end
 
@@ -203,11 +201,11 @@ class Api::App::V1::FieldCampaignsControllerTest < ActionDispatch::IntegrationTe
     submit(@operator, kind: "checks", changes: [ item("flight_1"), item("flight_3"), item("flight_7") ])
     assert_response :success
     assert_equal "completed", @flight.reload.operational_status
-    assert_equal [ "Completed", "Landed" ], response.parsed_body.fetch("flights").sole.values_at("operationalStatus", "status")
+    assert_equal [ "Completed", false ], response.parsed_body.fetch("flights").sole.values_at("status", "debriefSaved")
     submit(@pilot, kind: "debrief", flightId: @flight_id, summary: "Done")
     assert_response :success
     assert_equal "completed", @flight.reload.operational_status
-    assert_equal [ "Completed", "Debriefed" ], response.parsed_body.fetch("flights").sole.values_at("operationalStatus", "status")
+    assert_equal [ "Completed", true ], response.parsed_body.fetch("flights").sole.values_at("status", "debriefSaved")
   end
 
   test "a stale batch cannot overwrite checks or sign for another crew or version" do
@@ -263,6 +261,7 @@ class Api::App::V1::FieldCampaignsControllerTest < ActionDispatch::IntegrationTe
     flight = @campaign.flights.order(:id).last
     assert_equal [ @pilot, @operator, @campaign.flight_folder, "planned" ], [ flight.pilot, flight.user, flight.folder, flight.operational_status ]
     assert_not flight.folder.manageable_by?(@operator)
+    assert_empty @campaign.team
     assert flight.visible_to?(@operator)
     assert flight.visible_to?(@pilot)
     submit(@operator, kind: "prepare", revision:)

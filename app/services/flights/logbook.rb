@@ -66,8 +66,7 @@ module Flights
 
     def flight_scope
       visible = Flight.visible_to(@user)
-      scope = visible.where.not(flight_import_id: FlightImport.set_aside.select(:id))
-        .or(visible.where(flight_import_id: nil))
+      scope = visible.in_logbook
       scope = scope.merge(Flight.with_effective_visibility(@visibility)) if @visibility
       if @folder
         if @folder == "unfiled"
@@ -84,9 +83,9 @@ module Flights
       end
       if @query.present?
         scope = scope.left_joins(:aircraft, :flight_import).where(
-          "flights.name ILIKE :q OR EXISTS (SELECT 1 FROM flight_comments WHERE flight_comments.flight_id = flights.id AND flight_comments.body ILIKE :q) OR flights.code ILIKE :q OR flights.location ILIKE :q OR aircraft.registration ILIKE :q OR (flight_imports.id IN (:import_ids) AND flight_imports.source_filename ILIKE :q)", q: pattern, import_ids: FlightImport.accessible_to(@user).select(:id))
+          "flights.name ILIKE :q OR EXISTS (SELECT 1 FROM flight_comments WHERE flight_comments.flight_id = flights.id AND flight_comments.body ILIKE :q) OR flights.code ILIKE :q OR ('Flight ' || CASE WHEN flights.campaign_number < 10 THEN '0' ELSE '' END || flights.campaign_number) ILIKE :q OR flights.location ILIKE :q OR aircraft.registration ILIKE :q OR (flight_imports.id IN (:import_ids) AND flight_imports.source_filename ILIKE :q)", q: pattern, import_ids: FlightImport.accessible_to(@user).select(:id))
       end
-      scope.select("flights.id, 'flight' AS kind, COALESCE(flights.flown_on + flights.flown_at, CASE WHEN flights.flown_on IS NULL OR abs(flights.started_at::date - flights.flown_on) <= 1 THEN flights.started_at END, flights.flown_on::timestamp, flights.started_at) AS started_at, flights.created_at")
+      scope.select("flights.id, 'flight' AS kind, #{Flight::LOGBOOK_TIME} AS started_at, flights.created_at")
     end
 
     def import_scope

@@ -10,10 +10,7 @@ module RoleAccess
     "signal_radio_histories" => %w[show],
     "attachments" => %w[show]
   }.freeze
-  # Regular users prepare and log flights, and do everything on a flight they can see: its details,
-  # comments, debrief, videos, deletion and the import of its recording. Each controller scopes the
-  # flight to the ones visible to the user. Standalone recordings, Signal, hardware and selections of
-  # several flights require operations access.
+  # Personal flights allow collaboration. Campaign writes also require an operational role.
   FLIGHT_ACTIONS = {
     "flight_weathers" => %w[show edit update],
     "flights" => %w[new create edit update destroy],
@@ -44,16 +41,16 @@ module RoleAccess
   def can_follow_campaigns?
     return @can_follow_campaigns if defined?(@can_follow_campaigns)
 
-    @can_follow_campaigns = can_manage_operations? || (Current.user.present? && FlightOperation.followed_by(Current.user).exists?)
+    @can_follow_campaigns = can_manage_operations? || (Current.user.present? && FlightOperation.with_team_member(Current.user).exists?)
   end
 
   def can_access_signal?
     Current.user&.signal_access? == true
   end
 
-  # Seeing a flight is enough to work on it.
+  # Campaign membership grants read access. Operational roles control edits.
   def can_manage_flight?(flight)
-    flight.visible_to?(Current.user)
+    (!flight.flight_operation_id? || can_manage_operations?) && flight.visible_to?(Current.user)
   end
 
   def enforce_role_access

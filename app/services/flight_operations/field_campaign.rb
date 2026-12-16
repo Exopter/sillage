@@ -45,11 +45,10 @@ module FlightOperations
           available: !release && blockers.empty? && wing.releasable? && !@operation.wing_in_use? },
         phases: version.phases.select { |phase| PHASES.include?(phase["key"]) }.map { |phase| phase_payload(phase) },
         marks: marks_for(nil),
-        flights: flights.includes(:saved_debrief, :test_flight, :checklist_version).order(id: :desc).map do |flight|
-          status = flight.operational_status.humanize
-          { id: flight.id, code: flight.code, date: flight.flown_on, time: flight.flown_at&.strftime("%H:%M"),
-            status: legacy_status(flight, status), operationalStatus: status, version: @operation.checklist_for(flight).label,
-            debriefAvailable: debrief_links.include?(flight.id),
+        flights: flights.includes(:saved_debrief, :test_flight, :checklist_version).logbook_order.map do |flight|
+          { id: flight.id, code: flight.code, campaignNumber: flight.campaign_number, date: flight.flown_on, time: flight.flown_at&.strftime("%H:%M"),
+            status: flight.operational_status.humanize, version: @operation.checklist_for(flight).label,
+            debriefSaved: !!flight.debrief_saved?, debriefAvailable: debrief_links.include?(flight.id),
             marks: marks_for(flight) }
         end
       )
@@ -292,13 +291,6 @@ module FlightOperations
       [ riff, wave, fmt, data ] == [ "RIFF", "WAVE", "fmt ", "data" ] && size == audio.size - 8 &&
         length == 16 && codec == 1 && channels == 1 && rate.in?([ 16_000, 24_000, 44_100, 48_000 ]) &&
         bytes == rate * 2 && align == 2 && bits == 16 && payload == audio.size - 44 && payload.positive? && payload.even?
-    end
-
-    # Installed v1 clients use these values to enable the debrief action.
-    def legacy_status(flight, status)
-      return status unless status == "Completed"
-
-      flight.debrief_saved? ? "Debriefed" : "Landed"
     end
 
     def debrief!(params, uuid: SecureRandom.uuid, flight: nil)

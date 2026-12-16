@@ -6,7 +6,7 @@ class FlightOperationsController < ApplicationController
 
   def index
     @operations = FlightOperation.visible_to(Current.user).includes(:aircraft, :test_flights, :crew_members, :checks, :procedure_approvals, team: :avatar_attachment).ordered
-    @linked_counts = Flight.visible_to(Current.user).or(Flight.where(flight_operation_id: FlightOperation.followed_by(Current.user).select(:id))).where.not(flight_operation_id: nil).where.missing(:test_flight).group(:flight_operation_id).count
+    @linked_counts = Flight.where(flight_operation_id: FlightOperation.visible_to(Current.user).select(:id)).where.missing(:test_flight).group(:flight_operation_id).count
   end
 
   def new
@@ -23,6 +23,7 @@ class FlightOperationsController < ApplicationController
 
   def create
     @operation = FlightOperation.new(operation_params.merge(created_by: Current.user))
+    @operation.team << Current.user
     if @operation.save
       redirect_to flight_operation_path(@operation), notice: "Campaign created. Assign the crew to start the checklists."
     else
@@ -48,7 +49,7 @@ class FlightOperationsController < ApplicationController
       flight.save!
       flight.capture_configuration!
     end
-    redirect_to flight_operation_path(@operation, anchor: "flights"), status: :see_other, notice: "#{flight.code} prepared."
+    redirect_to flight_operation_path(@operation, anchor: "flights"), status: :see_other, notice: "#{flight.campaign_label} prepared."
   rescue ActiveRecord::RecordInvalid => error
     message = error.record.errors.full_messages.to_sentence
     respond_to do |format|
@@ -61,6 +62,7 @@ class FlightOperationsController < ApplicationController
   end
 
   def checklist
+    return head :not_found if @operation.tunnel?
     @flight = @operation.flights_followed_by(Current.user).find(params[:flight_id])
     no_store
   end
@@ -195,6 +197,7 @@ class FlightOperationsController < ApplicationController
   end
 
   def reopen
+    return head :forbidden if @operation.tunnel?
     @operation.record { @operation.closed_at = nil }
     redirect_to_operation
   end

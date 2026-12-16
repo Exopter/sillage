@@ -79,14 +79,13 @@ module FlightBrowserHelper
   def browser_detail(entry)
     return entry.failed? ? entry.error_message : entry.import_type.upcase if entry.is_a?(FlightImport)
     return "Needs review" if entry.flight_import&.needs_activity_review?
-    return if entry.display_description
+    return if entry.display_description || entry.campaign_number
 
     entry.description&.match?(Flight::GENERATED_DESCRIPTION) ? "FlySight recording" : "No description"
   end
 
-  # "club" reads as the Flight Club everywhere it is shown.
   def visibility_label(value)
-    value == "club" ? "Flight Club" : value.to_s.capitalize
+    value.to_s.capitalize
   end
 
   def browser_visibility(entry)

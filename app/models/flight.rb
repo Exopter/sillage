@@ -28,6 +28,7 @@ class Flight < ApplicationRecord
   belongs_to :flight_operation, optional: true
   belongs_to :checklist_version, optional: true
 
+  before_save :assign_campaign_number, if: :will_save_change_to_flight_operation_id?
   before_save :pin_campaign_checklist, if: :will_save_change_to_flight_operation_id?
   belongs_to :fdr, class_name: "Assembly", optional: true
 
@@ -49,19 +50,19 @@ class Flight < ApplicationRecord
   has_one_attached :video_upload
   has_one_attached :video
 
-  before_validation :assign_code
   before_validation :assign_default_pilot, on: :create
   before_validation :apply_operation
+  before_validation :assign_personal_code
   validate :validate_operation
   before_validation :assign_tunnel_location
   before_validation :deduce_fdr_from_aircraft
-  after_save :return_wing_after_flight, if: :flight_operation_id?
+  after_save :return_wing_after_flight, if: -> { flight_operation_id && sky? }
   after_save :record_campaign_schedule_change, if: -> { flight_operation_id && campaign_event_actor }
   after_create :create_initial_comment
   validates :initial_comment, length: { maximum: FlightComment::MAX_LENGTH }, allow_blank: true
   validate :validate_initial_comment_images, if: :new_record?
 
-  validates :code, presence: true
+  validates :code, presence: true, unless: :flight_operation_id?
   validates :flown_on, presence: true, if: -> { logged? || validation_context == :logbook }
   validates :location, presence: true, if: -> { sky? && (logged? || validation_context == :logbook) }
   validates :environment, inclusion: { in: ENVIRONMENTS }
@@ -69,7 +70,7 @@ class Flight < ApplicationRecord
   validate :fdr_must_be_recorder
   validate :pilot_must_be_available, if: -> { new_record? || will_save_change_to_pilot_id? }
   validate :log_time_must_be_valid
-  validates :code, uniqueness: true
+  validates :code, uniqueness: true, allow_nil: true
   validates :status, inclusion: { in: RECORDING_STATUSES }
   validate :preserve_cancellation, if: :will_save_change_to_status?
   validates :visibility, inclusion: { in: VISIBILITIES }
@@ -84,16 +85,24 @@ class Flight < ApplicationRecord
 
   validate :folder_must_accept_contributor, if: -> { new_record? || will_save_change_to_folder_id? || will_save_change_to_user_id? }
 
+  scope :in_logbook, -> {
+    where.not(flight_operation_id: nil).or(where(flight_import_id: nil)).or(where.not(flight_import_id: FlightImport.set_aside.select(:id)))
+  }
+  LOGBOOK_TIME = "COALESCE(flights.flown_on + flights.flown_at, CASE WHEN flights.flown_on IS NULL OR abs(flights.started_at::date - flights.flown_on) <= 1 THEN flights.started_at END, flights.flown_on::timestamp, flights.started_at)".freeze
+  scope :logbook_order, -> { order(Arel.sql("#{LOGBOOK_TIME} DESC NULLS LAST"), created_at: :desc, id: :desc) }
   scope :recent, -> { order(started_at: :desc, created_at: :desc) }
   scope :visible_to, ->(user) {
     next none unless user
 
-    scope = where(user_id: user.id).or(where(folder_id: FlightFolder.visible_to(user).select(:id)))
+    scope = where(user_id: user.id, flight_operation_id: nil).or(where(folder_id: FlightFolder.visible_to(user).select(:id)))
     user.sees_public_flights? ? scope.or(where(folder_id: nil, visibility: "team")) : scope
   }
+  scope :editable_by, ->(user) {
+    user&.operations_access? ? visible_to(user) : visible_to(user).where(flight_operation_id: nil)
+  }
   scope :with_effective_visibility, ->(value) {
-    value == "private" ? where(folder_id: nil, visibility: "private").or(where(folder_id: FlightFolder.where(visibility: "private").select(:id))) :
-      value == "shared" ? where(folder_id: FlightFolder.where(visibility: %w[shared club]).select(:id)) :
+    value == "private" ? where(folder_id: nil, visibility: "private").or(where(folder_id: FlightFolder.personal.where(visibility: "private").select(:id))) :
+      value == "shared" ? where(folder_id: FlightFolder.where(visibility: "shared").or(FlightFolder.where.not(flight_operation_id: nil)).select(:id)) :
       where(folder_id: nil, visibility: "team").or(where(folder_id: FlightFolder.where(visibility: "public").select(:id)))
   }
 
@@ -141,11 +150,19 @@ class Flight < ApplicationRecord
     user.present? && user_id == user.id
   end
 
+  def campaign_label
+    campaign_number ? format("Flight %02d", campaign_number) : code
+  end
+
   def visible_to?(user)
+    return folder&.visible_to?(user) if flight_operation_id?
+
     user.present? && (owned_by?(user) || (folder ? folder.visible_to?(user) : visibility == "team" && user.sees_public_flights?))
   end
 
   def effective_visibility
+    return "shared" if flight_operation_id?
+
     folder&.visibility || (visibility == "team" ? "public" : "private")
   end
 
@@ -176,9 +193,9 @@ class Flight < ApplicationRecord
     description.presence unless description.in?(PLACEHOLDER_DESCRIPTIONS) || description&.match?(GENERATED_DESCRIPTION)
   end
 
-  # What the flight is called next to its date and time. The code is a platform-wide
-  # sequence: it stays a stable reference but says nothing about the flight.
   def title
+    return [ campaign_label, display_description ].compact.join(" · ") if campaign_number
+
     display_description || location.presence || (tunnel? ? "Tunnel flight" : "Flight")
   end
 
@@ -360,7 +377,10 @@ class Flight < ApplicationRecord
   def apply_operation
     return unless flight_operation
 
-    self.folder = flight_operation.flight_folder if new_record? && folder_id.nil?
+    if will_save_change_to_flight_operation_id? && (folder_id.nil? || !will_save_change_to_folder_id?)
+      self.folder = flight_operation.flight_folder
+    end
+    errors.add(:folder, "is fixed by the campaign") unless folder_id == flight_operation.flight_folder&.id
     self.aircraft = flight_operation.aircraft
     # The campaign can move: a saved flight keeps its own location.
     linked = persisted? && !will_save_change_to_flight_operation_id?
@@ -376,6 +396,7 @@ class Flight < ApplicationRecord
       errors.add(:flight_operation, "cannot be changed once linked")
     end
     if flight_operation
+      errors.add(:environment, "must match the campaign") unless environment == flight_operation.environment
       if new_record? || will_save_change_to_flight_operation_id?
         errors.add(:flight_operation, "is closed") if flight_operation.closed?
         unless Aircraft.active.with_exowing.exists?(flight_operation.aircraft_id)
@@ -419,24 +440,30 @@ class Flight < ApplicationRecord
 
   def folder_must_accept_contributor
     return if folder_id.nil?
-    # Campaign creation can file a new flight without granting general folder access.
-    return if new_record? && flight_operation_id && folder_id == flight_operation&.flight_folder&.id
+    # Campaign assignment controls the folder independently of personal contribution rights.
+    return if flight_operation_id && folder_id == flight_operation&.flight_folder&.id
 
     errors.add(:folder, "must allow the person moving the flight to contribute") unless folder&.contributable_by?(folder_assignment_user || user)
   end
 
-  def assign_code
-    if code.present?
-      if will_save_change_to_code? && (match = /\AFLT-(\d{4})-(\d+)\z/.match(code))
-        IdentifierSequence.reserve_through!("flight_code/#{match[1]}", match[2])
-      end
-      return
-    end
-    return unless new_record?
+  def assign_campaign_number
+    return unless flight_operation_id
 
-    year = (flown_on || started_at || Time.current).year
-    next_sequence = IdentifierSequence.next_value!("flight_code/#{year}")
-    self.code = format("FLT-%04d-%03d", year, next_sequence)
+    self.campaign_number = IdentifierSequence.next_value!("campaign_flight/#{flight_operation_id}")
+    self.code = flight_operation.flight_reference(campaign_number)
+  end
+
+  def assign_personal_code
+    return if flight_operation_id || !pilot_id || !environment.in?(ENVIRONMENTS)
+    return if new_record? && code.present? && !@personal_scope
+    return unless new_record? || will_save_change_to_pilot_id? || will_save_change_to_environment?
+
+    scope = "personal_flight/#{pilot_id}/#{environment}"
+    return if scope == @personal_scope && code.present?
+
+    number = IdentifierSequence.next_value!(scope)
+    self.code = format("P%d-%s%02d", pilot_id, tunnel? ? "T" : "S", number)
+    @personal_scope = scope
   end
 
   def video_upload_must_be_video

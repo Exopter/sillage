@@ -26,7 +26,7 @@ class FlightProgress
   def status
     return "cancelled" if @flight.cancelled?
     return self.class.for_test_flight(@flight.test_flight) if @flight.test_flight
-    return standalone_status unless @flight.flight_operation_id
+    return standalone_status if !@flight.flight_operation_id || @flight.tunnel?
 
     # A recording can start and stop on the ground. Only flight checks establish these milestones.
     return "completed" if signed?("flight_7")

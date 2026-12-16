@@ -42,4 +42,12 @@ class FlightCommentsHelperTest < ActionView::TestCase
 
     assert_equal 1, fragment.css("li.is-actions").size
   end
+
+  test "joins a repeated label into its first group and keeps the actions last" do
+    html = debrief_summary("Flight:\n- Warm layers worked\nActions:\n- Shorten the brakes\nOpening:\n- Drogue out\nflight:\n- Flares more powerful")
+    fragment = Nokogiri::HTML5.fragment(html)
+
+    assert_equal %w[Flight Opening Actions], fragment.css("ul.flight-debrief-summary > li > strong").map(&:text)
+    assert_equal [ "Warm layers worked", "Flares more powerful" ], fragment.css("ul.flight-debrief-summary > li:first-child .flight-debrief-notes > li").map(&:text)
+  end
 end
