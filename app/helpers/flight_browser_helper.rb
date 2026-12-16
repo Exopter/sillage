@@ -11,6 +11,8 @@ module FlightBrowserHelper
 
   # Pilots offered when the pilot is changed in place: active users plus the current pilot.
   def flight_pilot_options(flight)
+    return (flight.flight_operation.pilots + [ flight.pilot ]).uniq if flight.flight_operation
+
     @flight_pilot_options ||= User.available_as_pilot.order(:first_name, :last_name, :email_address).to_a
     @flight_pilot_options.include?(flight.pilot) ? @flight_pilot_options : [ flight.pilot, *@flight_pilot_options ]
   end

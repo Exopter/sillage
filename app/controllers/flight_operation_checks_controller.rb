@@ -21,7 +21,7 @@ class FlightOperationChecksController < ApplicationController
       phase = @operation.checklist.phase(list)
       item = phase["items"].find { |entry| entry["id"] == params.require(:item_key) }
       raise ActiveRecord::RecordNotFound unless item
-      return head :forbidden if @operation.closed? || !@operation.owns_item?(item, Current.user)
+      return head :forbidden if @operation.closed? || !@operation.owns_item?(item, Current.user, flight: @flight)
 
       note = params[:note].to_s.strip.presence
       return back(alert: "Notes must be 1,000 characters or fewer.") if note && note.length > 1_000

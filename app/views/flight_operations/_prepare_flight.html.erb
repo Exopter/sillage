@@ -1,4 +1,4 @@
-<% pilot = operation.pilot || Current.user %>
+<% pilots = operation.pilots %>
 <dialog id="prepare-flight" class="workspace-dialog" aria-labelledby="prepare-flight-title">
   <div class="workspace-dialog-head">
     <h3 id="prepare-flight-title">Prepare new flight</h3>
@@ -7,18 +7,33 @@
   <div class="workspace-dialog-section">
     <div id="prepare-flight-errors" role="alert"></div>
     <%= form_with scope: :flight, url: prepare_flight_operation_path(operation), class: "workspace-form", data: { controller: "flight-operation" } do |form| %>
-      <p class="workspace-muted"><%= operation.name %> · <%= operation.aircraft.display_name %></p>
-      <div class="workspace-form-grid">
-        <label><span>Pilot</span><%= text_field_tag nil, pilot.full_name || pilot.email_address, disabled: true %></label>
-        <label><span>Location</span><%= text_field_tag nil, operation.location, disabled: true %></label>
-        <label><span data-date-label>Date (optional)</span><%= form.date_field :flown_on, data: { optional: true }, min: operation.starts_on, max: operation.ends_on, value: operation.today.clamp(operation.starts_on, operation.ends_on), autofocus: true %></label>
-        <label><span>Time · <%= operation.time_zone %> (optional)</span><%= form.time_field :flown_at %></label>
-        <label class="is-wide"><span>Description (optional)</span><%= form.text_field :description %></label>
-        <label class="is-wide"><span>Comment (optional)</span><%= form.text_area :initial_comment, rows: 3, maxlength: FlightComment::MAX_LENGTH %></label>
+      <p class="workspace-muted"><%= operation.name %> · <%= operation.location %> · <%= operation.aircraft.display_name %></p>
+      <div id="flight-pilots" role="radiogroup" aria-label="Pilot" aria-required="true">
+        <div class="workspace-panel-header">
+          <strong>Pilot *</strong>
+          <button type="button" class="exds-btn exds-btn--secondary exds-btn--sm" aria-controls="crew-editor" data-action="operation-live#openDialog">Campaign pilots</button>
+        </div>
+        <% if pilots.empty? %><p class="workspace-muted">Assign a qualified pilot to this campaign first.</p><% end %>
+        <% pilots.each do |pilot| %>
+          <label class="workspace-radio-choice exds-browser-member">
+            <%= person_avatar(person_for(pilot), labelled: false) %>
+            <span class="exds-browser-member-email"><%= pilot.full_name %></span>
+            <%= form.radio_button :pilot_id, pilot.id, checked: pilots.one?, required: true %>
+          </label>
+        <% end %>
       </div>
+      <div class="workspace-form-grid">
+        <label><span>Date *</span><%= form.date_field :flown_on, required: true, min: operation.starts_on, max: operation.ends_on, value: operation.today.clamp(operation.starts_on, operation.ends_on) %></label>
+        <label><span>Planned time · <%= operation.time_zone %> *</span><%= form.time_field :flown_at, required: true %></label>
+      </div>
+      <details>
+        <summary>Description and comment (optional)</summary>
+        <label><span>Description</span><%= form.text_field :description %></label>
+        <label><span>Comment</span><%= form.text_area :initial_comment, rows: 3, maxlength: FlightComment::MAX_LENGTH %></label>
+      </details>
       <div class="operations-form-actions">
         <button type="button" class="button-secondary exds-btn exds-btn--secondary" data-action="operation-live#closeDialog">Cancel</button>
-        <%= form.submit "Prepare flight", class: "button-primary exds-btn exds-btn--primary" %>
+        <%= form.submit "Prepare flight", disabled: pilots.empty?, class: "button-primary exds-btn exds-btn--primary" %>
       </div>
     <% end %>
   </div>

@@ -39,7 +39,7 @@ class FlightsController < ApplicationController
     if can_manage_operations? && params[:flight_operation_id].present?
       operation = FlightOperation.open.find(params[:flight_operation_id])
       @flight.assign_attributes(flight_operation: operation, aircraft: operation.aircraft, location: operation.location,
-        pilot: operation.pilot || Current.user, flown_on: operation.today.clamp(operation.starts_on, operation.ends_on), environment: "sky")
+        pilot: operation.pilot, flown_on: operation.today.clamp(operation.starts_on, operation.ends_on), environment: operation.environment)
     end
     load_browser(panel: "new")
     @flight.folder = @folder if !@flight.flight_operation_id && @folder&.contributable_by?(Current.user)
@@ -320,7 +320,7 @@ class FlightsController < ApplicationController
     @operations = if can_manage_operations?
       available = FlightOperation.open.where(aircraft_id: Aircraft.active.with_exowing.select(:id))
       available = available.or(FlightOperation.where(id: @flight.flight_operation_id)) if @flight&.flight_operation_id
-      available.includes(:aircraft, crew_members: :user).ordered
+      available.includes(:aircraft, crew_members: { user: :active_certifications }).ordered
     else
       FlightOperation.none
     end

@@ -22,6 +22,12 @@ module AuthenticationTestHelper
 end
 
 module EmbeddedControllerTestHelper
+  def assign_campaign_pilot(campaign, user = users(:julien))
+    user.update!(first_name: "Test", last_name: "Pilot") if user.full_name.blank?
+    user.user_certifications.create!(code: "test_pilot", granted_by: users(:julien)) unless user.active_certifications.exists?(code: "test_pilot")
+    campaign.crew_members.create!(role: "pilot", name: user.full_name)
+  end
+
   def campaign_aircraft
     aircraft(:exowing).tap { |item| item.update!(aircraft_type: "Exowing") }
   end

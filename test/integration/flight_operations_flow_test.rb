@@ -18,8 +18,8 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     campaign.crew_members.create!(role: "pilot", name: @user.full_name)
     post approve_flight_operation_path(campaign), params: { document: "Check-list", version_id: old.id }
     assert campaign.reload.approval_of("Check-list")
-    past = @user.flights.create!(flight_operation: campaign, status: "completed", flown_on: Date.current)
-    prepared = @user.flights.create!(flight_operation: campaign, status: "preparation")
+    past = @user.flights.create!(flight_operation: campaign, status: "completed", flown_on: Date.current, flown_at: "09:30")
+    prepared = @user.flights.create!(flight_operation: campaign, status: "preparation", flown_on: Date.current, flown_at: "10:30")
     checks = [ nil, prepared, past ].map do |flight|
       list = flight ? "flight_1" : "phase_00"
       campaign.checks.create!(flight:, list:, item_key: old.phase(list)["items"].first["id"], day: (Date.current if flight),
@@ -72,13 +72,14 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     assert_match /checklist changed/, flash[:alert]
     post approve_flight_operation_path(campaign), params: { document: "Check-list", version_id: latest.id }
     assert_equal @user, campaign.reload.approval_of("Check-list").recorded_by
-    assert_equal latest, @user.flights.create!(flight_operation: campaign, status: "preparation").checklist_version
+    assert_equal latest, @user.flights.create!(flight_operation: campaign, status: "preparation", flown_on: Date.current, flown_at: "10:30").checklist_version
   end
 
   test "checklist update refuses closed campaigns and live or undebriefed flights" do
     closed, live, active = Array.new(3) { create_operation }
     closed.update!(closed_at: Time.current)
-    @user.flights.create!(flight_operation: live, status: "live", started_at: Time.current)
+    assign_campaign_pilot(live, @user)
+    @user.flights.create!(flight_operation: live, flown_on: Date.current, flown_at: "08:00", status: "live", started_at: Time.current)
     create_flight(active)
     latest = ChecklistVersion.create!(phases: ChecklistVersion.baseline.phases, published_at: Time.current, version_label: "V1.0")
     sign_in_as_admin users(:julien)
@@ -116,7 +117,7 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     assert_select "h3", "Conditions initiales"
     assert_select ".flight-operation-block dl dt", count: 115
     assert_select ".flight-operation-emergency", count: 0
-    flight = @user.flights.create!(flight_operation: campaign, status: "preparation")
+    flight = @user.flights.create!(flight_operation: campaign, status: "preparation", flown_on: Date.current, flown_at: "10:30")
     get checklist_flight_operation_path(campaign, flight_id: flight.id)
     assert_select "details.flight-operation-section", count: 4
     assert_select "#flight_2 .section-eyebrow", count: 2
@@ -154,6 +155,29 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     assert_equal moved, ChecklistVersion.drafts.sole.phase("flight_1")["items"][1]["id"]
   end
 
+  test "Ops and Flights require a scheduled flight with one selected campaign pilot" do
+    campaign = create_operation
+    path = prepare_flight_operation_path(campaign)
+    schedule = { flown_on: Date.current, flown_at: "13:45" }
+    assert_no_difference("Flight.count") { post path, params: { flight: schedule } }
+    second = users(:julien)
+    assign_campaign_pilot(campaign, second)
+    patch crew_flight_operation_path(campaign), params: { crew: { pilot: [ @user.full_name, second.full_name, "" ] } }
+    get flight_operation_path(campaign)
+    assert_select "#prepare-flight input[type=radio][required]:not([checked])", count: 2
+    assert_select "#prepare-flight input[type=time][required]"
+    assert_no_difference "Flight.count" do
+      post path, params: { flight: schedule }
+      post path, params: { flight: schedule.merge(pilot_id: users(:member).id) }
+      post path, params: { flight: schedule.merge(pilot_id: second.id, flown_on: "") }
+      post flights_path, params: { flight: schedule.merge(flight_operation_id: campaign.id, pilot_id: second.id, flown_at: "") }
+    end
+    post path, params: { flight: schedule.merge(pilot_id: second.id) }
+    assert_equal second, campaign.flights.sole.pilot
+    post flights_path, params: { intent: "prepare", flight: schedule.merge(flight_operation_id: campaign.id, pilot_id: @user.id) }
+    assert_equal [ second.id, @user.id ], campaign.flights.order(:id).pluck(:pilot_id)
+  end
+
   test "prepare a flight inside the campaign and keep invalid input in the dialog" do
     campaign = FlightOperation.create!(name: "Flight preparation", starts_on: Date.current, ends_on: Date.tomorrow,
       location: "Zone", aircraft: @wing, mothership: "Carrier", created_by: @user)
@@ -166,6 +190,7 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
       assert_response :unprocessable_entity
       assert_select "turbo-stream[target=prepare-flight-errors]"
     end
+    assign_campaign_pilot(campaign, @user)
     post path, params: { flight: { flown_on: Date.current, flown_at: "11:23", description: "Survey", status: "live", location: "Other" } }
     assert_redirected_to flight_operation_path(campaign, anchor: "flights")
     flight = campaign.flights.sole
@@ -192,9 +217,10 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     campaign = FlightOperation.create!(name: "Private campaign", starts_on: Date.current, ends_on: Date.tomorrow,
       location: "Zone", aircraft: @wing, mothership: "Carrier", created_by: owner)
     folder = campaign.flight_folder
-    post prepare_flight_operation_path(campaign), params: { flight: { description: "From Ops" } }
+    assign_campaign_pilot(campaign, owner)
+    post prepare_flight_operation_path(campaign), params: { flight: { flown_on: Date.current, flown_at: "10:00", description: "From Ops" } }
     assert_redirected_to flight_operation_path(campaign, anchor: "flights")
-    post flights_path, params: { intent: "prepare", flight: { flight_operation_id: campaign.id, folder_id: "" } }
+    post flights_path, params: { intent: "prepare", flight: { flight_operation_id: campaign.id, folder_id: "", flown_on: Date.current, flown_at: "11:00" } }
     assert_response :redirect
     assert_equal 2, campaign.flights.count
     assert_not folder.manageable_by?(@user)
@@ -226,7 +252,8 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     assert_select "#flights .workspace-panel-header a.exds-iconbtn--outline[href=?][aria-label='Open folder'] svg", flights_path(folder: folder.id)
     get new_flight_path(intent: "prepare", flight_operation_id: campaign.id)
     assert_select "#flight_folder_id option[value=?]", folder.id.to_s, count: 0
-    post flights_path, params: { intent: "prepare", flight: { flight_operation_id: campaign.id, flown_on: Date.current } }
+    assign_campaign_pilot(campaign, @user)
+    post flights_path, params: { intent: "prepare", flight: { flight_operation_id: campaign.id, flown_on: Date.current, flown_at: "11:00" } }
     assert_equal folder, campaign.flights.sole.folder
 
     patch flight_operation_path(campaign), params: { flight_operation: { name: "Winter campaign" } }
@@ -387,7 +414,7 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
 
     operation = FlightOperation.find(operation.id)
     assert_empty operation.gates
-    prepared = @user.flights.create!(flight_operation: operation, status: "preparation")
+    prepared = @user.flights.create!(flight_operation: operation, status: "preparation", flown_on: Date.current, flown_at: "10:30")
     operation.checklist.phase("flight_1")["items"].each do |item|
       operation.checks.create!(flight: prepared, list: "flight_1", item_key: item["id"], day: Date.current,
         recorded_by: @user, signer_name: @user.full_name, signed_at: Time.current)
@@ -412,7 +439,7 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     campaign = create_operation
     campaign.team << @user
     campaign.crew_members.create!(role: "pilot", name: @user.full_name)
-    flight = @user.flights.create!(flight_operation: campaign, status: "preparation")
+    flight = @user.flights.create!(flight_operation: campaign, status: "preparation", flown_on: Date.current, flown_at: "10:30")
     assert_equal "planned", flight.operational_status
     get preview_flights_path(id: flight.id)
     assert_select "a", text: "Mark as completed", count: 0
@@ -461,7 +488,7 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     assert_equal "completed", flight.reload.operational_status
     assert_not campaign.reload.checklist_update_blocked?
 
-    other = @user.flights.create!(flight_operation: campaign, status: "preparation")
+    other = @user.flights.create!(flight_operation: campaign, status: "preparation", flown_on: Date.current, flown_at: "10:30")
     patch flight_path(other), params: { flight: { status: "cancelled" }, return_to_campaign: "1" }
     assert_redirected_to flight_operation_path(campaign, anchor: "flights")
     assert_equal "cancelled", other.reload.operational_status
@@ -668,7 +695,7 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     operation = create_operation
     assert_not operation.update(aircraft: aircraft(:pilatus))
     assert_not operation.reload.update(mothership: "")
-    assert_not @user.flights.new(aircraft: @wing, status: "preparation").valid?
+    assert_not @user.flights.new(aircraft: @wing, status: "preparation", flown_on: Date.current, flown_at: "10:30").valid?
     get new_flight_path(intent: "prepare", flight_operation_id: operation.id)
     assert_select "select[name='flight[flight_operation_id]'] option[selected][value=?]", operation.id
     assert_select "#flight_flight_operation_id option[selected][data-first='2026-12-14'][data-last='2026-12-18'][data-default-date='2026-12-14']"
@@ -676,7 +703,8 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     assert_select "#flight_flown_on[min='2026-12-14'][max='2026-12-18']"
     assert_not @user.flights.new(flight_operation: operation, status: "preparation", flown_at: "12:30").valid?
     assert_not @user.flights.new(flight_operation: operation, status: "preparation", flown_on: "invalid").valid?
-    post flights_path, params: { intent: "prepare", flight: { flight_operation_id: operation.id, aircraft_id: aircraft(:pilatus).id, location: "Elsewhere", flown_on: "2026-12-15" } }
+    assign_campaign_pilot(operation, @user)
+    post flights_path, params: { intent: "prepare", flight: { flight_operation_id: operation.id, flown_at: "12:00", aircraft_id: aircraft(:pilatus).id, location: "Elsewhere", flown_on: "2026-12-15" } }
     flight = operation.reload.flights.sole
     get flight_operations_path
     assert_select ".flight-operation-card-foot", /1 flight/
@@ -692,7 +720,7 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     assert_not flight.reload.update(flight_operation: nil, aircraft: nil)
     assert_not operation.update(ends_on: "2026-12-14")
     operation.reload.update!(closed_at: Time.current)
-    assert_not @user.flights.new(flight_operation: operation, status: "preparation").valid?
+    assert_not @user.flights.new(flight_operation: operation, status: "preparation", flown_on: Date.current, flown_at: "10:30").valid?
   end
 
   test "the crew editor explains why a certified account without a name is missing" do
@@ -710,7 +738,8 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
 
   test "a campaign with flights can move and change time zone but keeps its wing" do
     campaign = create_operation
-    flown = @user.flights.create!(flight_operation: campaign, status: "completed", started_at: Time.current)
+    assign_campaign_pilot(campaign, @user)
+    flown = @user.flights.create!(flight_operation: campaign, status: "completed", flown_on: Date.current, flown_at: "08:00", started_at: Time.current)
     planned = @user.flights.create!(flight_operation: campaign, status: "preparation", flown_on: "2026-12-15", flown_at: "10:30")
     started_at = flown.started_at
     get edit_flight_operation_path(campaign)
@@ -727,7 +756,7 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     assert_equal "10:30", planned.flown_at.strftime("%H:%M")
     flown.reload.update!(description: "Edited after the move")
     assert_equal [ "Drop zone", started_at ], [ flown.reload.location, flown.started_at ]
-    assert_equal "Elsewhere", @user.flights.create!(flight_operation: campaign, status: "preparation").location
+    assert_equal "Elsewhere", @user.flights.create!(flight_operation: campaign, status: "preparation", flown_on: Date.current, flown_at: "10:30").location
 
     patch flight_operation_path(campaign), params: { flight_operation: { aircraft_id: aircraft(:pilatus).id } }
     assert_response :unprocessable_entity
@@ -854,7 +883,9 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
   test "the Park to Debrief cycle and supervised confirmations belong to one flight" do
     operation = create_operation
     assert_equal [ "Park", "Debrief" ], operation.checklist.flight_phases.values_at(0, -1).pluck("name")
-    flights = Array.new(2) { @user.flights.create!(flight_operation: operation, status: "preparation") }
+    temporary = assign_campaign_pilot(operation, @user)
+    flights = Array.new(2) { @user.flights.create!(flight_operation: operation, status: "preparation", flown_on: Date.current, flown_at: "10:30") }
+    temporary.destroy!
     values = { flight_id: flights.first.id, list: "flight_1", item_key: "park.mothership", note: "Carrier" }
     path = flight_operation_checks_path(operation)
     post path, params: values

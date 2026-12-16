@@ -82,7 +82,7 @@ module FlightOperations
     end
 
     def approval
-      return unless soon? && gates.include?("procedures") && (pilot = signers.assoc("pilot")&.last)
+      return unless soon? && gates.include?("procedures") && (pilot = signers.find { |role, user| role == "pilot" && user.id == next_flight&.pilot_id }&.last)
 
       recent_change = FlightNotification.where(flight_operation: @operation, user: pilot)
         .where(expires_at: @now..).exists?([ "event @> ?", { kind: "checklist", version: @operation.checklist_version_id }.to_json ])
@@ -163,9 +163,10 @@ module FlightOperations
 
     # Choose one current reminder. Later stages supersede earlier ones, including after a flight.
     def debrief_reminder
-      pilot = signers.assoc("pilot")&.last
-      return unless pilot
+      signers.filter_map { |role, user| reminder_for(user) if role == "pilot" }
+    end
 
+    def reminder_for(pilot)
       pending = flights.filter_map do |flight|
         next unless flight.pilot_id == pilot.id && !flight.cancelled? && all_signed?(flight, "flight_7")
 

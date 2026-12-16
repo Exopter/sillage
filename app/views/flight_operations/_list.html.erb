@@ -3,7 +3,8 @@
 <% checklist = operation.checklist_for(flight) %>
 <% phase = checklist.phase(list) %>
 <% items = phase["items"] %>
-<% crew = operation.crew_names %>
+<% crew = operation.crew_names
+   crew["pilot"] = flight.display_pilot if flight %>
 <% multiple_operators = operation.crew_members.count { |member| member.role == "flightOperator" } > 1 %>
 <% checks = operation.checks_for(list, day, flight:, include_skipped: true) %>
 <% done = items.count { |item| (check = checks[item["id"]]) && check.skipped_reason.blank? } %>
@@ -56,7 +57,7 @@
           <span class="flight-operation-signature">
             <% if own_signature %><%= people_stack([ signer ]) %> <%= operation_time(operation, check.signed_at) %><% else %><%= person_tag(signer, operation_signature(operation, check.signer_name, check.signed_at)) %><% end %>
           </span>
-        <% elsif editable && operation.owns_item?(item, Current.user) && (!supervised || suggestion.present?) %>
+        <% elsif editable && operation.owns_item?(item, Current.user, flight:) && (!supervised || suggestion.present?) %>
           <%= form_with url: flight_operation_checks_path(operation), class: "flight-operation-sign" do |form| %>
             <%= form.hidden_field :version_id, value: checklist.id, id: nil %>
             <%= form.hidden_field :flight_id, value: flight.id, id: nil if flight %>
@@ -69,7 +70,7 @@
           <% end %>
         <% else %>
           <% reason = if !editable then "Read only"
-             elsif operation.owns_item?(item, Current.user) then "Waiting for source data"
+             elsif operation.owns_item?(item, Current.user, flight:) then "Waiting for source data"
              else "Reserved for #{metadata}" end %>
           <span class="flight-operation-tick is-locked" role="img" aria-label="<%= reason %>" title="<%= reason %>"></span><span class="flight-operation-heading"><strong><%= item["title"] %></strong><small><%= checklist_detail(item) %></small><small><%= metadata %></small>
             <% if supervised %><span class="flight-operation-note"><%= suggestion.presence || "Waiting for source data" %></span><% end %></span>

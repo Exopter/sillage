@@ -14,12 +14,16 @@ class CampaignTeamFlowTest < ActionDispatch::IntegrationTest
       created_by: @operator, checklist_version: version }
     @campaign = FlightOperation.create!(name: "Followed", **values)
     @other = FlightOperation.create!(name: "Unrelated", **values)
-    @flight = @operator.flights.create!(flight_operation: @campaign, status: "preparation", description: "Private note")
+    assignment = assign_campaign_pilot(@campaign, @operator)
+    @flight = @operator.flights.create!(flown_on: Date.current, flown_at: "10:00", flight_operation: @campaign, status: "preparation", description: "Private note")
+    assignment.destroy!
+    @campaign.reload
   end
 
   test "the campaign number is separate from the editable description" do
     @campaign.team << @operator
-    second = @operator.flights.create!(flight_operation: @campaign, status: "preparation")
+    assign_campaign_pilot(@campaign, @operator)
+    second = @operator.flights.create!(flown_on: Date.current, flown_at: "10:00", flight_operation: @campaign, status: "preparation")
     sign_in_as @operator
     get flights_path(folder: @campaign.flight_folder.id, selected: "flight:#{@flight.id}")
     assert_select ".exds-browser-table-columns span", text: "Flight", count: 0
@@ -120,12 +124,14 @@ class CampaignTeamFlowTest < ActionDispatch::IntegrationTest
 
   test "campaign numbers survive edits and deletion and folder moves are atomic" do
     @campaign.team << @operator
-    second = @operator.flights.create!(flight_operation: @campaign)
+    assign_campaign_pilot(@campaign, @operator)
+    second = @operator.flights.create!(flown_on: Date.current, flown_at: "10:00", flight_operation: @campaign)
     @flight.destroy!
     second.update!(flown_on: Date.tomorrow)
     assert_equal "Flight 02", second.reload.campaign_label
-    assert_equal "Flight 03", @operator.flights.create!(flight_operation: @campaign).campaign_label
-    assert_equal "Flight 01", @operator.flights.create!(flight_operation: @other).campaign_label
+    assert_equal "Flight 03", @operator.flights.create!(flown_on: Date.current, flown_at: "10:00", flight_operation: @campaign).campaign_label
+    assign_campaign_pilot(@other, @operator)
+    assert_equal "Flight 01", @operator.flights.create!(flown_on: Date.current, flown_at: "10:00", flight_operation: @other).campaign_label
     assert_not second.update(folder: nil)
     free = @operator.flight_folders.create!(name: "Free")
     standalone = @operator.flights.create!(folder: free)

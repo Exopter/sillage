@@ -41,8 +41,8 @@ class FlightOperationsController < ApplicationController
   end
 
   def prepare
-    attributes = params.require(:flight).permit(:flown_on, :flown_at, :description, :initial_comment)
-    flight = Current.user.flights.new(attributes.merge(status: "preparation", environment: "sky"))
+    attributes = params.require(:flight).permit(:pilot_id, :flown_on, :flown_at, :description, :initial_comment)
+    flight = Current.user.flights.new(attributes.merge(status: "preparation", environment: @operation.environment))
     @operation.record do
       flight.flight_operation = @operation
       flight.campaign_event_actor = Current.user
@@ -89,11 +89,20 @@ class FlightOperationsController < ApplicationController
   def procedures; end
 
   def crew
-    names = params.require(:crew).permit(*FlightOperationCrewMember::ROLES.keys, flightOperator: []).to_h
+    names = params.require(:crew).permit(*FlightOperationCrewMember::ROLES.keys, flightOperator: [], pilot: []).to_h
     @operation.record do
       events = FlightOperations::CampaignEvents.new(@operation, actor: Current.user)
       previous = events.crew
-      @operation.replace_operators!(Array(names.delete("flightOperator"))) if names.key?("flightOperator")
+      FlightOperationCrewMember::MULTIPLE.each do |role|
+        next unless names.key?(role)
+
+        requested = names.delete(role)
+        if !requested.is_a?(Array) && @operation.crew_members.where(role:).many?
+          @operation.errors.add(:base, "Reload the crew before changing assignments.")
+          raise ActiveRecord::RecordInvalid, @operation
+        end
+        @operation.replace_crew_role!(role, Array(requested))
+      end
       names.each do |role, name|
         name = name.squish
         # A role left empty must not be built: the operation would fail to save with it.

@@ -182,7 +182,7 @@ class Flight < ApplicationRecord
 
   def cancellable_by?(person)
     preparation? && !started_at && !test_flight && !remote_start_requested_at && !flight_operation&.closed? &&
-      (person.admin? || person == (flight_operation&.pilot || pilot)) &&
+      (person.admin? || person == pilot) &&
       operational_status.in?(%w[planned preparation ready])
   end
 
@@ -326,7 +326,7 @@ class Flight < ApplicationRecord
   end
 
   def assign_default_pilot
-    self.pilot = user if pilot_id.nil?
+    self.pilot = user if pilot_id.nil? && !flight_operation_id
   end
 
   def pilot_must_be_available
@@ -391,9 +391,7 @@ class Flight < ApplicationRecord
     linked = persisted? && !will_save_change_to_flight_operation_id?
     self.location = (location_in_database.presence if linked) || flight_operation.location
     self.location_source = nil
-    if new_record? || will_save_change_to_flight_operation_id? || will_save_change_to_pilot_id?
-      self.pilot = flight_operation.pilot || pilot
-    end
+    self.pilot = flight_operation.pilot if new_record? && pilot_id.nil? && pilot_id_before_type_cast.blank?
   end
 
   def validate_operation
@@ -407,6 +405,16 @@ class Flight < ApplicationRecord
         unless Aircraft.active.with_exowing.exists?(flight_operation.aircraft_id)
           errors.add(:flight_operation, "requires an active wing in Hangar")
         end
+      end
+      if new_record? || will_save_change_to_flight_operation_id? || will_save_change_to_pilot_id?
+        if pilot_id && pilot_id_before_type_cast.to_s != pilot_id.to_s
+          errors.add(:pilot, "is invalid")
+        end
+        errors.add(:pilot, "must be an eligible campaign pilot") unless flight_operation.signer?("pilot", pilot)
+      end
+      if new_record? || will_save_change_to_flight_operation_id? || will_save_change_to_flown_on? || will_save_change_to_flown_at?
+        errors.add(:flown_on, "is required for a campaign flight") unless flown_on
+        errors.add(:flown_at, "is required for a campaign flight") unless flown_at
       end
       date = flown_on || (flight_operation.today(started_at) if started_at)
       if flown_on_before_type_cast.present? && !flown_on

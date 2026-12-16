@@ -97,8 +97,8 @@ class TestFlight < ApplicationRecord
 
   def build_operation_flight(user)
     owner = user || flight_operation.created_by
-    Flight.new(flight_operation:, user: owner, pilot: flight_operation.pilot || owner, aircraft: flight_operation.aircraft, visibility: "team",
-      environment: "sky", location: flight_operation.location, flown_on: flight_operation.today(started_at),
+    Flight.new(flight_operation:, user: owner, pilot: flight_operation.pilots.find { |person| person.full_name == crew["pilot"] } || flight_operation.pilot, aircraft: flight_operation.aircraft, visibility: "team",
+      environment: "sky", location: flight_operation.location, flown_on: flight_operation.today(started_at), flown_at: started_at.in_time_zone(flight_operation.zone).strftime("%H:%M"),
       description: "#{title} · #{flight_operation.name}")
   end
 

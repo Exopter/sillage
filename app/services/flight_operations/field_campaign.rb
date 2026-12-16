@@ -33,9 +33,12 @@ module FlightOperations
       release = @operation.current_release
       blockers = wing && !release ? wing.release_blockers.map(&:display_name) : []
       debrief_links = pilot_log_flight_ids
+      pilots = @operation.pilots
       summary.merge(
         roles:, actor: @user.full_name, crew: @operation.crew_names, operators: @operation.crew_by_role.fetch("flightOperator", []).map(&:name),
-        team: team_names, people: people_payload, pilotId: @operation.pilot&.id,
+        team: team_names, people: people_payload, pilotId: pilots.one? ? pilots.first.id : nil,
+        pilots: pilots.map { |user| { id: user.id, name: user.full_name } },
+        pilotOptions: pilot_options, actorId: @user.id,
         revision: @operation.revision, version: version.label, day: @operation.today, zone: @operation.time_zone,
         aircraft: @operation.aircraft&.registration, mothership: @operation.mothership, gates: @operation.gates,
         displayPass: DisplayAccess.new(@operation, @user).id,
@@ -45,8 +48,9 @@ module FlightOperations
           available: !release && blockers.empty? && wing.releasable? && !@operation.wing_in_use? },
         phases: version.phases.select { |phase| PHASES.include?(phase["key"]) }.map { |phase| phase_payload(phase) },
         marks: marks_for(nil),
-        flights: flights.includes(:saved_debrief, :test_flight, :checklist_version).logbook_order.map do |flight|
-          { id: flight.id, code: flight.code, campaignNumber: flight.campaign_number, date: flight.flown_on, time: flight.flown_at&.strftime("%H:%M"),
+        flights: flights.includes(:pilot, :saved_debrief, :test_flight, :checklist_version).logbook_order.map do |flight|
+          { id: flight.id, pilotId: flight.pilot_id, pilot: flight.display_pilot,
+            pilotSigner: signer({ "owner" => "pilot" }, "flight_1", flight), code: flight.code, campaignNumber: flight.campaign_number, date: flight.flown_on, time: flight.flown_at&.strftime("%H:%M"),
             status: flight.operational_status.humanize, version: @operation.checklist_for(flight).label,
             debriefSaved: !!flight.debrief_saved?, debriefAvailable: debrief_links.include?(flight.id),
             marks: marks_for(flight) }
@@ -82,7 +86,7 @@ module FlightOperations
         if prior
           raise Conflict unless prior.flight_comment_id && prior.status != "recording"
         else
-          raise Conflict if @operation.closed? || @operation.pilot != @user ||
+          raise Conflict if @operation.closed? ||
             params.require(:version) != @operation.checklist_for(flight).label ||
             params.require(:version) != @operation.checklist.label
 
@@ -109,6 +113,7 @@ module FlightOperations
           when "approve" then approve!
           when "release" then release!(params)
           when "prepare" then prepare!(params)
+          when "pilots" then assign_pilots!(params)
           when "debrief" then debrief!(params)
           else raise Forbidden
           end
@@ -152,7 +157,7 @@ module FlightOperations
       groups = ChecklistLayout.new(phase).groups
       items = groups.flat_map.with_index do |(group, rows), index|
         rows.map do |item|
-          item.slice("id", "title", "detail", "mode", "notePrompt").merge(group:, block: index,
+          item.slice("owner", "id", "title", "detail", "mode", "notePrompt").merge(group:, block: index,
             suggestion: @operation.suggested_value(item), signer: signer(item, phase["key"]))
         end
       end
@@ -160,12 +165,16 @@ module FlightOperations
       phase.slice("number", "name", "key").merge(items:, sections: groups.map { |title, _, trigger| { title:, trigger: } })
     end
 
-    def signer(item, key)
-      return @user.full_name if @operation.owns_item?(item, @user)
-      if DELEGATED.include?(key) && item["owner"] == "pilot" && roles.include?("flightOperator") &&
-          (pilot = @operation.qualified_member("pilot"))
-        "#{@user.full_name} pour #{pilot.name}"
+    def signer(item, key, flight = nil)
+      if DELEGATED.include?(key) && item["owner"] == "pilot"
+        pilot = flight ? flight.pilot : @operation.pilot
+        return unless pilot && @operation.signer?("pilot", pilot)
+        return @user.full_name if pilot == @user
+        return "#{@user.full_name} pour #{pilot.full_name}" if roles.include?("flightOperator")
+
+        return
       end
+      @user.full_name if @operation.owns_item?(item, @user, flight:)
     end
 
     def marks_for(flight)
@@ -200,7 +209,7 @@ module FlightOperations
 
       item = @operation.checklist.phase(key)["items"].find { |entry| entry["id"] == change[:item] }
       raise Conflict unless item
-      name = signer(item, key)
+      name = signer(item, key, flight)
       raise Forbidden unless name
       raise Conflict unless name == change[:by]
 
@@ -270,9 +279,35 @@ module FlightOperations
       end
     end
 
+    def pilot_options
+      return unless @user.operations_access? && roles.intersect?(%w[pilot flightOperator])
+
+      FlightOperationCrewMember.suggested_accounts.fetch("pilot").map { |user| { id: user.id, name: user.full_name } }
+    end
+
+    def assign_pilots!(params)
+      options = pilot_options
+      raise Forbidden unless options
+
+      ids = params[:pilotIds]
+      raise Conflict unless ids.is_a?(Array) && ids.uniq == ids && (ids - options.pluck(:id)).empty?
+      raise Conflict unless params[:previousIds] == @operation.pilots.map(&:id)
+      raise Conflict if roles == [ "pilot" ] && !ids.include?(@user.id) && !@operation.followed_by?(@user)
+
+      events = CampaignEvents.new(@operation, actor: @user)
+      previous = events.crew
+      @operation.replace_crew_role!("pilot", options.filter_map { |option| option[:name] if ids.include?(option[:id]) })
+      events.crew_changed(previous)
+    end
+
     def prepare!(params)
       raise Forbidden unless roles.intersect?(%w[pilot flightOperator]) && @operation.qualified_member("pilot")
-      flight = @user.flights.new(flight_operation: @operation, status: "preparation", environment: "sky",
+      pilot = @operation.pilots.find { |person| person.id.to_s == params[:flightPilotId].to_s }
+      pilot ||= @operation.pilot unless params.key?(:flightPilotId)
+      raise Conflict unless pilot
+
+      flight = @user.flights.new(flight_operation: @operation, status: "preparation", environment: @operation.environment,
+        pilot:, initial_comment: params[:comment].to_s.strip,
         flown_on: params[:date].presence, flown_at: params[:time].presence, description: params[:description].to_s.strip)
       flight.campaign_event_actor = @user
       flight.save!

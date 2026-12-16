@@ -20,16 +20,16 @@
     <% if can_manage_operations? %>
       <label class="exds-browser-field is-wide">
         <span>Pilot *</span>
-        <%= form.collection_select :pilot_id, @pilots, :id, ->(pilot) { pilot.full_name || pilot.email_address }, { prompt: "Select a pilot" }, required: true %>
+        <%= form.collection_select :pilot_id, @pilots, :id, ->(pilot) { pilot.full_name || pilot.email_address }, { include_blank: "Select a pilot" }, required: true %>
       </label>
     <% end %>
     <label class="exds-browser-field">
-      <span data-date-label><%= preparation ? "Date (optional)" : "Date *" %></span>
-      <%= form.date_field :flown_on, data: { optional: preparation }, min: campaign&.starts_on, max: campaign&.ends_on, value: flight.flown_on || (flight.display_flown_on unless preparation || flight.errors[:flown_on].any?), required: !preparation %>
+      <span data-date-label><%= preparation && !campaign ? "Date (optional)" : "Date *" %></span>
+      <%= form.date_field :flown_on, data: { optional: preparation }, min: campaign&.starts_on, max: campaign&.ends_on, value: flight.flown_on || (flight.display_flown_on unless preparation || flight.errors[:flown_on].any?), required: !preparation || campaign.present? %>
     </label>
     <label class="exds-browser-field">
-      <span>Time (optional)</span>
-      <%= form.time_field :flown_at, data: { controller: ("local-time" if !preparation && (flight.new_record? || @logging_preparation) && flight.errors.empty?) } %>
+      <span data-time-label><%= campaign ? "Time · #{campaign.time_zone} *" : "Time (optional)" %></span>
+      <%= form.time_field :flown_at, required: campaign.present?, data: { controller: ("local-time" if !campaign && !preparation && (flight.new_record? || @logging_preparation) && flight.errors.empty?) } %>
     </label>
     <div class="exds-browser-field is-wide" data-controller="suggestions" data-action="focusout->suggestions#leave">
       <%= form.label :location, preparation || flight.tunnel? ? "Location (optional)" : "Location *", data: { location_label: true } %>

@@ -35,7 +35,7 @@ export default class extends Controller {
     const date = /** @type {HTMLInputElement} */ (this.element.querySelector("[name='flight[flown_on]']"))
     const time = /** @type {HTMLInputElement} */ (this.element.querySelector("[name='flight[flown_at]']"))
     if (date.dataset.optional !== "true") return
-    date.required = Boolean(date.min && time.value)
+    date.required = Boolean(date.min)
     const label = this.element.querySelector("[data-date-label]")
     if (label) label.textContent = date.required ? "Date *" : "Date (optional)"
   }
@@ -66,13 +66,30 @@ export default class extends Controller {
     }
     location.disabled = !!plan
     this.aircraft.disabled = !!plan
-    pilot.disabled = !!plan?.pilot
+    const time = /** @type {HTMLInputElement} */ (this.element.querySelector("[name='flight[flown_at]']"))
+    const timeLabel = this.element.querySelector("[data-time-label]")
+    time.required = !!plan
+    if (timeLabel) timeLabel.textContent = plan ? `Time · ${plan.zone} *` : "Time (optional)"
+    const ids = /** @type {number[]} */ (JSON.parse(plan?.pilots || "[]"))
+    const selected = pilot.value
+    const keep = this.operation.disabled && !changed
+    for (const item of pilot.options) {
+      item.hidden = item.disabled = !!plan && !!item.value && !ids.includes(Number(item.value)) && !(keep && item.value === selected)
+      if (!item.value) item.text = plan && !ids.length ? "Assign a pilot in Ops first" : "Select a pilot"
+    }
+    if (plan && !keep) {
+      pilot.value = ids.length === 1 ? String(ids[0]) : !changed && ids.includes(Number(selected)) ? selected : ""
+    }
     if (plan) {
       this.aircraft.value = plan.aircraft || ""
       location.value = plan.location || ""
-      if (plan.pilot) pilot.value = plan.pilot
+      if (changed) {
+        time.value = ""
+        const mode = this.element.querySelector("[name='flight[environment]']")
+        if (mode instanceof HTMLSelectElement) mode.value = plan.environment || "sky"
+      }
       const empty = !date.value && !this.element.querySelector(".workspace-errors")
-      if (empty || (changed && !date.validity.valid)) date.value = plan.defaultDate || date.min
+      if (empty || changed) date.value = plan.defaultDate || date.min
     } else if (changed) {
       this.aircraft.value = ""
       location.value = ""

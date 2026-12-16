@@ -49,7 +49,7 @@
           <% directory = FlightOperationCrewMember.suggested_accounts %>
           <div class="workspace-form-grid">
             <% FlightOperationCrewMember::CERTIFIED.slice("flightOperator", "pilot", "maintenance", "onboardSystems").each do |role, title| %>
-              <% multiple = role == "flightOperator" %>
+              <% multiple = FlightOperationCrewMember::MULTIPLE.include?(role) %>
               <% title = title.pluralize if multiple %>
               <% field = "crew_#{role}" %>
               <% people = directory.fetch(role) %>
@@ -69,15 +69,15 @@
                   </div>
                 </div>
                 <% if multiple %>
-                  <ul class="exds-browser-member-list" aria-label="Assigned operators" data-suggestions-target="list">
+                  <ul class="exds-browser-member-list" aria-label="Assigned <%= title.downcase %>" data-suggestions-target="list">
                     <% by_role.fetch(role, []).each do |member| %>
-                      <%= render "operator", operation:, member: %>
+                      <%= render "operator", operation:, role:, member: %>
                     <% end %>
                   </ul>
-                  <template data-suggestions-target="template"><%= render "operator", operation:, member: nil %></template>
+                  <template data-suggestions-target="template"><%= render "operator", operation:, role:, member: nil %></template>
                 <% end %>
-                <%= text_field_tag (multiple ? "crew[flightOperator][]" : "crew[#{role}]"), (names[role] unless multiple), id: field, maxlength: 100, autocomplete: "off", spellcheck: false, role: "combobox",
-                      placeholder: people.empty? ? "No eligible account" : (multiple ? "Add an operator" : "Search by name"), readonly: people.empty? && (multiple || names[role].blank?),
+                <%= text_field_tag (multiple ? "crew[#{role}][]" : "crew[#{role}]"), (names[role] unless multiple), id: field, maxlength: 100, autocomplete: "off", spellcheck: false, role: "combobox",
+                      placeholder: people.empty? ? "No eligible account" : (multiple ? (role == "pilot" ? "Add a pilot" : "Add an operator") : "Search by name"), readonly: people.empty? && (multiple || names[role].blank?),
                       aria: { autocomplete: "list", describedby: "#{field}_help", invalid: invalid, expanded: "false", controls: "#{field}_options" },
                       data: { directory: "crew", suggestions_target: "input", action: "input->suggestions#search focus->suggestions#search click->suggestions#search keydown->suggestions#navigate" } %>
                 <% if invalid %><strong class="crew-reassign">Reassign this role. The account is no longer eligible.</strong><% end %>

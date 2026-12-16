@@ -1,6 +1,7 @@
 # One role of an operation, held by a Sillage user or by someone without an account.
 class FlightOperationCrewMember < ApplicationRecord
   # Keep the mobile log keys and the original labels for historical flight snapshots.
+  MULTIPLE = %w[flightOperator pilot].freeze
   SIGNERS = { "pilot" => "Pilot", "flightOperator" => "Operator", "maintenance" => "Engineer" }.freeze
   REQUIREMENTS = {
     "pilot" => %w[test_pilot],
@@ -31,8 +32,8 @@ class FlightOperationCrewMember < ApplicationRecord
   validate :eligible_assignment, if: :assignment_changed?
 
   validates :role, inclusion: { in: ALL_ROLES.keys }
-  validates :role, uniqueness: { scope: :flight_operation_id }, unless: -> { role == "flightOperator" }
-  validates :user_id, uniqueness: { scope: [ :flight_operation_id, :role ] }, if: -> { role == "flightOperator" }
+  validates :role, uniqueness: { scope: :flight_operation_id }, unless: -> { MULTIPLE.include?(role) }
+  validates :user_id, uniqueness: { scope: [ :flight_operation_id, :role ] }, if: -> { MULTIPLE.include?(role) }
   validates :name, presence: true, length: { maximum: 100 }
 
   def self.eligible?(account, role)
@@ -77,6 +78,6 @@ class FlightOperationCrewMember < ApplicationRecord
   def link_user
     matches = User.available_as_pilot.where("lower(concat_ws(' ', first_name, last_name)) = ?", name.downcase).limit(2).to_a
     self.user = matches.one? ? matches.first : nil
-    self.name = user.full_name if user && role == "flightOperator"
+    self.name = user.full_name if user && MULTIPLE.include?(role)
   end
 end

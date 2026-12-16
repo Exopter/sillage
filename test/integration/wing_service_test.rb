@@ -15,7 +15,8 @@ class WingServiceTest < ActionDispatch::IntegrationTest
     @operation = FlightOperation.create!(name: "Winter", starts_on: Date.current, ends_on: Date.tomorrow,
       location: "Zone", aircraft: @aircraft, mothership: "Carrier")
     @operation.crew_members.create!(role: "maintenance", name: @engineer.full_name)
-    @flight = @engineer.flights.create!(flight_operation: @operation, status: "preparation", flown_on: Date.current)
+    assign_campaign_pilot(@operation)
+    @flight = @engineer.flights.create!(flown_at: "09:30", flight_operation: @operation, status: "preparation", flown_on: Date.current)
   end
 
   test "Hangar registers a fleet type before any assembly is installed" do

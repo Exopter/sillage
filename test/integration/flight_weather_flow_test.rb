@@ -13,6 +13,7 @@ class FlightWeatherFlowTest < ActionDispatch::IntegrationTest
     sign_in_as @user
     @campaign = FlightOperation.create!(name: "First flights", starts_on: "2026-12-14", ends_on: "2026-12-30", location: "Marnaz", aircraft: wing, mothership: "Carrier")
     @campaign.team << @user
+    assign_campaign_pilot(@campaign, @user)
   end
 
   teardown { Rails.cache = @previous_cache }
@@ -47,7 +48,7 @@ class FlightWeatherFlowTest < ActionDispatch::IntegrationTest
 
   test "only dated flights still on the ground get a forecast" do
     store_forecast
-    plan(nil)
+    plan("2026-12-14").update_columns(flown_on: nil, flown_at: nil) # Legacy unscheduled flight
     plan("2026-12-28")
     plan("2026-12-14").update!(status: "cancelled")
     get flight_operation_path(@campaign)
@@ -148,7 +149,7 @@ class FlightWeatherFlowTest < ActionDispatch::IntegrationTest
 
   private
 
-  def plan(day, time = nil)
+  def plan(day, time = "10:30")
     @user.flights.create!(flight_operation: @campaign, status: "preparation", environment: "sky", flown_on: day, flown_at: time)
   end
 

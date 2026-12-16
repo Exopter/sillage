@@ -418,7 +418,7 @@
             <%= render "flights/operation_field", form:, flight: @flight %>
             <% if can_manage_operations? %>
               <%= form.label :pilot_id, "Pilot *" %>
-              <%= form.collection_select :pilot_id, @pilots, :id, ->(pilot) { pilot.full_name || pilot.email_address }, { prompt: "Select a pilot" }, required: true %>
+              <%= form.collection_select :pilot_id, @pilots, :id, ->(pilot) { pilot.full_name || pilot.email_address }, { include_blank: "Select a pilot" }, required: true %>
             <% end %>
             <%= form.label :environment, "Mode *" %>
             <%= form.select :environment, [["Sky", "sky"], ["Tunnel", "tunnel"]], {}, required: true %>
@@ -428,8 +428,8 @@
             <%= form.collection_select :aircraft_id, @aircraft, :id, :display_name, { include_blank: "No aircraft" } %>
             <%= form.label :flown_on, "Date *" %>
             <%= form.date_field :flown_on, min: @flight.flight_operation&.starts_on, max: @flight.flight_operation&.ends_on, value: @flight.display_flown_on, required: true %>
-            <%= form.label :flown_at, "Time (optional)" %>
-            <%= form.time_field :flown_at %>
+            <%= form.label :flown_at, (@flight.flight_operation ? "Time · #{@flight.flight_operation.time_zone} *" : "Time (optional)"), data: { time_label: true } %>
+            <%= form.time_field :flown_at, required: @flight.flight_operation_id? %>
             <%= form.label :location, @flight.tunnel? ? "Location (optional)" : "Location *" %>
             <%= form.text_field :location, disabled: @flight.flight_operation_id.present?, required: @flight.sky? %>
             <% if @flight.tunnel? %>

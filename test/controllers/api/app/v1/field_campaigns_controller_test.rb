@@ -17,7 +17,7 @@ class Api::App::V1::FieldCampaignsControllerTest < ActionDispatch::IntegrationTe
     @campaign.crew_members.create!(role: "pilot", name: @pilot.full_name)
     @campaign.crew_members.create!(role: "flightOperator", name: @operator.full_name)
     @path = api_app_v1_field_campaign_path(@campaign)
-    @flight = @pilot.flights.create!(flight_operation: @campaign, status: "preparation")
+    @flight = @pilot.flights.create!(flight_operation: @campaign, status: "preparation", flown_on: Date.current, flown_at: "09:00")
     @flight_id = @flight.id
   end
 
@@ -35,6 +35,41 @@ class Api::App::V1::FieldCampaignsControllerTest < ActionDispatch::IntegrationTe
     assert_equal @flight.id, body["flights"].sole["id"]
     assert_nil body["phases"].first["items"].first["signer"]
     assert_equal @campaign.checklist.phase("flight_1")["items"].pluck("id"), body["phases"][2]["items"].pluck("id")
+  end
+
+  test "a flight has its own pilot, delegation and schedule even when the roster changes" do
+    second = users(:member)
+    second.update!(role: "operator")
+    second.user_certifications.create!(code: "test_pilot", granted_by: @pilot)
+    ids = [ @pilot.id, second.id ]
+    submit(@operator, kind: "pilots", pilotIds: ids, previousIds: [ @pilot.id ])
+    assert_response :success
+    assert_equal ids, response.parsed_body["pilots"].pluck("id")
+    assert_nil response.parsed_body["pilotId"]
+    prepare = { kind: "prepare", pilotId: nil, date: Date.current, time: "11:45" }
+    assert_no_difference "Flight.count" do
+      submit(@operator, **prepare)
+      assert_response :conflict
+      submit(@operator, **prepare, flightPilotId: @operator.id)
+      assert_response :conflict
+      submit(@operator, **prepare, flightPilotId: second.id, time: "")
+      assert_response :unprocessable_entity
+    end
+    submit(@operator, **prepare, flightPilotId: second.id, comment: "Wind check")
+    assert_response :success
+    flight = @campaign.flights.order(:id).last
+    assert_equal second, flight.pilot
+    assert_equal "Wind check", flight.comments.sole.body
+    signer = "#{@operator.full_name} pour #{second.full_name}"
+    assert_equal signer, response.parsed_body["flights"].find { |row| row["id"] == flight.id }["pilotSigner"]
+    change = item("flight_1").merge(flightId: flight.id)
+    submit(@pilot, kind: "checks", pilotId: nil, changes: [ change.merge(by: @pilot.full_name) ])
+    assert_response :forbidden
+    submit(@operator, kind: "checks", pilotId: nil, changes: [ change.merge(by: signer) ])
+    assert_response :success
+    submit(@operator, kind: "pilots", pilotId: nil, previousIds: ids, pilotIds: [ @pilot.id ])
+    assert_response :success
+    assert_equal second, flight.reload.pilot
   end
 
   test "a second operator gets the full roster and signs with their own identity" do
@@ -253,9 +288,9 @@ class Api::App::V1::FieldCampaignsControllerTest < ActionDispatch::IntegrationTe
     assert_equal again[:time], @campaign.checks.in_force.sole.signed_at.utc.iso8601(3)
   end
 
-  test "preparing creates a real unscheduled flight without duplicating a retried request" do
+  test "preparing creates a scheduled flight without duplicating a retried request" do
     revision = @campaign.revision
-    submit(@operator, kind: "prepare", revision:)
+    submit(@operator, kind: "prepare", date: Date.current, time: "10:00", revision:)
     assert_response :success
     assert_equal 2, @campaign.flights.count
     flight = @campaign.flights.order(:id).last
@@ -264,7 +299,7 @@ class Api::App::V1::FieldCampaignsControllerTest < ActionDispatch::IntegrationTe
     assert_empty @campaign.team
     assert flight.visible_to?(@operator)
     assert flight.visible_to?(@pilot)
-    submit(@operator, kind: "prepare", revision:)
+    submit(@operator, kind: "prepare", date: Date.current, time: "10:00", revision:)
     assert_response :conflict
   end
 

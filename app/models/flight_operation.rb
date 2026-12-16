@@ -117,18 +117,24 @@ class FlightOperation < ApplicationRecord
   end
 
   def replace_operators!(names)
+    replace_crew_role!("flightOperator", names)
+  end
+
+  def replace_crew_role!(role, names)
+    raise ArgumentError unless FlightOperationCrewMember::MULTIPLE.include?(role)
+
     requested = names.map(&:squish).compact_blank.index_by(&:downcase)
-    crew_members.where(role: "flightOperator").each do |member|
+    crew_members.where(role:).each do |member|
       if requested.delete(member.name.downcase)
         unless member.qualified?
-          member.errors.add(:base, "Reassign the Operator role.")
+          member.errors.add(:base, "Reassign the #{FlightOperationCrewMember::SIGNERS.fetch(role)} role.")
           raise ActiveRecord::RecordInvalid, member
         end
       else
         member.destroy!
       end
     end
-    requested.each_value { |name| crew_members.create!(role: "flightOperator", name:) }
+    requested.each_value { |name| crew_members.create!(role:, name:) }
   end
 
   def crew_complete?
@@ -138,11 +144,17 @@ class FlightOperation < ApplicationRecord
   # One name signs both checks of a double-checked block.
   def lacks_second_person?
     names = crew_names.transform_values(&:downcase)
-    names["pilot"].present? && names["maintenance"] == names["pilot"]
+    crew_members.any? { |member| member.role == "pilot" && member.name.downcase == names["maintenance"] }
   end
 
+  def pilots
+    crew_by_role.fetch("pilot", []).select(&:qualified?).map(&:user)
+  end
+
+  # Single-pilot clients must never infer the first person on a multi-pilot roster.
   def pilot
-    crew_members.find { |member| member.role == "pilot" }&.user
+    candidates = pilots
+    candidates.first if candidates.one?
   end
 
   def qualified_member(role)
@@ -204,8 +216,10 @@ class FlightOperation < ApplicationRecord
     end
   end
 
-  def owns_item?(item, user)
+  def owns_item?(item, user, flight: nil)
     owner = FlightOperationCrewMember.owner(item["owner"])
+    return false if flight && owner == "pilot" && flight.pilot_id != user&.id
+
     signer?(owner, user)
   end
 
@@ -236,11 +250,11 @@ class FlightOperation < ApplicationRecord
 
   def approval_of(document)
     current = documents.fetch(document)
-    pilot = qualified_member("pilot")
-    return unless pilot
+    ids = pilots.map(&:id)
+    return if ids.empty?
 
     procedure_approvals.find do |approval|
-      approval.recorded_by_id == pilot.user_id && approval.document == document &&
+      ids.include?(approval.recorded_by_id) && approval.document == document &&
         approval.version == current[:version] && approval.source_edited_on == current[:edited_on]
     end
   end

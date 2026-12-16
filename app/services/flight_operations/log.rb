@@ -78,10 +78,11 @@ module FlightOperations
     def apply_crew(crew)
       names = crew.slice(*FlightOperationCrewMember::LOG_ROLES.keys).transform_values { |name| name.to_s.squish }.compact_blank
       roles = FlightOperationCrewMember::LOG_ROLES.keys
-      if @operation.crew_members.where(role: "flightOperator").many?
-        raise Conflict unless names.delete("flightOperator") == log_crew["flightOperator"]
+      FlightOperationCrewMember::MULTIPLE.each do |role|
+        next unless @operation.crew_members.where(role:).many?
+        raise Conflict unless names.delete(role) == log_crew[role]
 
-        roles -= [ "flightOperator" ]
+        roles -= [ role ]
       end
       @operation.crew_members.where(role: roles - names.keys).destroy_all
       names.each { |role, name| @operation.crew_members.find_or_initialize_by(role:).update!(name:) }
