@@ -17,18 +17,17 @@ class CampaignTeamFlowTest < ActionDispatch::IntegrationTest
     @flight = @operator.flights.create!(flight_operation: @campaign, status: "preparation", description: "Private note")
   end
 
-  test "campaign folders follow the team, including archives, independently of crew assignments" do
+  test "campaign access combines crew roles and explicit members, including archives" do
     engineer = @follower
     engineer.update!(role: "operator")
     engineer.user_certifications.create!(code: "onboard_systems_engineer", granted_by: users(:julien))
-    @campaign.crew_members.create!(role: "onboardSystems", name: engineer.full_name)
     folder = @campaign.flight_folder
     sign_in_as engineer
     get flights_path
     assert_select "nav[aria-label=Campaigns]", count: 0
     get flights_path(folder: folder.id)
     assert_response :not_found
-    @campaign.team << engineer
+    assignment = @campaign.crew_members.create!(role: "onboardSystems", name: engineer.full_name)
     get flights_path(folder: folder.id)
     assert_response :success
     assert_select "nav[aria-label=Campaigns] a", count: 1, text: /Followed/
@@ -41,11 +40,34 @@ class CampaignTeamFlowTest < ActionDispatch::IntegrationTest
     @campaign.update!(closed_at: Time.current)
     get flights_path(folder: folder.id)
     assert_select "nav[aria-label=Campaigns] details[open] a", text: /Followed/
+    @campaign.team << engineer
+    assert_equal [ engineer ], @campaign.reload.team_members
+    assignment.destroy!
+    assert folder.visible_to?(engineer)
     @campaign.team.delete(engineer)
     get flight_path(@flight)
     assert_response :not_found
     get flights_path
     assert_select "nav[aria-label=Campaigns]", count: 0
+  end
+
+  test "only linked accounts count, and access lasts through the last role" do
+    person = @follower
+    folder = @campaign.flight_folder
+    guest = @campaign.crew_members.create!(role: "heliPilot", name: "Unlinked guest")
+    assert_empty @campaign.team_members
+    guest.destroy!
+    first = @campaign.crew_members.create!(role: "groundOperator", name: person.full_name)
+    second = @campaign.crew_members.create!(role: "heliPilot", name: person.full_name)
+    assert_equal [ person ], @campaign.reload.team_members
+    assert_includes @campaign.flights_followed_by(person), @flight
+    first.destroy!
+    assert folder.visible_to?(person)
+    assert_includes Flight.visible_to(person), @flight
+    second.destroy!
+    assert_not folder.visible_to?(person)
+    assert_not_includes Flight.visible_to(person), @flight
+    assert_empty @campaign.reload.flights_followed_by(person)
   end
 
   test "campaign numbers survive edits and deletion and folder moves are atomic" do

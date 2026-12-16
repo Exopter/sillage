@@ -115,24 +115,21 @@ class Api::App::V1::FieldCampaignsControllerTest < ActionDispatch::IntegrationTe
 
     debrief.update!(status: "failed")
     get @path, headers: auth(@pilot)
-    assert_equal false, response.parsed_body.fetch("flights").sole.fetch("debriefAvailable")
-    @campaign.team << @pilot
-    get @path, headers: auth(@pilot)
     assert_equal true, response.parsed_body.fetch("flights").sole.fetch("debriefAvailable")
     get @path, headers: auth(follower)
     assert_equal false, response.parsed_body.fetch("flights").sole.fetch("debriefAvailable")
     assert_empty FlightNotification.all
 
     debrief.update!(status: "published")
-    notification = FlightNotification.sole
-    assert_equal follower, notification.user
+    assert_equal [ follower.id, @operator.id ].sort, FlightNotification.pluck(:user_id).sort
+    notification = FlightNotification.find_by!(user: follower)
     assert_equal "Debrief available for #{@flight.code}.", notification.title
     assert_equal "/ops/flight/#{@flight.id}", notification.path
 
     get @path, headers: auth(follower)
     assert_equal true, response.parsed_body.fetch("flights").sole.fetch("debriefAvailable")
     get @path, headers: auth(@operator)
-    assert_equal false, response.parsed_body.fetch("flights").sole.fetch("debriefAvailable")
+    assert_equal true, response.parsed_body.fetch("flights").sole.fetch("debriefAvailable")
 
     @campaign.team.delete(follower)
     assert_not FlightOperations::CampaignEvents.new(@campaign).current?(notification)
@@ -262,9 +259,8 @@ class Api::App::V1::FieldCampaignsControllerTest < ActionDispatch::IntegrationTe
     flight = @campaign.flights.order(:id).last
     assert_equal [ @pilot, @operator, @campaign.flight_folder, "planned" ], [ flight.pilot, flight.user, flight.folder, flight.operational_status ]
     assert_not flight.folder.manageable_by?(@operator)
-    assert_not flight.visible_to?(@operator)
-    assert_not flight.visible_to?(@pilot)
-    @campaign.team << @pilot
+    assert_empty @campaign.team
+    assert flight.visible_to?(@operator)
     assert flight.visible_to?(@pilot)
     submit(@operator, kind: "prepare", revision:)
     assert_response :conflict

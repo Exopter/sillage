@@ -18,7 +18,7 @@ module FlightBrowser
     @browser_panel = panel
     folders = FlightFolder.visible_to(Current.user)
     @folders = folders.personal.includes(:memberships).ordered
-    @campaigns, @archives = FlightOperation.followed_by(Current.user).ordered.includes(:flight_folder).partition { |campaign| !campaign.closed? }
+    @campaigns, @archives = FlightOperation.with_team_member(Current.user).ordered.includes(:flight_folder).partition { |campaign| !campaign.closed? }
     @destination_folders = FlightFolder.contributable_to(Current.user).ordered
     @folder_filter ||= focus.folder_id.to_s if focus&.folder&.visible_to?(Current.user)
     @folder = folders.find(@folder_filter) if @folder_filter && @folder_filter != "unfiled"

@@ -5,7 +5,7 @@
     <button type="button" class="exds-iconbtn exds-iconbtn--ghost" aria-label="Close team editor" data-action="operation-live#closeDialog"><%= sillage_icon "x", size: 18 %></button>
   </div>
   <div class="workspace-dialog-section">
-    <p id="team-description" class="workspace-muted">Team members can read all campaign flights, recordings, debriefs and checklists. Their roles determine what they can edit or sign.</p>
+    <p id="team-description" class="workspace-muted">Crew members with a linked account already have access. Add others here to share flights, recordings, debriefs and checklists. Removing someone here keeps any access granted by their crew roles.</p>
     <%= form_with url: team_flight_operation_path(operation), method: :patch, class: "workspace-form", autocomplete: "off",
           data: { controller: "folder-members", folder_members_url_value: team_search_flight_operation_path(operation), folder_members_save_value: "Save the team", folder_members_prompt_value: "Try another name or email." } do %>
       <div class="exds-browser-member-search" data-action="focusout->folder-members#leaveSearch">
@@ -16,7 +16,7 @@
       <p id="team-status" class="exds-browser-caption" role="status" data-folder-members-target="status">Type at least 2 characters to find someone.</p>
       <%= hidden_field_tag "member_ids[]", "", id: nil %>
       <ul class="exds-browser-member-list" aria-label="Team members" data-folder-members-target="list"><% team.each do |member| %><%= render "flight_operations/team_member", member: member %><% end %></ul>
-      <p class="exds-browser-caption" data-folder-members-target="empty" <%= "hidden" if team.any? %>>No one on the team yet.</p>
+      <p class="exds-browser-caption" data-folder-members-target="empty" <%= "hidden" if team.any? %>>No additional members.</p>
       <template data-folder-members-target="template"><%= render "flight_operations/team_member", member: nil %></template>
       <div class="flight-operation-foot">
         <% if Current.user.admin? %><%= link_to "Invite someone new", core_users_path, class: "flight-operation-link" %><% end %>

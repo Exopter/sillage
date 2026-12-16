@@ -22,7 +22,7 @@ class FlightFolder < ApplicationRecord
     added = FlightFolderMembership.where(user_id: user.id).select(:flight_folder_id)
     scope = where(user_id: user.id).or(where(visibility: "shared", id: added))
     scope = scope.or(where(visibility: "public")) if user.sees_public_flights?
-    scope.personal.or(where(flight_operation_id: FlightOperation.followed_by(user).select(:id)))
+    scope.personal.or(where(flight_operation_id: FlightOperation.with_team_member(user).select(:id)))
   }
   scope :contributable_to, ->(user) {
     user ? where(user_id: user.id).or(where(visibility: %w[public shared], id: FlightFolderMembership.where(user_id: user.id).select(:flight_folder_id))).personal : none
@@ -33,7 +33,7 @@ class FlightFolder < ApplicationRecord
   end
 
   def visible_to?(person)
-    return person.present? && FlightOperationFollower.exists?(flight_operation_id:, user_id: person.id) if flight_operation_id?
+    return FlightOperation.with_team_member(person).exists?(flight_operation_id) if flight_operation_id?
 
     person.present? && (owned_by?(person) || (visibility == "public" && person.sees_public_flights?) || (visibility == "shared" && member?(person)))
   end

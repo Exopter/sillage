@@ -41,7 +41,7 @@ module RoleAccess
   def can_follow_campaigns?
     return @can_follow_campaigns if defined?(@can_follow_campaigns)
 
-    @can_follow_campaigns = can_manage_operations? || (Current.user.present? && FlightOperation.followed_by(Current.user).exists?)
+    @can_follow_campaigns = can_manage_operations? || (Current.user.present? && FlightOperation.with_team_member(Current.user).exists?)
   end
 
   def can_access_signal?

@@ -44,8 +44,14 @@ class FlightOperation < ApplicationRecord
   scope :open, -> { where(closed_at: nil) }
   scope :ordered, -> { order(starts_on: :desc, id: :desc) }
   scope :followed_by, ->(user) { where(id: FlightOperationFollower.where(user:).select(:flight_operation_id)) }
+  # A linked crew assignment grants access for its duration, independently of explicit followers.
+  scope :with_team_member, ->(user) {
+    next none unless user&.id
+
+    followed_by(user).or(where(id: FlightOperationCrewMember.where(user: user).select(:flight_operation_id)))
+  }
   # Operators work on every campaign; everyone else reads the ones whose team they are on.
-  scope :visible_to, ->(user) { user&.operations_access? ? all : followed_by(user) }
+  scope :visible_to, ->(user) { user&.operations_access? ? all : with_team_member(user) }
 
   def sync_campaign_folder!
     (flight_folder || build_flight_folder).update!(name: name.first(100).rstrip)
@@ -305,8 +311,15 @@ class FlightOperation < ApplicationRecord
     user.present? && followers.any? { |follower| follower.user_id == user.id }
   end
 
+  def team_members
+    (team.to_a + crew_members.filter_map(&:user)).uniq
+  end
+
   def flights_followed_by(user)
-    user&.operations_access? || followed_by?(user) ? flights : flights.none
+    return flights if user&.operations_access? || followed_by?(user)
+    return flights if user&.id && crew_members.any? { |member| member.user_id == user.id }
+
+    flights.none
   end
 
   def published_debrief_count
