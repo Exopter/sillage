@@ -3,7 +3,10 @@
   <% if entry %>
     <% flight = entry.is_a?(Flight) %>
     <% accessible = !flight || entry.visible_to?(Current.user) %>
-    <header class="exds-browser-preview-heading"><div><h2><%= browser_name(entry) %></h2><% subtitle = entry.import_type.upcase unless flight %><% if subtitle.present? %><p><%= subtitle %></p><% end %></div>
+    <% numbered = flight && entry.campaign_number %>
+    <% subtitle = entry.display_description if numbered %>
+    <% subtitle = entry.import_type.upcase unless flight %>
+    <header class="exds-browser-preview-heading"><div><h2><%= numbered ? entry.campaign_label : browser_name(entry) %></h2><% if subtitle.present? %><p><%= subtitle %></p><% end %></div>
       <% manageable = flight && can_manage_flight?(entry) %>
       <% openable = !(flight && entry.logbook_view?) %>
       <% editable_flight = manageable %>
