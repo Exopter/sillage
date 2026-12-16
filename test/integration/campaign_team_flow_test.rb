@@ -22,13 +22,13 @@ class CampaignTeamFlowTest < ActionDispatch::IntegrationTest
     second = @operator.flights.create!(flight_operation: @campaign, status: "preparation")
     sign_in_as @operator
     get flights_path(folder: @campaign.flight_folder.id, selected: "flight:#{@flight.id}")
-    assert_select ".exds-browser-table-columns .is-number", text: "Flight"
+    assert_select ".exds-browser-table-columns span", text: "Flight", count: 0
+    assert_select ".exds-browser-table-columns span", text: "Description", count: 1
+    assert_select ".exds-browser-entry-link", text: /Flight 0[12]/, count: 0
     assert_select ".exds-browser-entry[data-entry=?]", "flight:#{@flight.id}" do
-      assert_select ".is-number", text: "Flight 01"
       assert_select ".exds-browser-entry-copy", text: "Private note"
     end
     assert_select ".exds-browser-entry[data-entry=?]", "flight:#{second.id}" do
-      assert_select ".is-number", text: "Flight 02"
       assert_select ".exds-browser-entry-copy", text: "No description"
     end
     assert_select ".exds-browser-preview-heading h2", text: "Flight 01"
@@ -36,6 +36,17 @@ class CampaignTeamFlowTest < ActionDispatch::IntegrationTest
     get edit_flight_path(second, folder: @campaign.flight_folder.id)
     assert_select "#flight-panel-title", text: "Edit Flight 02"
     assert_select "input[name='flight[description]'][value]:not([value=''])", count: 0
+  end
+
+  test "the Flights header shows linked crew and explicit members once each" do
+    @campaign.team << [ @operator, users(:julien), users(:invited_member) ]
+    @campaign.crew_members.create!(role: "groundOperator", name: @follower.full_name)
+    @campaign.crew_members.create!(role: "heliPilot", name: @operator.full_name)
+    sign_in_as @operator
+    get flights_path(folder: @campaign.flight_folder.id)
+    assert_select ".exds-browser-collection-header .sillage-avatar", count: 4
+    assert_select ".exds-browser-collection-header .sillage-avatar[title=?]", @follower.full_name, count: 1
+    assert_select ".exds-browser-collection-header .sillage-avatar[title=?]", @operator.full_name, count: 1
   end
 
   test "campaign access combines crew roles and explicit members, including archives" do
@@ -52,7 +63,8 @@ class CampaignTeamFlowTest < ActionDispatch::IntegrationTest
     get flights_path(folder: folder.id)
     assert_response :success
     assert_select "nav[aria-label=Campaigns] a", count: 1, text: /Followed/
-    assert_select ".exds-browser-entry[draggable=false] .is-number", text: "Flight 01"
+    assert_select ".exds-browser-entry[draggable=false]", count: 1
+    assert_select ".exds-browser-collection-header .sillage-avatar[title=?]", engineer.full_name
     assert_select ".exds-browser-entry-copy strong", text: "Private note"
     assert_select "button[aria-label='Move flight']", count: 0
     assert_not folder.manageable_by?(engineer)

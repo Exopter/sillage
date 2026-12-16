@@ -21,7 +21,9 @@ module FlightBrowser
     @campaigns, @archives = FlightOperation.with_team_member(Current.user).ordered.includes(:flight_folder).partition { |campaign| !campaign.closed? }
     @destination_folders = FlightFolder.contributable_to(Current.user).ordered
     @folder_filter ||= focus.folder_id.to_s if focus&.folder&.visible_to?(Current.user)
-    @folder = folders.find(@folder_filter) if @folder_filter && @folder_filter != "unfiled"
+    if @folder_filter && @folder_filter != "unfiled"
+      @folder = folders.preload(flight_operation: { team: :avatar_attachment, crew_members: { user: :avatar_attachment } }).find(@folder_filter)
+    end
     @campaign = @folder&.flight_operation
     logbook = Flights::Logbook.new(user: Current.user, filter: @filter, query: @query, visibility: @visibility, folder: @folder_filter, environment: @environment)
     entries = logbook.page(@page)
