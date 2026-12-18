@@ -5,7 +5,7 @@ Solid Queue.
 
 ## Flight Live Activities
 
-Set `APNS_TEAM_ID`, `APNS_KEY_ID` and `APNS_PRIVATE_KEY_BASE64` (single-line base64 of the APNs signing key in .p8 format) for both the app and queue workers. Use a key authorized for `com.exopter.mobile`. Delivery requires both credentials and an explicit `FLIGHT_LIVE_ACTIVITIES_ENABLED=true`. Production keeps the switch off pending design approval. The iOS app registers ActivityKit tokens separately from Expo push tokens. Verify start, checklist updates and cancellation on a signed device after a new native build.
+Set `APNS_TEAM_ID`, `APNS_KEY_ID` and `APNS_PRIVATE_KEY_BASE64` (single-line base64 of the APNs signing key in .p8 format) for both the app and queue workers. Use a key authorized for `com.exopter.mobile`. Delivery requires both credentials and an explicit `FLIGHT_LIVE_ACTIVITIES_ENABLED=true`. Production enables campaign delivery. Set the switch to false and redeploy to pause it. The iOS app registers ActivityKit tokens separately from Expo push tokens. Verify start, checklist updates and cancellation on a signed device after a new native build.
 
 ## Mobile firmware catalog
 

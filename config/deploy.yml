@@ -92,7 +92,7 @@ registry:
 # Inject ENV variables into containers. Secrets are read from .kamal/secrets.
 env:
   clear:
-    FLIGHT_LIVE_ACTIVITIES_ENABLED: "false"
+    FLIGHT_LIVE_ACTIVITIES_ENABLED: "true"
     SOLID_QUEUE_IN_PUMA: true
     RAILS_LOG_LEVEL: info
     POSTGRES_HOST: sillage-postgres
