@@ -207,12 +207,17 @@ class FlightOperationsController < ApplicationController
   end
 
   def close
-    if @operation.active_flight
-      redirect_to_operation(alert: "Debrief the flight in progress before closing the campaign.")
-    else
-      @operation.record { @operation.closed_at = Time.current }
-      redirect_to flight_operations_path, notice: "#{@operation.name} is closed."
+    @operation.record do
+      if @operation.active_flight
+        return redirect_to_operation(alert: "Debrief the flight in progress before closing the campaign.")
+      end
+      if (flight = @operation.outstanding_debrief)
+        return redirect_to_operation(alert: "Submit the debrief for #{flight.code} before closing the campaign.")
+      end
+
+      @operation.closed_at = Time.current
     end
+    redirect_to flight_operations_path, notice: "#{@operation.name} is closed."
   end
 
   def reopen

@@ -184,12 +184,16 @@ class FlightOperation < ApplicationRecord
     flights.where(status: "preparation", started_at: nil).where.missing(:test_flight).where.not(id: checklist_flights_started)
   end
 
+  def outstanding_debrief
+    flights.where.missing(:test_flight).includes(:saved_debrief, :checklist_version).find(&:debrief_pending?)
+  end
+
   def checklist_update_blocked?
     return true if closed? || active_flight.present? || flights.exists?(status: "live")
 
     flights.where(id: checklist_flights_started).where.missing(:test_flight).includes(:saved_debrief).any? do |flight|
       status = flight.operational_status
-      status == "in_flight" || (status == "completed" && !flight.saved_debrief)
+      status == "in_flight" || flight.debrief_pending?(status)
     end
   end
 

@@ -48,7 +48,8 @@ class Flight < ApplicationRecord
   has_many :operator_events, dependent: :delete_all
   has_one :flight_weather
   has_many :flight_debriefs, dependent: :destroy
-  has_one :saved_debrief, -> { where.not(status: "recording").select(:id, :flight_id) }, class_name: "FlightDebrief"
+  has_one :saved_debrief, -> { where.not(status: "recording").order(created_at: :desc, id: :desc).select(:id, :flight_id, :status) }, class_name: "FlightDebrief"
+  has_one :draft_debrief, -> { where(status: "recording").select(:id, :flight_id) }, class_name: "FlightDebrief"
   has_many :comments, class_name: "FlightComment", dependent: :destroy, inverse_of: :flight
   has_many :tunnel_videos, dependent: :destroy
   has_one :test_flight, dependent: :nullify
@@ -87,7 +88,7 @@ class Flight < ApplicationRecord
   validate :video_upload_must_be_video
   attr_accessor :folder_assignment_user, :campaign_event_actor
   # Set by lists that resolve the expectation for a whole page at once.
-  attr_writer :recording_expected, :debrief_expected
+  attr_writer :recording_expected
 
   validate :folder_must_accept_contributor, if: -> { new_record? || will_save_change_to_folder_id? || will_save_change_to_user_id? }
 
@@ -259,13 +260,23 @@ class Flight < ApplicationRecord
     sky? && !flight_operation_id && !flight_import_id && (logged? || manually_completable?)
   end
 
-  # A flight flown from the remote ends with a spoken debrief: once closed, it waits
-  # for one until a debrief has been recorded, from the phone or from the Pilot log.
-  def debrief_expected?
-    return false if remote_start_requested_at.nil? || preparation? || live?
-    return @debrief_expected unless @debrief_expected.nil?
+  def debrief_required?
+    flight_operation_id.present?
+  end
 
-    !flight_debriefs.where.not(status: "recording").exists?
+  def debrief_pending?(progress = operational_status)
+    debrief_required? && progress == "completed" && !debrief_saved?
+  end
+
+  def debrief_status(progress = operational_status)
+    return "published" if test_flight&.debriefed?
+    return "failed" if saved_debrief&.status == "failed"
+    return "published" if saved_debrief&.status == "published"
+    return "submitted" if saved_debrief
+    return "draft" if draft_debrief
+    return unless progress == "completed"
+
+    debrief_required? ? "pending" : "optional"
   end
 
   # A date entered without a time keeps the time of the recording: saving another

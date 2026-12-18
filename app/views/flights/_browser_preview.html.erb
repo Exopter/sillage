@@ -57,6 +57,7 @@
       <% if !flight || flight_time.present? || entry.sample_count.positive? || entry.sensor_sample_count.positive? %><div><dt><%= flight ? "Flight time" : "Duration" %></dt><dd><%= logbook_duration(flight_time) %></dd></div><% end %>
       <% if flight %>
         <div><dt>Status</dt><dd><%= flight_progress_badge(entry, :preview) %></dd></div>
+        <% if (state = entry.debrief_status) %><div><dt>Pilot log</dt><dd><%= debrief_badge(state) %></dd></div><% end %>
       <% else %>
         <% state, label = recording_logbook_status(entry) %>
         <% if label %><div><dt>Status</dt><dd><span class="status-dot is-<%= state %>"><span></span><%= label %></span></dd></div><% end %>

@@ -185,9 +185,9 @@ class TunnelRemoteFlowTest < ActionDispatch::IntegrationTest
     get flight_path(flight)
     assert_response :success
     assert_select "section[aria-label='Waiting for recording']", count: 0
-    # The debrief is what the closed flight still waits for.
-    assert flight.debrief_expected?
-    assert_select "section[aria-label='Waiting for debrief'] a[href='#pilot-log']", text: "Record debrief"
+    assert_not flight.debrief_required?
+    assert_equal "optional", flight.debrief_status
+    assert_select "section[aria-label='Waiting for debrief']", count: 0
     get flights_path
     assert_select ".exds-browser-entry .status-dot", text: "Completed"
     get preview_flights_path(id: flight.id, kind: "flight"), headers: { "Turbo-Frame" => "flight-preview" }
@@ -199,10 +199,10 @@ class TunnelRemoteFlowTest < ActionDispatch::IntegrationTest
     post flight_debriefs_path(flight), params: { uuid: }, as: :json
     assert_response :success
     # A reservation is not a debrief yet.
-    assert flight.reload.debrief_expected?
+    assert_equal "draft", flight.reload.debrief_status
 
     flight.flight_debriefs.find_by!(uuid:).update!(status: "uploaded")
-    assert_not flight.reload.debrief_expected?
+    assert_equal "submitted", flight.reload.debrief_status
     get flight_path(flight)
     assert_select "section[aria-label='Waiting for debrief']", count: 0
     get flights_path

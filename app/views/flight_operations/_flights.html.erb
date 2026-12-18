@@ -1,4 +1,4 @@
-<% campaign_flights = operation.flights_followed_by(Current.user).includes({ pilot: :avatar_attachment }, :saved_debrief, :test_flight, :checklist_version).logbook_order.to_a %>
+<% campaign_flights = operation.flights_followed_by(Current.user).includes({ pilot: :avatar_attachment }, :saved_debrief, :draft_debrief, :test_flight, :checklist_version).logbook_order.to_a %>
 <% legacy_flights = operation.test_flights.reject(&:flight_id?) %>
 <% readable_ids = operation.flights.visible_to(Current.user).ids.to_set %>
 <section class="workspace-panel" id="flights" data-controller="flight-checklist">

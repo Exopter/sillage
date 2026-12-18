@@ -485,10 +485,27 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     assert_response :forbidden
     sign.call("flight_7", campaign.checklist.phase("flight_7")["items"].first)
     assert_equal "completed", flight.reload.operational_status
+    assert_equal "pending", flight.debrief_status
+    get flight_operation_path(campaign)
+    assert_select "#flights .workspace-status.is-caution", text: "Debrief pending"
+    get preview_flights_path(id: flight.id)
+    assert_select ".workspace-status.is-caution", text: "Debrief pending"
+    patch close_flight_operation_path(campaign)
+    assert_not campaign.reload.closed?
+    assert_includes flash[:alert], flight.code
     debrief = flight.flight_debriefs.create!(user: @user, uuid: SecureRandom.uuid, status: "recording")
     assert_equal "completed", flight.reload.operational_status
+    assert_equal "draft", flight.debrief_status
+    assert_equal flight, campaign.reload.outstanding_debrief
     debrief.update!(status: "uploaded")
     assert_equal "completed", flight.reload.operational_status
+    assert_equal "submitted", flight.debrief_status
+    assert_nil campaign.reload.outstanding_debrief
+    debrief.update!(status: "failed")
+    assert_equal "failed", flight.reload.debrief_status
+    assert_not flight.debrief_pending?
+    debrief.update!(status: "published")
+    assert_equal "published", flight.reload.debrief_status
     assert_not campaign.reload.checklist_update_blocked?
 
     other = @user.flights.create!(flight_operation: campaign, status: "preparation", flown_on: Date.current, flown_at: "10:30")

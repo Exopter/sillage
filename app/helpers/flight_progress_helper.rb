@@ -2,6 +2,18 @@ module FlightProgressHelper
   CAMPAIGN_TONES = { "ready" => "is-available", "in_flight" => "is-live", "completed" => "is-available" }.freeze
   LOGBOOK_TONES = { "ready" => "ready", "in_flight" => "live", "completed" => "ready" }.freeze
 
+  def debrief_badge(state)
+    return unless state
+
+    tone = case state
+    when "pending", "draft" then "is-caution"
+    when "failed" then "is-fault"
+    when "published" then "is-available"
+    else "is-unknown"
+    end
+    tag.span("Debrief #{state}", class: "workspace-status #{tone}")
+  end
+
   def flight_progress_badge(record, context)
     status = record.is_a?(TestFlight) ? FlightProgress.for_test_flight(record) : record.operational_status
     title, *steps = flight_progress_steps(record, status)
@@ -17,7 +29,7 @@ module FlightProgressHelper
       "status imported"
     end
 
-    tag.span(data: { controller: "tooltip", action: "mouseleave->tooltip#leave focusin->tooltip#show focusout->tooltip#blur keydown.esc@window->tooltip#hide resize@window->tooltip#position scroll@window->tooltip#position" }) do
+    badge = tag.span(data: { controller: "tooltip", action: "mouseleave->tooltip#leave focusin->tooltip#show focusout->tooltip#blur keydown.esc@window->tooltip#hide resize@window->tooltip#position scroll@window->tooltip#position" }) do
       trigger = tag.span(label, class: classes, tabindex: 0, role: ("status" if context == :checklist),
         aria: { describedby: id }, data: { tooltip_target: "trigger",
           action: "mouseenter->tooltip#show click->tooltip#show:stop:prevent keydown.enter->tooltip#show:stop:prevent keydown.space->tooltip#show:stop:prevent" })
@@ -25,6 +37,10 @@ module FlightProgressHelper
         role: "tooltip", popover: "manual", data: { tooltip_target: "tip" })
       trigger + tip
     end
+    return badge unless status == "completed" && context.in?(%i[campaign checklist details])
+
+    state = record.is_a?(TestFlight) ? (record.debriefed? ? "published" : "pending") : record.debrief_status(status)
+    safe_join([ badge, debrief_badge(state) ], " ")
   end
 
   private
@@ -32,7 +48,9 @@ module FlightProgressHelper
   def flight_progress_steps(record, status)
     case status
     when "cancelled" then return [ "Flight cancelled", "No further steps." ]
-    when "completed" then return [ "Flight completed", "No further flight steps." ]
+    when "completed"
+      pending = record.is_a?(TestFlight) ? !record.debriefed? : record.debrief_pending?(status)
+      return [ "Flight completed", pending ? "Pilot debrief required before campaign closure." : "No further flight steps." ]
     end
 
     test = record.is_a?(TestFlight) ? record : record.test_flight

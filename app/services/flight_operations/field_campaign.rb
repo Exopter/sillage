@@ -48,10 +48,11 @@ module FlightOperations
           available: !release && blockers.empty? && wing.releasable? && !@operation.wing_in_use? },
         phases: version.phases.select { |phase| PHASES.include?(phase["key"]) }.map { |phase| phase_payload(phase) },
         marks: marks_for(nil),
-        flights: flights.includes(:pilot, :saved_debrief, :test_flight, :checklist_version).logbook_order.map do |flight|
+        flights: flights.includes(:pilot, :saved_debrief, :draft_debrief, :test_flight, :checklist_version).logbook_order.map do |flight|
+          progress = flight.operational_status
           { id: flight.id, pilotId: flight.pilot_id, pilot: flight.display_pilot,
             pilotSigner: signer({ "owner" => "pilot" }, "flight_1", flight), code: flight.code, campaignNumber: flight.campaign_number, date: flight.flown_on, time: flight.flown_at&.strftime("%H:%M"),
-            status: flight.operational_status.humanize, version: @operation.checklist_for(flight).label,
+            status: progress.humanize, debriefRequired: flight.debrief_required?, debriefStatus: flight.debrief_status(progress), version: @operation.checklist_for(flight).label,
             debriefSaved: !!flight.debrief_saved?, debriefAvailable: debrief_links.include?(flight.id),
             marks: marks_for(flight) }
         end

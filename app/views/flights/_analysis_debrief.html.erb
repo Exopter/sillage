@@ -11,10 +11,10 @@
     </div>
     <%= render "flight_debriefs/entry", flight: flight, comment: debrief.flight_comment, debrief: debrief, interactive: false %>
   </section>
-<% elsif flight.debrief_expected? %>
+<% elsif flight.debrief_pending? %>
   <section id="<%= dom_id(flight, :analysis_debrief) %>" class="flight-instrument-panel" aria-label="Waiting for debrief">
     <div class="flight-section-heading"><h2>Waiting for debrief</h2></div>
-    <p>No debrief has been recorded for this flight.</p>
+    <p>The pilot must submit a debrief before the campaign can close.</p>
     <%= link_to "Record debrief", "#pilot-log", data: { action: "section-tabs#select", section_tabs_name_param: "pilot-log" } if can_manage_flight?(flight) %>
   </section>
 <% else %>
