@@ -309,7 +309,7 @@ class FlightsController < ApplicationController
 
   def load_form_options
     if can_manage_operations?
-      @pilots = User.available_as_pilot
+      @pilots = @bulk_flights ? Flights::EditSelection.available_pilots(@bulk_flights.filter_map(&:flight_operation_id).uniq) : User.available_as_pilot
       @pilots = @pilots.or(User.where(id: @flight.pilot_id_in_database)) if @flight&.pilot_id_in_database
       @pilots = @pilots.order(:first_name, :last_name, :email_address)
     end

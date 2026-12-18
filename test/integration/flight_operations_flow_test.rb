@@ -339,6 +339,40 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     assert_not campaign.signer?("flightOperator", @user)
   end
 
+  test "bulk pilot changes require a qualified pilot shared by all selected campaigns" do
+    first = create_operation
+    second = create_operation
+    second.team << @user
+    member = users(:member)
+    [ first, second ].each { |campaign| assign_campaign_pilot(campaign, member) }
+    assign_campaign_pilot(first, @user)
+    flights = [ first, first, second ].map.with_index do |campaign, index|
+      @user.flights.create!(flight_operation: campaign, pilot: member, status: "completed", flown_on: Date.current, flown_at: "1#{index}:00")
+    end
+    entries = flights.map { |flight| "flight:#{flight.id}" }
+    selector = "select[name='changes[pilot_id]'] option"
+    get bulk_edit_flights_path(scope: "page", entries: entries.take(2))
+    assert_select selector, count: 3
+    assert_select "#{selector}[value=?]", @user.id
+    assert_select "#{selector}[value=?]", member.id
+
+    get bulk_edit_flights_path(scope: "page", entries:)
+    assert_select selector, count: 2
+    assert_select "#{selector}[value=?]", member.id
+    post bulk_update_flights_path, params: { scope: "page", entries:, changes: { pilot_id: @user.id } }
+    assert_equal "Choose an available pilot.", flash[:alert]
+    assert_equal [ member ], flights.map { |flight| flight.reload.pilot }.uniq
+
+    post bulk_update_flights_path, params: { scope: "page", entries: entries.take(2), changes: { pilot_id: @user.id } }
+    assert_equal "2 flights updated.", flash[:notice]
+    member.active_certifications.find_by!(code: "test_pilot").revoke!(users(:julien))
+    get bulk_edit_flights_path(scope: "page", entries:)
+    assert_select selector, count: 1, text: "Keep as is"
+    post bulk_update_flights_path, params: { scope: "page", entries:, changes: { pilot_id: member.id } }
+    assert_equal "Choose an available pilot.", flash[:alert]
+    assert_equal [ @user, @user, member ], flights.map { |flight| flight.reload.pilot }
+  end
+
   test "a certified user can join as pilot without gaining operations access" do
     campaign = create_operation
     member = users(:member)
