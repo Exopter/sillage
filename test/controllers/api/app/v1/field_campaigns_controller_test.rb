@@ -39,13 +39,18 @@ class Api::App::V1::FieldCampaignsControllerTest < ActionDispatch::IntegrationTe
 
   test "a flight has its own pilot, delegation and schedule even when the roster changes" do
     second = users(:member)
-    second.update!(role: "operator")
     second.user_certifications.create!(code: "test_pilot", granted_by: @pilot)
     ids = [ @pilot.id, second.id ]
     submit(@operator, kind: "pilots", pilotIds: ids, previousIds: [ @pilot.id ])
     assert_response :success
     assert_equal ids, response.parsed_body["pilots"].pluck("id")
     assert_nil response.parsed_body["pilotId"]
+    get @path, headers: auth(second)
+    assert_response :success
+    assert_equal [ "pilot" ], response.parsed_body["roles"]
+    assert_nil response.parsed_body["pilotOptions"]
+    submit(second, kind: "pilots", pilotId: nil, previousIds: ids, pilotIds: [ second.id ])
+    assert_response :forbidden
     prepare = { kind: "prepare", pilotId: nil, date: Date.current, time: "11:45" }
     assert_no_difference "Flight.count" do
       submit(@operator, **prepare)

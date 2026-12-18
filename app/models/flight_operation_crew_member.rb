@@ -37,7 +37,7 @@ class FlightOperationCrewMember < ApplicationRecord
   validates :name, presence: true, length: { maximum: 100 }
 
   def self.eligible?(account, role)
-    account&.active_for_authentication? && account.operations_access? &&
+    account&.active_for_authentication? && (role == "pilot" || account.operations_access?) &&
       REQUIREMENTS.fetch(role, []).all? { |code| account.certified?(code) }
   end
 
@@ -54,7 +54,7 @@ class FlightOperationCrewMember < ApplicationRecord
   def self.eligible_pilot_options
     accounts = User.available_as_pilot
     unique = accounts.group("lower(concat_ws(' ', first_name, last_name))").having("COUNT(*) = 1").select("MIN(users.id)")
-    accounts.where(id: unique, role: %w[admin operator]).where.not(invitation_accepted_at: nil).where.not(password_digest: [ nil, "" ]).joins(:active_certifications)
+    accounts.where(id: unique).where.not(invitation_accepted_at: nil).where.not(password_digest: [ nil, "" ]).joins(:active_certifications)
       .where(user_certifications: { code: "test_pilot" }).order(:first_name, :last_name)
       .select(:id, :first_name, :last_name).filter_map do |person|
         name = person.full_name

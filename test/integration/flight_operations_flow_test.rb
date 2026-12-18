@@ -339,6 +339,33 @@ class FlightOperationsFlowTest < ActionDispatch::IntegrationTest
     assert_not campaign.signer?("flightOperator", @user)
   end
 
+  test "a certified user can join as pilot without gaining operations access" do
+    campaign = create_operation
+    member = users(:member)
+    path = crew_flight_operation_path(campaign)
+    assignment = { crew: { pilot: [ member.full_name ] } }
+    patch path, params: assignment
+    assert_empty campaign.reload.crew_members
+
+    grant = member.user_certifications.create!(code: "test_pilot", granted_by: users(:julien))
+    member.user_certifications.create!(code: "operator", granted_by: users(:julien))
+    get flight_operation_path(campaign)
+    assert_select "#crew_pilot_options button[value=?]", member.full_name
+    assert_select "#crew_flightOperator_options button[value=?]", member.full_name, count: 0
+
+    patch path, params: assignment
+    assert_equal [ member ], campaign.reload.pilots
+    assert_not member.reload.operations_access?
+    sign_in_as member
+    patch path, params: { crew: { pilot: [ @user.full_name ] } }
+    assert_response :forbidden
+    assert_equal [ member ], campaign.reload.pilots
+
+    grant.revoke!(users(:julien))
+    assert_empty campaign.reload.pilots
+    assert_not_includes FlightOperationCrewMember.eligible_pilot_options.pluck(:id), member.id
+  end
+
   test "certifications filter suggestions and are rechecked on assignment and signature" do
     operation = create_operation
     roles = FlightOperationCrewMember::SIGNERS.keys.index_with { @user.full_name }
